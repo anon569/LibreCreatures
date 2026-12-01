@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Builds and runs the portable unit tests with the host C++ compiler.
+#
+# These tests cover the simulation, archive and kit-protocol code, which has
+# no Win32/MFC dependency.  The game itself still needs MSVC; this script is
+# for a quick check on any platform with a C++20 compiler (Linux CI included).
+#
+# Usage: scripts/run-portable-tests.sh [build-dir]
+#   CXX       compiler to use (default: c++)
+#   CXXFLAGS  extra flags (for example -fsanitize=address,undefined)
+
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+build="${1:-$root/build/portable-tests}"
+cxx="${CXX:-c++}"
+read -r -a extra <<< "${CXXFLAGS:-}"
+jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+
+mkdir -p "$build/obj"
+cd "$root"
+
+# Engine sources: everything outside the platform layer, plus the platform
+# sources that are themselves portable.  A platform source that does not
+# compile on this host is skipped; any other source must compile.
+compile() {
+    local src="$1" obj
+    obj="$build/obj/$(echo "$src" | tr '/' '_').o"
+    if "$cxx" -std=c++20 -O1 "${extra[@]}" -I src/c1 -I include \
+            -c "$src" -o "$obj" 2>"$obj.log"; then
+        rm -f "$obj.log"
+    elif [[ "$src" == src/c1/platform/* ]]; then
+        rm -f "$obj" "$obj.log"
+    else
+        cat "$obj.log" >&2
+        return 1
+    fi
+}
+export -f compile
+export cxx build
+export CXXFLAGS="${CXXFLAGS:-}"
+
+echo "Compiling engine sources with $cxx ($jobs jobs)"
+find src/c1 -name '*.cpp' -print0 | sort -z |
+    xargs -0 -P "$jobs" -I{} bash -c \
+        'read -r -a extra <<< "$CXXFLAGS"; compile "$1"' _ {}
+
+rm -f "$build/libc1.a"
+ar rcs "$build/libc1.a" "$build"/obj/*.o
+
+failed=()
+passed=0
+
+run() {
+    local name="$1"
+    shift
+    printf '%-40s ' "$name"
+    if ! "$@" -o "$build/$name" 2>"$build/$name.build.log"; then
+        echo "BUILD FAILED"
+        cat "$build/$name.build.log"
+        failed+=("$name")
+        return
+    fi
+    if (cd "$build" && "./$name" >"$name.log" 2>&1); then
+        echo "ok"
+        passed=$((passed + 1))
+    else
+        echo "FAILED"
+        tail -n 20 "$build/$name.log"
+        failed+=("$name")
+    fi
+}
+
+# Engine tests (tests/*.cpp), linked against the engine sources.
+for test in tests/*.cpp; do
+    name="$(basename "$test" .cpp)"
+    run "$name" "$cxx" -std=c++20 -O1 "${extra[@]}" -I src/c1 -I include \
+        "$test" "$build/libc1.a"
+done
+
+# Kit tests: header-only, built as src/kits/README.md describes.
+for test in src/kits/*/tests/*.cpp; do
+    kit="$(basename "$(dirname "$(dirname "$test")")")"
+    name="kit_${kit}_$(basename "$test" .cpp)"
+    run "$name" "$cxx" -std=c++17 -O1 "${extra[@]}" "-D__declspec(x)=" \
+        -I "src/kits/$kit/src" -I src/kits/c1kitlib/include "$test"
+done
+
+echo
+echo "$passed passed, ${#failed[@]} failed"
+if ((${#failed[@]})); then
+    printf '  %s\n' "${failed[@]}"
+    exit 1
+fi
