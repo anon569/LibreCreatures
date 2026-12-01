@@ -296,19 +296,21 @@ void run_wait_trace_probe() {
     bindings.trace = &trace;
     const MacroControlFlowResult result = macro.execute_interpreter(bindings);
 
-    assert(result == MacroControlFlowResult::scheduler_cleanup_required);
+    // A completed wait ends the command with cursor_changed (it jumps past
+    // the iteration-complete join), and a capturing macro carries on.  With
+    // no endm the cursor then runs past the script buffer, which takes the
+    // interpreter's release path: execution_terminated, with no scheduler
+    // finalization recorded.
+    assert(result == MacroControlFlowResult::execution_terminated);
     assert(trace.fetches == 2);
     assert(trace.results == 2);
-    assert(trace.finalizations == 3);
+    assert(trace.finalizations == 2);
     assert(trace.exceptions == 0);
-    assert(trace.scheduler_actions == 1);
+    assert(trace.scheduler_actions == 0);
     assert(trace.last_command_start == 0);
-    assert(trace.last_result ==
-           MacroControlFlowResult::iteration_complete);
+    assert(trace.last_result == MacroControlFlowResult::cursor_changed);
     assert(trace.last_finalization ==
-           MacroInterpreterFinalization::remove_from_scheduler_and_retain);
-    assert(trace.last_scheduler_action ==
-           MacroInterpreterFinalization::remove_from_scheduler_and_retain);
+           MacroInterpreterFinalization::continue_dispatch);
     std::printf("trace_probe case=wait_rewind fetches=%zu results=%zu finalizations=%zu exceptions=%zu scheduler_actions=%zu result=%u\n",
                 trace.fetches, trace.results, trace.finalizations,
                 trace.exceptions, trace.scheduler_actions,
@@ -549,20 +551,22 @@ bool drop_disappoints(const char* text, bool started_as_object_script,
     NullDiagnostics diagnostics;
     Trace trace;
 
-    Macro started;
-    started.load_script_text(text);
-    started.object_context.script_owner = &creature;
-    started.object_context.target_object = &creature;
-    started.creature_runs_object_script = started_as_object_script;
+    // A non-capturing macro deletes itself when its script ends, as the
+    // original's does, so the macro that runs must be heap-allocated.
+    Macro* started = new Macro;
+    started->load_script_text(text);
+    started->object_context.script_owner = &creature;
+    started->object_context.target_object = &creature;
+    started->creature_runs_object_script = started_as_object_script;
 
-    Macro loaded;
-    Macro* running = &started;
+    Macro* running = started;
     if (save_and_load) {
         MemoryMacroArchive archive;
-        started.serialize(archive);
+        started->serialize(archive);
         archive.start_loading();
-        loaded.serialize(archive);
-        running = &loaded;
+        running = new Macro;
+        running->serialize(archive);
+        delete started;
     }
 
     c1::scripting::MacroInterpreterBindings bindings;
