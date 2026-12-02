@@ -433,17 +433,69 @@ void WindowsCreatureSpeechHost::speak(
     // SimpleObject::create_bubble.  The placement decision is the same one
     // that member makes.
     create_speech_bubble(document_, speaker, phrase,
-                         creature_bubble_ticks(0x14, phrase));
+                         creature_bubble_ticks(0x14, phrase), true);
 }
+
+namespace {
+
+// The native side: toward the middle of the view.
+bool native_bubble_on_right(C1WindowsDocument& document,
+                            const creatures1::objects::Object& anchor) {
+    const int viewport_center =
+        document.viewport_left() +
+        (document.viewport_right() - document.viewport_left()) / 2;
+    return anchor.sound_source_x() <= viewport_center;
+}
+
+// Not native (row 14): before a creature's new bubble goes up, its own
+// older bubble ends (it would come back from under the new one when that
+// ends first), and the new one takes the other side of the creature when
+// the usual side would cover another bubble that is up.
+bool readable_bubble_on_right(C1WindowsDocument& document,
+                              creatures1::objects::Object& anchor) {
+    namespace speech = creatures1::creatures::speech;
+    const bool native_right = native_bubble_on_right(document, anchor);
+    std::vector<creatures1::world::WorldRect> others;
+    for (std::size_t index = 0; index < document.non_scenery_object_count();
+         ++index) {
+        auto* bubble = dynamic_cast<creatures1::objects::Bubble*>(
+            document.non_scenery_object_at(index));
+        if (bubble == nullptr || bubble->lifetime_ticks_remaining == 1) {
+            continue;  // not a bubble, or one that ends with this tick
+        }
+        if (bubble->anchor_object == &anchor) {
+            if (bubble->lifetime_ticks_remaining != 0) {
+                bubble->lifetime_ticks_remaining = 1;
+            }
+            continue;
+        }
+        creatures1::world::WorldRect bounds{};
+        if (bubble->get_bounds(&bounds)) {
+            others.push_back(bounds);
+        }
+    }
+    const int top = anchor.sound_source_y() - 0x19;
+    const int x = anchor.sound_source_x();
+    return speech::readable_bubble_on_right(
+        native_right,
+        speech::bubble_box(x + anchor.current_visual_width(), top),
+        speech::bubble_box(x - 0xa0, top), others, document.viewport_left(),
+        document.viewport_right());
+}
+
+bool bubble_on_right(C1WindowsDocument& document,
+                     creatures1::objects::Object& anchor, bool readable) {
+    return readable && LC_EXT(14) ? readable_bubble_on_right(document, anchor)
+                                  : native_bubble_on_right(document, anchor);
+}
+
+}  // namespace
 
 void create_speech_bubble(C1WindowsDocument& document,
                           creatures1::objects::Object& speaker,
                           std::string_view text,
-                          std::uint8_t lifetime_ticks) {
-    const int viewport_center =
-        document.viewport_left() +
-        (document.viewport_right() - document.viewport_left()) / 2;
-    const bool place_on_right = speaker.sound_source_x() <= viewport_center;
+                          std::uint8_t lifetime_ticks, bool creature) {
+    const bool place_on_right = bubble_on_right(document, speaker, creature);
 
     // Creature::Speak @ 0040b5f0 and SpeakTextWithVoice @ 0040b560 both pass
     // placement mode 0 to SimpleObject::CreateBubble, not the centred mode.
@@ -461,10 +513,7 @@ void create_thought_bubble(C1WindowsDocument& document,
                            creatures1::objects::Object& thinker,
                            std::string_view text,
                            std::uint8_t lifetime_ticks) {
-    const int viewport_center =
-        document.viewport_left() +
-        (document.viewport_right() - document.viewport_left()) / 2;
-    const bool place_on_right = thinker.sound_source_x() <= viewport_center;
+    const bool place_on_right = bubble_on_right(document, thinker, true);
     // Placement mode 1 selects the cloud images (syst.spr 11 and 12) and
     // places the bubble exactly as a speech bubble.
     auto bubble = std::unique_ptr<creatures1::objects::Bubble>(
@@ -815,7 +864,8 @@ void WindowsCreatureSpeechPhraseHost::speak_text_with_voice(
         document_, speaker, phrase,
         creature_bubble_ticks(static_cast<std::uint8_t>(
                                   static_cast<std::uint8_t>(accumulated) + 5),
-                              phrase));
+                              phrase),
+        true);
 }
 
 void WindowsCreatureSpeechPhraseHost::think_text(

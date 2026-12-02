@@ -45,11 +45,44 @@ void lifetimes() {
                   "usable at compile time");
 }
 
+void placement() {
+    using creatures1::world::WorldRect;
+    // A creature at x 1000 (24 wide), y 500: its two places.
+    const WorldRect right = speech::bubble_box(1024, 475);
+    const WorldRect left = speech::bubble_box(1000 - 0xa0, 475);
+    const int view_left = 600;
+    const int view_right = 1600;
+    // Nothing else up: the native side.
+    CHECK(speech::readable_bubble_on_right(true, right, left, {}, view_left,
+                                           view_right));
+    CHECK(!speech::readable_bubble_on_right(false, right, left, {}, view_left,
+                                            view_right));
+    // A neighbour's bubble on the usual side: the other side.
+    const WorldRect neighbour = speech::bubble_box(1060, 470);
+    CHECK(!speech::readable_bubble_on_right(true, right, left, {neighbour},
+                                            view_left, view_right));
+    // ... but not when the other side is taken too,
+    const WorldRect beyond = speech::bubble_box(800, 480);
+    CHECK(speech::readable_bubble_on_right(true, right, left,
+                                           {neighbour, beyond}, view_left,
+                                           view_right));
+    // ... or out of the view.
+    CHECK(speech::readable_bubble_on_right(true, right, left, {neighbour},
+                                           900, view_right));
+    // A bubble higher up, clear of both, changes nothing.
+    const WorldRect above = speech::bubble_box(1024, 400);
+    CHECK(speech::readable_bubble_on_right(true, right, left, {above},
+                                           view_left, view_right));
+    CHECK(speech::bubbles_overlap(right, right));
+    CHECK(!speech::bubbles_overlap(right, left));
+}
+
 }  // namespace
 
 int main() {
     reading_time();
     lifetimes();
+    placement();
     if (g_failures != 0) {
         std::printf("speech bubble time: %d check(s) failed\n", g_failures);
         return 1;

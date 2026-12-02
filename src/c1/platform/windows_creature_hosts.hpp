@@ -256,10 +256,12 @@ private:
 void create_thought_bubble(C1WindowsDocument& document,
                            creatures1::objects::Object& thinker,
                            std::string_view text, std::uint8_t lifetime_ticks);
+// `creature`: the speaker is a creature, whose bubbles row 14 places
+// (the learning computer's word bubble stays native).
 void create_speech_bubble(C1WindowsDocument& document,
                           creatures1::objects::Object& speaker,
                           std::string_view text,
-                          std::uint8_t lifetime_ticks);
+                          std::uint8_t lifetime_ticks, bool creature = false);
 
 // Concrete CreatureEventFanoutHost and CreaturePerceptionHost.  The five
 // fan-out free functions in creatures/events.cpp and Creature's own

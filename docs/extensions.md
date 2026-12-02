@@ -75,7 +75,7 @@ below.
 | 11 | Speech: a second page of words on the learning computer | Creatures | on | 2026-12 |
 | 12 | Speech: memories told later | Creatures | off | 2026-12 |
 | 13 | Speech: sleep talk in a thought bubble | Creatures | on | 2026-12 |
-| 14 | Speech: bubbles stay up long enough to read | Creatures | on | 2026-12 |
+| 14 | Speech: bubbles stay up long enough to read, and clear of each other | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -445,7 +445,7 @@ awake, and thinks nothing of them.  Words are the creature's own, babbled
 until learned, and creatures by the name it knows (row 9).  The lab trace
 marks the thoughts `why=dream`.
 
-### Row 14: bubbles stay up long enough to read
+### Row 14: bubbles stay up long enough to read, and clear of each other
 
 Natively a creature's spoken bubble lives as long as its voice plus 5
 ticks (`SpeakTextWithVoice` @0040b560), and the voice is only measured
@@ -456,9 +456,16 @@ With row 14 a creature's speech or thought bubble stays up at least
 its reading time: 20 ticks (1.8 s) plus 2 ticks a character, at most
 70 ticks (6.3 s); a bubble whose own time is longer keeps it
 ([`creatures/speech/bubble_time.hpp`](../src/c1/creatures/speech/bubble_time.hpp)).
-Only the bubble changes: the voice, and when the words are heard by other
-creatures, stay as they were.  Bubbles that are not a creature's (the
-learning computer's word) are unchanged.
+Bubbles that stay up longer meet more often, so row 14 also places
+them.  A creature's new bubble ends its own older one (which would
+otherwise come back with stale words when the new one ends first).  And
+where a bubble would cover another creature's bubble that is up, as a
+reply does when two creatures stand close, it goes to the creature's
+other side, if that side is free and inside the view; otherwise it stays
+on the native side, toward the middle of the view.  Only the bubbles
+change: the voice, and when the words are heard by other creatures, stay
+as they were.  Bubbles that are not a creature's (the learning
+computer's word) are unchanged.
 
 ## Speech store
 
