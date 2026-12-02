@@ -119,6 +119,7 @@ BEGIN
         MENUITEM "Informative Creatures Menu", 32892
         MENUITEM "", 0
         MENUITEM "LibreFixes...", 32970
+        MENUITEM "LibreExtensions...", 32971
     END
     POPUP "&Help"
     BEGIN

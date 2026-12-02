@@ -16,7 +16,7 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 
 New behaviour that goes beyond the original game is listed separately, one
 switchable row each, in [extensions.md](extensions.md) (set in
-`libreextensions.ini`).
+Options > LibreExtensions, saved in `libreextensions.ini`).
 
 ## What does not change
 
