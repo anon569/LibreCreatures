@@ -251,6 +251,11 @@ private:
 // Shared speech-bubble construction.  Creature::Speak @ 0040b5f0 and
 // SpeakTextWithVoice @ 0040b560 both reach SimpleObject::CreateBubble with
 // placement mode 0; only the lifetime differs.
+// Not native (row 13): the same bubble in the thought-cloud form the
+// pointer's typing bubble uses (placement mode 1), anchored to `thinker`.
+void create_thought_bubble(C1WindowsDocument& document,
+                           creatures1::objects::Object& thinker,
+                           std::string_view text, std::uint8_t lifetime_ticks);
 void create_speech_bubble(C1WindowsDocument& document,
                           creatures1::objects::Object& speaker,
                           std::string_view text,
@@ -411,6 +416,8 @@ public:
     creatures1::creatures::speech::SpeechWorld* speech_world() override;
     const creatures1::creatures::MultibyteTextApi* speech_text_api()
         const override;
+    void think_text(creatures1::creatures::Creature& creature,
+                    std::string_view phrase) override;
 
 private:
     C1WindowsDocument& document_;

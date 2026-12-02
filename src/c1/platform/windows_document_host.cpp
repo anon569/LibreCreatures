@@ -12,6 +12,7 @@
 #include "../brain/brain_recorder.hpp"
 #include "../common/compat.hpp"
 #include "../common/lab_trace.hpp"
+#include "../common/extensions.hpp"
 #include "../scripting/tables.hpp"
 #include "../display/bitmap.hpp"
 #include "../world/viewport.hpp"
@@ -3077,6 +3078,11 @@ void C1WindowsDocument::process_creature_dreaming(std::size_t index) {
         throw std::out_of_range("C1 creature registry index");
     }
     creature->process_dreaming(creature == selected_creature());
+    // Not native: row 13, a thought of the instinct it dreams.
+    if (LC_EXT(13)) {
+        WindowsCreatureSpeechPhraseHost phrase(*this);
+        creature->think_of_dream(phrase);
+    }
 }
 
 bool C1WindowsDocument::sound_manager_available() const {

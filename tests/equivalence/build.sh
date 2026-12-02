@@ -62,6 +62,7 @@ creature="$src/creatures/creature.cpp $src/creatures/attention.cpp $src/objects/
           $src/creatures/speech/names.cpp $src/creatures/speech/personality.cpp \
           $src/creatures/speech/speech_store.cpp $src/creatures/speech/word_page.cpp \
           $src/creatures/speech/memories.cpp \
+          $src/creatures/speech/sleep_talk.cpp \
           $src/common/extensions.cpp"
 for mode in fixed native row9; do
     case $mode in

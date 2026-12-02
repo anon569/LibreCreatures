@@ -69,6 +69,7 @@ below.
 | 10 | Speech: inherited talkativeness | Creatures | on | 2026-12 |
 | 11 | Speech: a second page of words on the learning computer | Creatures | on | 2026-12 |
 | 12 | Speech: memories told later | Creatures | off | 2026-12 |
+| 13 | Speech: sleep talk in a thought bubble | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -404,6 +405,37 @@ moniker).  They are forgotten when the creature dies.
 With row 12 off nothing is remembered or told; memories already in the
 file are kept as they are.
 
+### Row 13: sleep talk in a thought bubble
+
+A sleeping creature now and then thinks a word or two about its day
+([`speech/sleep_talk.hpp`](../src/c1/creatures/speech/sleep_talk.hpp)).
+The words appear in the cloud-shaped bubble the hand types into
+(`syst.spr` images 11 and 12, placement mode 1), over the creature where
+a speech bubble would be.  Nothing is heard: no voice, no speech event,
+nothing on the conversation board, nothing taught, and the urge (row 1)
+does not count it as speech.  Sleep and dreaming run exactly as natively.
+
+| Thought of | From | Example |
+| --- | --- | --- |
+| an instinct it is dreaming | the instinct's action, and "yes" or "no" when its dream chemical feeds the decision lobe's reward or punishment input (read from the creature's own receptors); a drive it reads when the action has no word | "push yes", "bored no" |
+| a moment of its day | the strongest feeling while it attended something: a drive at 0x60 or more (not tired or sleepy, and not the drives without a real word), or a reward ("happy", a row 11 word) | "food hungry", "Bob scared", "toy happy" |
+| a memory (row 12) | the memory's subject and what happened | "Bob pain", "toy yes" |
+
+While awake, a creature keeps the 4 strongest moments since it last
+woke (a moment is what it attended to, the creature by moniker, and the
+feeling); they are not saved, and waking forgets them.  Asleep, the first
+thought comes one and a half urge pauses after it fell asleep (about
+20 s at normal talkativeness), the next six and a half pauses later, a
+quarter either way (about 90 s); at most two in one sleep.  Each thinks
+of the strongest moment or memory left; a moment is used up by it, and a
+memory is thought of once a sleep without wearing it down for telling.
+Creature updates stop while a creature dreams its instincts, so an
+instinct is thought of from the dreaming phase, after the first step that
+gives its chemical, once a sleep.  A newborn dreams its first instincts
+awake, and thinks nothing of them.  Words are the creature's own, babbled
+until learned, and creatures by the name it knows (row 9).  The lab trace
+marks the thoughts `why=dream`.
+
 ## Speech store
 
 Rows 9 to 12 keep what they learn about each creature, by moniker, in
@@ -460,7 +492,8 @@ own.
   (`spontaneous`), hearing "what" (`what`), repeating a word just taught
   (`echo`), the extension's own urge to speak (`urge`, row 1), an
   answer to the hand (`answer`, row 3), talk with another creature
-  (`conversation`, row 5), or a memory told later (`recall`, row 12).  The
+  (`conversation`, row 5), a memory told later (`recall`, row 12), or a
+  thought in its sleep (`dream`, row 13).  The
   native call sites mark theirs with `speech::OccasionScope`.
 - **Own random numbers.** `speech::SpeechRandom` (SplitMix64), so the
   extension never draws from `rand()`.

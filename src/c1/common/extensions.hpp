@@ -85,6 +85,9 @@
 #ifndef LC_EXT_12
 #define LC_EXT_12 LC_EXT_DEFAULT  // speech: memories told later
 #endif
+#ifndef LC_EXT_13
+#define LC_EXT_13 LC_EXT_DEFAULT  // speech: sleep talk in a thought bubble
+#endif
 
 namespace creatures1::common {
 
