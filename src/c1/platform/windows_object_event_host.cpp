@@ -1,5 +1,6 @@
 #include "windows_object_event_host.hpp"
 
+#include "../common/extensions.hpp"
 #include "../objects/object.hpp"
 #include "../world/map.hpp"
 #include "../world/runtime.hpp"
@@ -909,6 +910,11 @@ char* WindowsCreatureWordsHost::mutable_words_for_event(
     }
     creatures1::creatures::Creature* speaker =
         document_.mutable_creature_for_object(*source);
+    // Not native (docs/extensions.md row 6): a request another creature made.
+    if (speaker != nullptr && LC_EXT(6) &&
+        (event.argument & kSpeechRequestEventFlag) != 0) {
+        return speech_request_words(event.argument);
+    }
     if (speaker == nullptr ||
         event.argument >=
             creatures1::creatures::Creature::kLearnedWordRecordCount) {

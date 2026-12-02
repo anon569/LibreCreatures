@@ -36,6 +36,7 @@ enum class Occasion : std::uint8_t {
     echo,         // native: it repeats a word it was just taught
     urge,         // extension: its own urge to speak
     answer,       // extension: it answers what the hand said
+    conversation, // extension: it asks, answers or corrects another creature
 };
 
 const char* occasion_name(Occasion occasion);

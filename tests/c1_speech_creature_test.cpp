@@ -91,6 +91,7 @@ public:
     std::vector<Taught> taught;
     int listeners = 1;
     int attended = -1;                 // the motion link's category
+    speech::SpeechWorld* world = nullptr;  // rows 5 and 6
 
     objects::Object& object_for_creature(
         creatures::Creature& creature) const override {
@@ -113,6 +114,7 @@ public:
     int creatures_in_speech_range(creatures::Creature&) override {
         return listeners;
     }
+    speech::SpeechWorld* speech_world() override { return world; }
     void speak(creatures::Creature&, std::string_view phrase) override {
         plain.emplace_back(phrase);
     }
@@ -570,14 +572,307 @@ void words_for_another_creature() {
     fred.skeleton().motion_link = nullptr;
 }
 
+// A world of a few creatures standing where the test puts them.
+class TalkWorld final : public speech::SpeechWorld {
+public:
+    struct Member {
+        creatures::Creature* creature;
+        speech::Earshot where;
+    };
+    std::vector<Member> members;
+    speech::SpeechBoard talk;
+    std::uint32_t tick = 1000;
+    struct Heard {
+        creatures::Creature* listener;
+        creatures::Creature* speaker;
+        std::string words;
+    };
+    std::vector<Heard> requests;
+
+    void add(creatures::Creature& creature, std::uint32_t moniker, int x) {
+        creature.skeleton().genome_source_filename = moniker;
+        speech::Earshot where;
+        where.source_x = x;
+        where.source_y = -50;
+        where.foot_x = x;
+        where.foot_y = 0;
+        members.push_back({&creature, where});
+    }
+    speech::SpeechBoard& board() override { return talk; }
+    std::uint32_t now() const override { return tick; }
+    speech::Earshot earshot(const creatures::Creature& creature) const override {
+        for (const Member& m : members) {
+            if (m.creature == &creature) {
+                return m.where;
+            }
+        }
+        return {};
+    }
+    creatures::Creature* creature_for_object(const objects::Object& object) override {
+        for (const Member& m : members) {
+            if (&m.creature->skeleton() == &object) {
+                return m.creature;
+            }
+        }
+        return nullptr;
+    }
+    creatures::Creature* creature_by_moniker(std::uint32_t moniker) override {
+        for (const Member& m : members) {
+            if (m.creature->skeleton().genome_source_filename == moniker) {
+                return m.creature;
+            }
+        }
+        return nullptr;
+    }
+    void hear_request(creatures::Creature& listener, creatures::Creature& speaker,
+                      const std::string& words) override {
+        requests.push_back({&listener, &speaker, words});
+    }
+};
+
+void name(creatures::Creature& creature, const char* text) {
+    creatures::LearnedWordRecord& record = creature.learned_word_record(0x10);
+    std::snprintf(record.recognized_word, sizeof record.recognized_word, "%s",
+                  text);
+    std::snprintf(record.response_word, sizeof record.response_word, "%s",
+                  text);
+}
+
+int count_said(const Hosts& hosts, const char* text) {
+    int n = 0;
+    for (const std::string& s : hosts.said) {
+        n += s == text ? 1 : 0;
+    }
+    return n;
+}
+
+void conversations_between_creatures() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, true);
+    common::set_extension_enabled(6, false);
+    common::set_extension_setting("SpeechTalkativeness", 1);
+    TalkWorld world;
+    Hosts fred_hosts;
+    Hosts bob_hosts;
+    Hosts carl_hosts;
+    fred_hosts.world = &world;
+    bob_hosts.world = &world;
+    carl_hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    creatures::Creature carl;
+    teach_everything(fred);
+    teach_everything(bob);
+    teach_everything(carl);
+    name(bob, "Bob");
+    name(carl, "Carl");
+    world.add(fred, 1, 0);
+    world.add(bob, 2, 100);
+    world.add(carl, 3, 200);
+
+    // Fred, bored, attends Bob: it asks him "what".
+    fred.skeleton().motion_link = &bob.skeleton();
+    set_drives(fred, {{10, 0xd0}});
+    set_drives(bob, {{2, 0x90}});
+    set_drives(carl, {});
+    int updates = 0;
+    while (fred_hosts.said.empty() && updates < 200) {
+        fred.update_speech_urge(fred_hosts);
+        ++updates;
+        world.tick += 4;
+    }
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "what");
+    CHECK(!world.talk.sentences().empty());
+    if (!world.talk.sentences().empty()) {
+        const speech::BoardSentence& question = world.talk.sentences().back();
+        CHECK(question.kind == speech::SentenceKind::question);
+        CHECK(question.speaker == 1 && question.addressee == 2);
+    }
+
+    // Bob answers once, with what he is doing (action 0: looking).
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "Bob look");
+    CHECK(!world.talk.sentences().empty() &&
+          world.talk.sentences().back().kind == speech::SentenceKind::reply);
+    // Carl was not asked; nobody answers twice, and nobody answers a reply.
+    carl.update_speech_urge(carl_hosts);
+    CHECK(carl_hosts.said.empty());
+    world.tick += 4;
+    bob.update_speech_urge(bob_hosts);
+    CHECK(bob_hosts.said.size() == 1);
+
+    // Fred does not ask Bob again soon.
+    for (std::uint32_t i = 0; i + 10 < speech::kAskAgainUpdates; ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    CHECK(count_said(fred_hosts, "what") == 1);
+
+    // A word Fred babbles, said near Bob and Carl: one of them says it
+    // clearly once, teaching it, so Fred learns to say it.
+    world.talk.clear();
+    world.tick = 5000;
+    speech::BoardSentence babble;
+    babble.speaker = 1;
+    babble.source_x = 0;
+    babble.source_y = -50;
+    speech::BoardWord push;
+    push.slot = 1;
+    push.strength = 0x30;
+    std::snprintf(push.text.data(), push.text.size(), "push");
+    babble.words.push_back(push);
+    world.talk.post(babble, world.tick);
+    bob_hosts.clear();
+    carl_hosts.clear();
+    bob.speech_state().urge.cooldown = 0;
+    carl.speech_state().urge.cooldown = 0;
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    carl.update_speech_urge(carl_hosts);
+    CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "push");
+    CHECK(taught_slot(bob_hosts, 1));
+    CHECK(carl_hosts.said.empty());
+
+    // Out of earshot: no reply.
+    world.talk.clear();
+    world.talk.post(babble, world.tick);
+    world.members[2].where.foot_x = 5000;
+    carl.speech_state().urge.cooldown = 0;
+    world.tick += speech::kMinReplyTicks;
+    carl.update_speech_urge(carl_hosts);
+    CHECK(carl_hosts.said.empty());
+    world.members[2].where.foot_x = 200;
+
+    // While Fred speaks, Bob waits for his turn.
+    world.talk.clear();
+    set_drives(bob, {{11, 0xff}});
+    bob_hosts.clear();
+    for (int i = 0; i < 200; ++i) {
+        speech::BoardSentence talking;
+        talking.speaker = 1;
+        talking.kind = speech::SentenceKind::reply;  // nothing to answer
+        talking.source_y = -50;
+        world.talk.post(talking, world.tick);
+        bob.update_speech_urge(bob_hosts);
+        world.tick += 4;
+    }
+    CHECK(bob_hosts.said.empty());
+    world.tick += speech::kFloorTicks;
+    for (int i = 0; i < 200 && bob_hosts.said.empty(); ++i) {
+        bob.update_speech_urge(bob_hosts);
+        world.tick += 4;
+    }
+    CHECK(!bob_hosts.said.empty());
+
+    // Off: Fred says what is on his mind instead of asking.
+    common::set_extension_enabled(5, false);
+    creatures::Creature dan;
+    teach_everything(dan);
+    world.add(dan, 4, 50);
+    Hosts dan_hosts;
+    dan_hosts.world = &world;
+    dan.skeleton().motion_link = &bob.skeleton();
+    set_drives(dan, {{10, 0xd0}});
+    world.talk.clear();
+    for (int i = 0; i < 200 && dan_hosts.said.empty(); ++i) {
+        dan.update_speech_urge(dan_hosts);
+        world.tick += 4;
+    }
+    CHECK(count_said(dan_hosts, "what") == 0);
+    CHECK(!dan_hosts.said.empty());
+    CHECK(world.talk.sentences().empty());  // nothing is put on the board
+    common::set_extension_enabled(5, true);
+    fred.skeleton().motion_link = nullptr;
+    dan.skeleton().motion_link = nullptr;
+}
+
+void requests_between_creatures() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, true);
+    common::set_extension_enabled(6, true);
+    TalkWorld world;
+    Hosts fred_hosts;
+    Hosts bob_hosts;
+    fred_hosts.world = &world;
+    bob_hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    teach_everything(fred);
+    teach_everything(bob);
+    name(bob, "Bob");
+    world.add(fred, 1, 0);
+    world.add(bob, 2, 100);
+
+    // Lonely Fred calls "come Norn": a request.
+    set_drives(fred, {{7, 0xc0}});
+    set_drives(bob, {});
+    for (int i = 0; i < 200 && fred_hosts.said.empty(); ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    CHECK(!fred_hosts.said.empty());
+    CHECK(!world.talk.sentences().empty() &&
+          world.talk.sentences().back().kind == speech::SentenceKind::request);
+
+    // Bob hears it, in his own words, once.
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK(world.requests.size() == 1);
+    if (!world.requests.empty()) {
+        CHECK(world.requests[0].listener == &bob);
+        CHECK(world.requests[0].speaker == &fred);
+        CHECK(world.requests[0].words == "come Norn");
+    }
+    world.tick += 4;
+    bob.update_speech_urge(bob_hosts);
+    CHECK(world.requests.size() == 1);
+
+    // A verb Bob hardly knows: he does not follow.
+    world.requests.clear();
+    world.talk.clear();
+    bob.learned_word_record(4).reinforcement = 0x30;
+    fred.speech_state().urge = speech::UrgeState{};
+    fred_hosts.clear();
+    for (int i = 0; i < 400 && fred_hosts.said.empty(); ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK(world.requests.empty());
+    bob.learned_word_record(4).reinforcement = 0xff;
+
+    // Off: Fred's call is only a statement, and nobody follows it.
+    common::set_extension_enabled(6, false);
+    world.talk.clear();
+    fred.speech_state().urge = speech::UrgeState{};
+    fred_hosts.clear();
+    for (int i = 0; i < 400 && fred_hosts.said.empty(); ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    CHECK(!world.talk.sentences().empty() &&
+          world.talk.sentences().back().kind ==
+              speech::SentenceKind::statement);
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK(world.requests.empty());
+}
+
 }  // namespace
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     native_sites_with_row_2();
     urge_in_a_creature();
     talkativeness_setting();
     answers_the_hand();
     words_for_another_creature();
+    conversations_between_creatures();
+    requests_between_creatures();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

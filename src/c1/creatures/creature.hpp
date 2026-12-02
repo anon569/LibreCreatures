@@ -762,6 +762,9 @@ public:
             (void)creature;
             return -1;
         }
+        // Not native (rows 5 and 6): the world's conversation board and
+        // the services it needs, nullptr when the host has none.
+        virtual speech::SpeechWorld* speech_world() { return nullptr; }
     };
 
     // Heard-word dispatch combines four runtime-owned concerns that the
@@ -1361,6 +1364,15 @@ private:
     // nothing to say.
     bool speak_planned(speech::NativeForm form,
                        CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 5): the creature it attends to, when awake and in
+    // earshot; nullptr otherwise.
+    Creature* attended_listener(speech::SpeechWorld& world);
+    // Not native (rows 5 and 6): reads what was said lately around it,
+    // follows requests (row 6) and replies to one sentence (row 5).  True
+    // when it replied.
+    bool listen_to_board(speech::SpeechWorld& world,
+                         const speech::SpeechSnapshot& snapshot,
+                         CreatureSpeechPhraseHost& phrase_host);
     // Not native (row 4): whether a sentence heard names another creature
     // and not this one, so it is meant for that creature.
     bool heard_words_address_another(const char* words,
