@@ -162,6 +162,9 @@ public:
     std::uint32_t grid_height_value() const;
     LobeNeuron& neuron(std::uint32_t index);
     const LobeNeuron& neuron(std::uint32_t index) const;
+    // The lobe's state rule (read by the speech extension to tell which
+    // dendrite type excites and which inhibits).
+    const SVRule& state_rule() const { return state_svrule; }
     std::uint8_t winner_take_all_flags_value() const {
         return winner_take_all_flags;
     }

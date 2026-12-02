@@ -12,8 +12,10 @@ src=$here/../../src/c1
 out=${1:-$here/build}
 mkdir -p "$out"
 cxx=i686-w64-mingw32-g++
+# Extensions (docs/extensions.md) are compiled out: these tests compare the
+# game with the original, and extensions are measured in the lab instead.
 flags="-std=c++17 -O2 -Wall -I$src -static -Wl,--image-base,0x400000 -Wl,--disable-dynamicbase \
-    -Wl,-T,$here/image_hole.ld"
+    -Wl,-T,$here/image_hole.ld -DLC_EXT_DEFAULT=0"
 lc="$src/biochemistry/biochemistry.cpp $src/common/compat.cpp \
     $src/common/static_data.cpp $src/common/logging.cpp $src/creatures/genome.cpp"
 # fixed: LC as shipped; native: every fix off; row50/row51: native except
@@ -52,7 +54,9 @@ done
 creature="$src/creatures/creature.cpp $src/creatures/attention.cpp $src/objects/object.cpp \
           $src/creatures/skeleton.cpp $src/creatures/registry.cpp $src/creatures/learned_words.cpp \
           $src/world/geometry.cpp $src/creatures/bacterium.cpp $src/brain/instinct.cpp \
-          $src/creatures/voice.cpp $src/common/time.cpp $brain $src/biochemistry/biochemistry.cpp"
+          $src/creatures/voice.cpp $src/common/time.cpp $brain $src/biochemistry/biochemistry.cpp \
+          $src/creatures/speech/speech_trace.cpp $src/creatures/speech/snapshot.cpp \
+          $src/creatures/speech/reinforcement_signal.cpp $src/common/extensions.cpp"
 for mode in fixed native row9; do
     case $mode in
         fixed) define= ;;

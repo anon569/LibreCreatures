@@ -37,6 +37,8 @@ enum class LabTrace : std::uint32_t {
     timing = 1u << 15,    // a world tick (or a menu command) slower than a
                           // threshold, with how long it took -- for chasing
                           // why a window sometimes opens late
+    speech = 1u << 16,    // every phrase a creature says: why it said it,
+                          // its drives, action and attention then
 };
 
 bool lab_trace_enabled(LabTrace category);

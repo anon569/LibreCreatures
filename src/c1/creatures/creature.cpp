@@ -15,6 +15,7 @@
 #include "../objects/events.hpp"
 #include "../common/lab_trace.hpp"
 #include "../brain/brain_recorder.hpp"
+#include "speech/speech_trace.hpp"
 
 #include <unordered_map>
 
@@ -691,6 +692,7 @@ void Creature::update_learned_word_record(
         return;
     }
 
+    speech::trace_speech(*this, speech::Occasion::echo, record.response_word);
     speak(record.response_word, speech_host);
 }
 
@@ -772,6 +774,8 @@ void Creature::speak_action_phrase(
     speech_host.queue_speech_event(
         creature_object, static_cast<std::uint32_t>(verb_word_slot),
         voice_delay_ticks);
+    speech::trace_speech(*this, speech_state_.occasion, phrase_buffer, -1,
+                         "native=action");
     speak(std::string_view(phrase_buffer), speech_output);
 }
 
@@ -882,6 +886,8 @@ void Creature::speak_dominant_drive_phrase(
         }
     }
 
+    speech::trace_speech(*this, speech_state_.occasion, phrase_buffer, -1,
+                         "native=drive");
     speak(std::string_view(phrase_buffer), speech_output);
 }
 
@@ -1078,10 +1084,13 @@ void Creature::process_heard_words(
                     heard_words_host.pointer_attention_api()));
             attention_magnitude = 0xff;
             break;
-        case static_cast<std::int32_t>(HeardWordActionSlot::what):
+        case static_cast<std::int32_t>(HeardWordActionSlot::what): {
+            const speech::OccasionScope occasion(speech_state_,
+                                                 speech::Occasion::asked_what);
             speak_action_phrase(text_api, heard_words_host.speech_phrase_host(),
                                 speech_output);
             break;
+        }
         default:
             if (verb_slot >= 0 && verb_slot < 0x10) {
                 verb_action_neuron = verb_slot;
@@ -1674,6 +1683,8 @@ void Creature::update_action_selection(
         active_involuntary_action_index_ = kNoActiveInvoluntaryAction;
         set_action(selected_action, host);
         if (std::rand() % 6 == 0) {
+            const speech::OccasionScope occasion(speech_state_,
+                                                 speech::Occasion::spontaneous);
             if ((std::rand() & 1) == 0) {
                 speak_dominant_drive_phrase(text_api, phrase_host, speech_host);
             } else {

@@ -6,6 +6,7 @@
 #include "windows_macro_host.hpp"
 #include "windows_shell.hpp"
 #include "windows_dde_host.hpp"
+#include "windows_extension_config_host.hpp"
 
 #include <cstdlib>
 #include <functional>
@@ -562,6 +563,8 @@ void C1StartupHost::load_fix_config() {
     }
     creatures1::common::apply_native_rows_override();
 #endif
+    // Not native: LibreCreatures' own extensions (docs/extensions.md).
+    load_extension_config();
 }
 
 bool C1StartupHost::main_window_exists() const {

@@ -99,6 +99,15 @@ multibyte text operations, voice-file access, and the visible or audible speech
 event. This lets language remain part of the simulation without making the
 brain or the renderer responsible for platform text and audio details.
 
+A creature speaks on four native occasions: when its action changes (one
+time in six, then either its strongest drive or its action, half and half),
+when a script runs `sayn` (the Say Need scripts the brain's "express need"
+action starts), when it hears "what" (its action phrase), and when it
+repeats a word it was just taught.  The action phrase teaches listeners in
+range its words (event 7); the drive phrase does not.  The `speech` lab trace
+records every phrase with its occasion, and [extensions.md](extensions.md)
+describes the speech extension built on these occasions.
+
 ## Where to look in the source
 
 - [`Creature`](../src/c1/creatures/creature.hpp) owns the animal-facing state.
