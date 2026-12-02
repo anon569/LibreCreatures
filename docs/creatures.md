@@ -109,8 +109,10 @@ records every phrase with its occasion.  [extensions.md](extensions.md)
 describes the speech extension built on these occasions: an urge to speak
 when something matters to the creature (row 1), sentences planned from
 its state that keep every native word (row 2), answers to what the hand
-says (row 3), and words meant for another creature left to that creature
-(row 4).
+says (row 3), words meant for another creature left to that creature
+(row 4), short conversations between creatures in which they ask "what"
+and correct each other's babbled words (row 5), and requests such as
+"come Norn" that other creatures may follow (row 6, off by default).
 
 ## Where to look in the source
 

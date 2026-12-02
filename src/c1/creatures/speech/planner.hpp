@@ -35,6 +35,8 @@ enum class Frame : std::uint8_t {
     intent,    // what it is doing: "<name> push toy"
     reaction,  // to reward, punishment or sudden pain: "yes", "no", "pain"
     answer,    // to what the hand said (row 3): "yes hungry", "what"
+    question,  // to another creature (row 5): "what"
+    correction,  // a word another creature babbled, said clearly (row 5)
 };
 
 const char* frame_name(Frame frame);

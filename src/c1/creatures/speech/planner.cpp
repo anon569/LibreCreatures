@@ -69,6 +69,10 @@ const char* frame_name(Frame frame) {
         return "reaction";
     case Frame::answer:
         return "answer";
+    case Frame::question:
+        return "question";
+    case Frame::correction:
+        return "correction";
     }
     return "?";
 }

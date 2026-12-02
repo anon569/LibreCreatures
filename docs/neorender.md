@@ -114,7 +114,7 @@ picks categories, comma separated (default all):
 | `lifts` | lift requests and each event reaching a lift, with its outcome |
 | `sprites` | gallery create, release and revive, pixel loads, texture uploads |
 | `dendrites` | loose dendrite re-attachment, and each migration's result with its duplicate and false-match counts |
-| `speech` | every phrase a creature says: why (`script`, `spontaneous`, `what`, `echo`, `urge`, `answer`), the phrase, its action, what it attends to and its three strongest drives ([extensions.md](extensions.md)) |
+| `speech` | every phrase a creature says: why (`script`, `spontaneous`, `what`, `echo`, `urge`, `answer`, `conversation`), the phrase, its action, what it attends to and its three strongest drives ([extensions.md](extensions.md)) |
 
 The trace only observes. The c1-lab `launch(trace=...)` sets it, and its
 `trace` and `trace_wait` tools read it.

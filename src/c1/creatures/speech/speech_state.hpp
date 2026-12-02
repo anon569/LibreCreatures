@@ -1,5 +1,6 @@
 #pragma once
 
+#include "conversation.hpp"
 #include "planner.hpp"
 #include "speech_random.hpp"
 #include "speech_types.hpp"
@@ -29,6 +30,9 @@ struct SpeechState {
     UrgeState urge{};
     PlannerMemory memory{};
     bool heard_own_name = false;
+
+    // Rows 5 and 6: what it remembers of the talk around it.
+    ConversationMemory conversation{};
 };
 
 // Marks why a phrase is being said for the duration of a call.

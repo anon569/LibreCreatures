@@ -1,15 +1,17 @@
 // Not native: the speech extension's side of Creature (docs/extensions.md,
-// rows 1 to 4).  Kept out of creature.cpp so the recovered code there only
+// rows 1 to 6).  Kept out of creature.cpp so the recovered code there only
 // gains the branches that call these.
 
 #include "../creature.hpp"
 
 #include "../../common/extensions.hpp"
+#include "conversation.hpp"
 #include "planner.hpp"
 #include "snapshot.hpp"
 #include "speech_trace.hpp"
 #include "urge.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -53,11 +55,51 @@ void remember(speech::PlannerMemory& memory,
     memory.punishment = snapshot.punishment;
 }
 
+std::uint32_t moniker(const Creature& creature) {
+    return creature.skeleton().genome_source_filename;
+}
+
+speech::SpeechWorld* conversation_world(
+    Creature::CreatureSpeechPhraseHost& host) {
+    return LC_EXT(5) || LC_EXT(6) ? host.speech_world() : nullptr;
+}
+
+// Rows 5 and 6: puts what was said on the board, so creatures in earshot
+// can take turns, answer, correct or follow it.
+void post_to_board(Creature& creature, const speech::Utterance& said,
+                   speech::SentenceKind kind, std::uint32_t addressee,
+                   speech::SpeechWorld& world) {
+    if (kind == speech::SentenceKind::statement && LC_EXT(6) &&
+        speech::is_request(said)) {
+        kind = speech::SentenceKind::request;
+    }
+    speech::BoardSentence sentence;
+    sentence.speaker = moniker(creature);
+    sentence.addressee = addressee;
+    sentence.kind = kind;
+    const speech::Earshot where = world.earshot(creature);
+    sentence.source_x = where.source_x;
+    sentence.source_y = where.source_y;
+    for (const speech::PlannedWord& word : said.words) {
+        const LearnedWordRecord& record = creature.learned_word_record(word.slot);
+        speech::BoardWord entry;
+        entry.slot = word.slot;
+        entry.strength = static_cast<std::uint8_t>(
+            std::min<std::uint32_t>(record.reinforcement, 0xffu));
+        std::snprintf(entry.text.data(), entry.text.size(), "%s",
+                      record.recognized_word);
+        sentence.words.push_back(entry);
+    }
+    world.board().post(std::move(sentence), world.now());
+}
+
 // Says `utterance`: the text, its teaching events (before and after the
 // voice, as native's action phrase queues them) and a trace line.
 bool say(Creature& creature, speech::Utterance& utterance,
          const speech::SpeechSnapshot& snapshot, speech::Occasion occasion,
-         bool teach_all, int own, Creature::CreatureSpeechPhraseHost& host) {
+         bool teach_all, int own, Creature::CreatureSpeechPhraseHost& host,
+         speech::SentenceKind kind = speech::SentenceKind::statement,
+         std::uint32_t addressee = 0) {
     std::array<const char*, speech::kWordCount> words{};
     for (std::size_t i = 0; i < words.size(); ++i) {
         words[i] = creature.learned_word_record(i).response_word;
@@ -97,6 +139,10 @@ bool say(Creature& creature, speech::Utterance& utterance,
                   utterance.score, taught.empty() ? "-" : taught.c_str());
     speech::trace_speech(creature, occasion, text, snapshot.attended_category,
                          detail);
+
+    if (speech::SpeechWorld* world = conversation_world(host)) {
+        post_to_board(creature, utterance, kind, addressee, *world);
+    }
 
     speech::SpeechState& state = creature.speech_state();
     ++state.phrases_said;
@@ -140,17 +186,48 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
     state.heard_own_name = false;
     events.listeners = phrase_host.creatures_in_speech_range(*this);
 
-    if (speech::step_urge(state.urge, snapshot, state.memory, events,
-                          settings)) {
+    const bool urge_fired = speech::step_urge(state.urge, snapshot,
+                                              state.memory, events, settings);
+    speech::SpeechWorld* world = conversation_world(phrase_host);
+    // Rows 5 and 6: what others said lately comes first.  A reply spends
+    // the urge as a sentence of its own would.
+    const bool replied =
+        world != nullptr && listen_to_board(*world, snapshot, phrase_host);
+
+    if (urge_fired && !replied) {
         speech::PlanRequest request;
         request.occasion = speech::Occasion::urge;
         request.own_category = own_category(*this, phrase_host);
         speech::Utterance utterance =
             speech::plan_utterance(snapshot, state.memory, request);
         const speech::Utterance planned = utterance;
-        if (speech::worth_saying(state.urge, planned) &&
-            say(*this, utterance, snapshot, speech::Occasion::urge, false,
-                request.own_category, phrase_host)) {
+        Creature* other = nullptr;
+        if (LC_EXT(5) && world != nullptr) {
+            other = attended_listener(*world);
+        }
+        if (LC_EXT(5) && world != nullptr &&
+            world->board().floor_taken(moniker(*this), world->earshot(*this),
+                                       world->now())) {
+            // Someone in earshot is speaking: wait for a turn.
+            speech::decline_utterance(state.urge);
+        } else if (other != nullptr &&
+                   speech::should_ask(snapshot, planned, state.conversation,
+                                      moniker(*other), state.urge.updates)) {
+            speech::Utterance question = speech::plan_question();
+            const speech::Utterance asked = question;
+            if (say(*this, question, snapshot, speech::Occasion::conversation,
+                    false, request.own_category, phrase_host,
+                    speech::SentenceKind::question, moniker(*other))) {
+                state.conversation.has_asked = true;
+                state.conversation.asked = moniker(*other);
+                state.conversation.asked_update = state.urge.updates;
+                speech::accept_utterance(state.urge, asked, settings);
+            } else {
+                speech::decline_utterance(state.urge);
+            }
+        } else if (speech::worth_saying(state.urge, planned) &&
+                   say(*this, utterance, snapshot, speech::Occasion::urge,
+                       false, request.own_category, phrase_host)) {
             speech::accept_utterance(state.urge, planned, settings);
         } else {
             speech::decline_utterance(state.urge);
@@ -158,6 +235,123 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
     }
     state.phrases_seen_by_urge = state.phrases_said;
     remember(state.memory, snapshot);
+}
+
+Creature* Creature::attended_listener(speech::SpeechWorld& world) {
+    // Row 5: the creature it attends to, if it is awake and in earshot.
+    if (skeleton_.motion_link == nullptr) {
+        return nullptr;
+    }
+    Creature* other = world.creature_for_object(*skeleton_.motion_link);
+    if (other == nullptr || other == this || other->is_dead() ||
+        other->skeleton().sleep_indicator_active) {
+        return nullptr;
+    }
+    const speech::Earshot mine = world.earshot(*this);
+    const speech::Earshot theirs = world.earshot(*other);
+    return speech::within_earshot(mine.source_x, mine.source_y,
+                                  theirs.foot_x, theirs.foot_y)
+               ? other
+               : nullptr;
+}
+
+bool Creature::listen_to_board(speech::SpeechWorld& world,
+                               const speech::SpeechSnapshot& snapshot,
+                               CreatureSpeechPhraseHost& phrase_host) {
+    speech::SpeechState& state = speech_state_;
+    speech::SpeechBoard& board = world.board();
+    const std::uint32_t now = world.now();
+    board.expire(now);
+    if (snapshot.asleep || snapshot.dead) {
+        state.conversation.seen_serial = board.last_serial();
+        return false;
+    }
+    const std::uint32_t self = moniker(*this);
+    const speech::Earshot here = world.earshot(*this);
+    const int own = own_category(*this, phrase_host);
+    // Decided while reading the board, said after it (saying posts to it).
+    std::vector<std::pair<std::uint32_t, std::string>> requests;
+    std::uint32_t reply_to = 0;
+    speech::Utterance reply;
+    for (speech::BoardSentence& sentence : board.sentences()) {
+        if (sentence.serial <= state.conversation.seen_serial) {
+            continue;
+        }
+        if (now - sentence.tick < speech::kMinReplyTicks) {
+            break;  // still being said: look again next time
+        }
+        state.conversation.seen_serial = sentence.serial;
+        if (sentence.speaker == self ||
+            now - sentence.tick > speech::kReplyTicks ||
+            !speech::within_earshot(sentence.source_x, sentence.source_y,
+                                    here.foot_x, here.foot_y)) {
+            continue;
+        }
+        std::array<bool, speech::kWordCount> same{};
+        for (const speech::BoardWord& word : sentence.words) {
+            if (word.slot < speech::kWordCount) {
+                same[word.slot] = speech::same_word(
+                    learned_word_records_[word.slot].recognized_word,
+                    word.text.data());
+            }
+        }
+
+        // Row 6: a request it knows the words of reaches its native word
+        // handler, as words from a creature do.
+        if (LC_EXT(6) && sentence.kind == speech::SentenceKind::request) {
+            const std::vector<std::uint8_t> slots =
+                speech::request_slots(sentence, snapshot, same);
+            if (!slots.empty()) {
+                std::string words;
+                for (const std::uint8_t slot : slots) {
+                    if (!words.empty()) {
+                        words += ' ';
+                    }
+                    words += learned_word_records_[slot].recognized_word;
+                }
+                requests.emplace_back(sentence.speaker, std::move(words));
+            }
+        }
+
+        if (!LC_EXT(5) || !reply.empty() || sentence.replied) {
+            continue;
+        }
+        if (sentence.kind == speech::SentenceKind::question &&
+            sentence.addressee == self) {
+            // Asked "what": it says what it is doing, or how it is.
+            reply = speech::plan_intent(snapshot);
+            if (reply.empty()) {
+                speech::PlanRequest request;
+                request.occasion = speech::Occasion::conversation;
+                request.own_category = own;
+                reply = speech::plan_need(snapshot, request);
+            }
+        } else if (sentence.kind != speech::SentenceKind::question &&
+                   state.urge.cooldown == 0) {
+            reply = speech::plan_correction(
+                speech::correction_slot(sentence, snapshot, same));
+        }
+        if (!reply.empty()) {
+            reply_to = sentence.serial;
+            sentence.replied = true;  // one reply to a sentence
+        }
+    }
+
+    for (const auto& [speaker_moniker, words] : requests) {
+        if (Creature* speaker = world.creature_by_moniker(speaker_moniker)) {
+            world.hear_request(*this, *speaker, words);
+        }
+    }
+    if (reply_to == 0) {
+        return false;
+    }
+    const speech::Utterance said = reply;
+    if (!say(*this, reply, snapshot, speech::Occasion::conversation, false,
+             own, phrase_host, speech::SentenceKind::reply)) {
+        return false;
+    }
+    speech::accept_utterance(state.urge, said, urge_settings());
+    return true;
 }
 
 bool Creature::heard_words_address_another(const char* words,

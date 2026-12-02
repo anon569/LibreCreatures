@@ -61,6 +61,8 @@ below.
 | 2 | Speech: sentences from the creature's state | Creatures | on | 2026-12 |
 | 3 | Speech: answers to the player | Creatures | on | 2026-12 |
 | 4 | Speech: words addressed to another creature | Creatures | on | 2026-12 |
+| 5 | Speech: conversations between creatures | Creatures | on | 2026-12 |
+| 6 | Speech: requests to other creatures | Creatures | off | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -183,6 +185,65 @@ for this creature, another creature's name is skipped rather than learnt:
 "Fred come Bob" is heard by Fred as "come".  Names are compared as native
 compares words (without regard to case).
 
+### Row 5: conversations between creatures
+
+Creatures in earshot of each other (the native speech range) take turns,
+ask each other what they are doing, and help each other say words well.
+It works on top of rows 1 and 2: the urge decides when a creature speaks.
+
+Everything a creature says through the speech rows goes on a board of the
+running world: who said it, where, when, and each word with the speaker's
+reinforcement and recognized text.  The board is kept in memory only, for
+about 9 seconds of world time (96 ticks); it is never saved, and loading a
+world empties it.
+
+- **One speaker at a time.** When the urge would speak while another
+  creature in earshot has spoken in the last 24 ticks (about 2 seconds),
+  it waits (the urge halves, as when it has nothing worth saying).  Native
+  occasions are not held back.
+- **"what".** When the urge fires while the creature attends an awake
+  creature in earshot, and nothing more pressing is on its mind (it would
+  say nothing, or that it is content, bored or lonely), it asks that
+  creature "what".  It does not ask the same creature again for 150
+  updates (about 54 seconds).
+- **The answer.** The creature asked answers once, between 8 and 48 ticks
+  later, with what it is doing (row 2's action sentence: "Bob push toy"),
+  or with how it is when its action has no word.  It answers even if it
+  spoke a moment ago, as a creature always answers the hand's "what".
+- **Corrections.** When a creature hears another one babble a word (the
+  speaker's reinforcement below 0x50) that it knows for sure itself
+  (0xa0 or more) as the very same word, it says that word clearly.  Saying
+  it teaches the word (event 7), so the speaker's reinforcement of it rises
+  and its pronunciation improves, as when the hand repeats a word.  A
+  creature corrects only when it is not pausing after its own speech, a
+  word whose meaning differs is never "corrected", and the creature's own
+  name is never corrected.
+- **No chains.** A sentence gets at most one reply (an answer or a
+  correction), and nothing replies to a reply.  Asking, answering and
+  correcting all spend the urge, as any sentence of the urge does, so
+  conversations do not add chatter.  Creatures say nothing about each
+  other.
+
+Replies teach listeners only the words the speaker knows for sure.  The
+`speech` trace marks them `why=conversation`, with `frame=question`,
+`frame=correction`, or the frame of the answer.
+
+### Row 6: requests to other creatures
+
+A sentence that addresses others with a verb and an object (row 2's
+address frame: a lonely creature's "come Norn", a crowded one's "run
+Norn") is a request.  A creature in earshot that knows the verb (and the
+object, if it is to hear it) as the same words, at reinforcement 0x50 or
+more, hears the request in its own words through the native word handler,
+as it hears words from a creature (native event 6): the hearing stimulus,
+and the verb and object steering its decision as words from the hand do.
+Words it does not know are left out rather than learnt, and "yes" and "no"
+never pass (they would reward or punish the listener).  Each listener
+hears a request once, and following one never makes a request of its own.
+
+This changes how creatures behave, so the row is off until lab runs show
+it does not hurt survival or breeding.  It works on top of rows 1 and 2.
+
 ## Speech extension foundations
 
 The speech rows are built on these pieces, which change nothing on their
@@ -194,8 +255,9 @@ own.
 - **Occasions.** Each phrase is said for a reason: a script's `sayn`
   (`script`), the native 1-in-6 roll when the action changes
   (`spontaneous`), hearing "what" (`what`), repeating a word just taught
-  (`echo`), the extension's own urge to speak (`urge`, row 1), or an
-  answer to the hand (`answer`, row 3).  The
+  (`echo`), the extension's own urge to speak (`urge`, row 1), an
+  answer to the hand (`answer`, row 3), or talk with another creature
+  (`conversation`, row 5).  The
   native call sites mark theirs with `speech::OccasionScope`.
 - **Own random numbers.** `speech::SpeechRandom` (SplitMix64), so the
   extension never draws from `rand()`.
@@ -219,7 +281,7 @@ own.
   ```
   moniker=<hex> why=<occasion> said="<phrase>" act=<action>
       target=<classifier attended, 0 for none> att=<attention category or -1>
-      drives=<drive>:<level>,... native=drive|action | frame=... (rows 1-3)
+      drives=<drive>:<level>,... native=drive|action | frame=... (rows 1-5)
   ```
 
   `drives` lists the three strongest drives.  The native lines give the

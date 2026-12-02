@@ -4,6 +4,7 @@
 #include "../objects/object.hpp"
 #include "../objects/debug.hpp"
 #include "../common/lab_trace.hpp"
+#include <array>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -792,6 +793,90 @@ int WindowsCreatureSpeechPhraseHost::creatures_in_speech_range(
     // would reach.
     return creatures1::creatures::count_creatures_in_speech_range(
         document_.object_for_creature(creature), fanout_);
+}
+
+creatures1::creatures::speech::SpeechWorld*
+WindowsCreatureSpeechPhraseHost::speech_world() {
+    return &world_;
+}
+
+// --- WindowsSpeechWorld (speech extension rows 5 and 6) --------------------
+
+namespace {
+
+// The running world's board.  A world loaded later starts its clock over,
+// which empties the board (SpeechBoard::expire).
+creatures1::creatures::speech::SpeechBoard& shared_speech_board() {
+    static creatures1::creatures::speech::SpeechBoard board;
+    return board;
+}
+
+constexpr std::size_t kSpeechRequestSlots = 64;
+std::array<std::array<char, 0x60>, kSpeechRequestSlots> g_speech_requests{};
+std::size_t g_next_speech_request = 0;
+
+}  // namespace
+
+char* speech_request_words(std::uint32_t argument) {
+    if ((argument & kSpeechRequestEventFlag) == 0) {
+        return nullptr;
+    }
+    const std::size_t slot =
+        (argument & ~kSpeechRequestEventFlag) % kSpeechRequestSlots;
+    return g_speech_requests[slot].data();
+}
+
+creatures1::creatures::speech::SpeechBoard& WindowsSpeechWorld::board() {
+    return shared_speech_board();
+}
+
+std::uint32_t WindowsSpeechWorld::now() const {
+    return document_.world_tick_count();
+}
+
+creatures1::creatures::speech::Earshot WindowsSpeechWorld::earshot(
+    const creatures1::creatures::Creature& creature) const {
+    creatures1::objects::Object& object = document_.object_for_creature(
+        const_cast<creatures1::creatures::Creature&>(creature));
+    creatures1::creatures::speech::Earshot result;
+    result.source_x = fanout_.source_sound_source_x(object);
+    result.source_y = fanout_.source_sound_source_y(object);
+    result.foot_x = fanout_.down_foot_x(creature);
+    result.foot_y = fanout_.down_foot_y(creature);
+    return result;
+}
+
+creatures1::creatures::Creature* WindowsSpeechWorld::creature_for_object(
+    const creatures1::objects::Object& object) {
+    return document_.mutable_creature_for_object(
+        const_cast<creatures1::objects::Object&>(object));
+}
+
+creatures1::creatures::Creature* WindowsSpeechWorld::creature_by_moniker(
+    std::uint32_t moniker) {
+    for (std::size_t index = 0; index < fanout_.creature_count(); ++index) {
+        creatures1::creatures::Creature* creature = fanout_.creature_at(index);
+        if (creature != nullptr && !creature->is_dead() &&
+            creature->skeleton().genome_source_filename == moniker) {
+            return creature;
+        }
+    }
+    return nullptr;
+}
+
+void WindowsSpeechWorld::hear_request(
+    creatures1::creatures::Creature& listener,
+    creatures1::creatures::Creature& speaker, const std::string& words) {
+    // Queued as the native event 6, so the listener hears it when the
+    // event queue runs, as it hears any creature's words.
+    const std::size_t slot = g_next_speech_request++ % kSpeechRequestSlots;
+    std::snprintf(g_speech_requests[slot].data(),
+                  g_speech_requests[slot].size(), "%s", words.c_str());
+    fanout_.queue_object_event(
+        document_.object_for_creature(speaker),
+        document_.object_for_creature(listener),
+        creatures1::objects::ObjectEventId::event_6,
+        kSpeechRequestEventFlag | static_cast<std::uint32_t>(slot), 0);
 }
 
 // --- WindowsBacteriumServiceHost -------------------------------------------

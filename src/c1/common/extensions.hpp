@@ -61,6 +61,12 @@
 #ifndef LC_EXT_4
 #define LC_EXT_4 LC_EXT_DEFAULT  // speech: words addressed to another creature
 #endif
+#ifndef LC_EXT_5
+#define LC_EXT_5 LC_EXT_DEFAULT  // speech: conversations between creatures
+#endif
+#ifndef LC_EXT_6
+#define LC_EXT_6 LC_EXT_DEFAULT  // speech: requests to other creatures
+#endif
 
 namespace creatures1::common {
 

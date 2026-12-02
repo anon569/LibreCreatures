@@ -345,11 +345,41 @@ private:
 // Concrete CreatureSpeechPhraseHost.  SpeakTextWithVoice returns the Voice's
 // accumulated delay, which both the bubble lifetime and the speech-range
 // event scheduling read; the fan-out host supplies the latter.
+// Not native (speech extension rows 5 and 6): the conversation board of the
+// running world and the services it needs.  The board is in memory only.
+class WindowsSpeechWorld final : public creatures1::creatures::speech::SpeechWorld {
+public:
+    explicit WindowsSpeechWorld(C1WindowsDocument& document)
+        : document_(document), fanout_(document) {}
+
+    creatures1::creatures::speech::SpeechBoard& board() override;
+    std::uint32_t now() const override;
+    creatures1::creatures::speech::Earshot earshot(
+        const creatures1::creatures::Creature& creature) const override;
+    creatures1::creatures::Creature* creature_for_object(
+        const creatures1::objects::Object& object) override;
+    creatures1::creatures::Creature* creature_by_moniker(
+        std::uint32_t moniker) override;
+    void hear_request(creatures1::creatures::Creature& listener,
+                      creatures1::creatures::Creature& speaker,
+                      const std::string& words) override;
+
+private:
+    C1WindowsDocument& document_;
+    WindowsCreatureFanoutHost fanout_;
+};
+
+// Row 6: a request reaches the listener as native event 6 from the speaker,
+// whose argument (with this flag) names the words kept here; natively a
+// creature's event 6 argument is a word index below 0x50.
+constexpr std::uint32_t kSpeechRequestEventFlag = 0x80000000u;
+char* speech_request_words(std::uint32_t argument);
+
 class WindowsCreatureSpeechPhraseHost final
     : public creatures1::creatures::Creature::CreatureSpeechPhraseHost {
 public:
     explicit WindowsCreatureSpeechPhraseHost(C1WindowsDocument& document)
-        : document_(document), fanout_(document) {}
+        : document_(document), fanout_(document), world_(document) {}
 
     creatures1::objects::Object& object_for_creature(
         creatures1::creatures::Creature& creature) const override;
@@ -363,10 +393,12 @@ public:
                             std::int32_t delay_world_ticks) override;
     int creatures_in_speech_range(
         creatures1::creatures::Creature& creature) override;
+    creatures1::creatures::speech::SpeechWorld* speech_world() override;
 
 private:
     C1WindowsDocument& document_;
     WindowsCreatureFanoutHost fanout_;
+    WindowsSpeechWorld world_;
 };
 
 // Concrete BacteriumServiceHost: world tick phase 15 runs
