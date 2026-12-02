@@ -39,6 +39,9 @@ additions and deliberate changes.
 [Bugs in the original game](original-bugs.md) lists the defects of
 Creatures 1 and its kits that LibreCreatures fixes, with the evidence.
 
+[Extensions](extensions.md) lists LibreCreatures' own additions that go
+beyond the original game, each of which can be switched off.
+
 [Comparison with the original game](verification.md) lists the tests that
 compare LibreCreatures with the original executable, and their results.
 

@@ -11,6 +11,7 @@
 #include "../brain/brain.hpp"
 #include "../brain/instinct.hpp"
 #include "learned_words.hpp"
+#include "speech/speech_state.hpp"
 #include "selection.hpp"
 #include "../world/geometry.hpp"
 #include "../world/map.hpp"
@@ -1317,6 +1318,12 @@ public:
         return selection_menu_command_id_;
     }
 
+    // Not native: the speech extension's per-creature state
+    // (speech/speech_state.hpp, docs/extensions.md).  Memory only, never
+    // saved.
+    speech::SpeechState& speech_state() { return speech_state_; }
+    const speech::SpeechState& speech_state() const { return speech_state_; }
+
 private:
     // tests/equivalence sets action-selection state through this; nothing
     // in the game defines it.
@@ -1358,6 +1365,8 @@ private:
     std::uint32_t selection_menu_command_id_ = 0;
     objects::Object* sleep_indicator_object_ = nullptr;
     objects::Object* caos_object_pointer_ = nullptr;
+    // Not native; not saved (see speech_state()).
+    speech::SpeechState speech_state_{};
     CreatureRegister register_state_{};
     Voice voice_{};
     Bacterium bacterium_{};

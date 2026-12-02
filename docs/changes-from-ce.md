@@ -14,6 +14,10 @@ In the source, each change is marked where it is made: `LibreCreatures
 deviation` (a native defect changed on purpose), `Not native` (something
 added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 
+New behaviour that goes beyond the original game is listed separately, one
+switchable row each, in [extensions.md](extensions.md) (set in
+`libreextensions.ini`).
+
 ## What does not change
 
 - The world file format.  A world saved by LibreCreatures opens in CE, and
@@ -340,9 +344,10 @@ Off unless set; none changes the game's behaviour.
 
 | Environment variable | Build | Effect |
 | --- | --- | --- |
-| `C1_LAB_TRACE`, `C1_LAB_TRACE_CATEGORIES` | both | An event trace for the c1-lab harness: kits, kit pipe, selection, camera, scripts, sound, lifecycle, attention, rides, actions, goals, touch, lifts, sprites, dendrites. |
+| `C1_LAB_TRACE`, `C1_LAB_TRACE_CATEGORIES` | both | An event trace for the c1-lab harness: kits, kit pipe, selection, camera, scripts, sound, lifecycle, attention, rides, actions, goals, touch, lifts, sprites, dendrites, timing, speech. |
 | `C1_BRAIN_RECORD`, `C1_BRAIN_RECORD_MONIKERS` | both | Records creatures' brains (every neuron and dendrite, with each frame's action and attention) to compressed files in a folder, for study with `scripts/brain_record.py`. |
 | `C1_TRACE_TICK` | both | World tick timing to `Creatures.tick.log`. |
 | `C1_TRACE_CREATURE` | both | Per-creature placement and movement probes. |
 | `C1_KIT_TRAFFIC_LOG`, `C1_SOUND_LOG` | both | Kit traffic and sound manager logs. |
+| `C1_EXT_ROWS` | both | Turns extension rows on or off over `libreextensions.ini`, for A/B runs ([extensions.md](extensions.md)). |
 | `C1_FRAME_DUMP_DIR` | neorender | `sys: cmnd 32940` dumps the rendered view; 32941 reports drawing tiers. |
