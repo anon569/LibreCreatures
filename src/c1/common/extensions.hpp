@@ -111,6 +111,11 @@ struct ExtensionSettingEntry {
     int minimum;
     int maximum;
     const char* comment;  // one line for the ini
+    // For Options > LibreExtensions: what the setting is, and its values'
+    // names from `minimum` up, '|' between them ("quiet|normal|chatty").
+    // Either may be null (the key, and the numbers, are shown instead).
+    const char* label = nullptr;
+    const char* value_names = nullptr;
 };
 
 // A read-only list (the game builds as C++17, so no std::span).
@@ -129,6 +134,13 @@ const ExtensionCatalogEntry* find_extension_catalog_entry(int row);
 
 ExtensionList<ExtensionSettingEntry> extension_settings();
 const ExtensionSettingEntry* find_extension_setting(std::string_view key);
+
+// What Options > LibreExtensions shows for a setting and for one of its
+// values: the entry's label (else its key), and the value's name (else
+// the number).
+std::string extension_setting_label(const ExtensionSettingEntry& entry);
+std::string extension_setting_value_name(const ExtensionSettingEntry& entry,
+                                         int value);
 
 // The live switch behind LC_EXT(row).  Rows outside the catalog read off.
 bool extension_enabled(int row);

@@ -41,7 +41,12 @@ below.
 
 ## Switching rows
 
-- **In the game:** `libreextensions.ini` beside `Creatures.exe` holds one
+- **In the game:** Options > LibreExtensions lists every row with a
+  checkbox and every setting with its values, while the game runs.  OK
+  applies the changes at once and saves them to `libreextensions.ini`;
+  Cancel changes nothing; "Reset to recommended" puts back the defaults
+  below.
+- **In the ini:** `libreextensions.ini` beside `Creatures.exe` holds one
   `Row<N>=0|1` line per row (section `[Extensions]`) and the extensions'
   settings (section `[Settings]`).  The game writes it with every row at
   its recommended default on first start, and adds back any row or setting

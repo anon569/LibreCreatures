@@ -412,6 +412,7 @@ protected:
     afx_msg void OnInformativeCreaturesMenu();
     afx_msg void OnVolume();
     afx_msg void OnLibreFixes();
+    afx_msg void OnLibreExtensions();
     afx_msg void OnWebConnect();
     afx_msg void OnAbout();
     afx_msg void OnUpdateCameraTrackSelectedCreature(CCmdUI* command_ui);

@@ -34,7 +34,8 @@ const common::ExtensionCatalogEntry kRows[] = {
 };
 
 const common::ExtensionSettingEntry kSettings[] = {
-    {"Loudness", 1, 0, 2, "0 quiet, 1 normal, 2 loud"},
+    {"Loudness", 1, 0, 2, "0 quiet, 1 normal, 2 loud", "how loud",
+     "quiet|normal"},
 };
 
 void use_test_catalog() {
@@ -167,7 +168,41 @@ void lab_override() {
 
 }  // namespace
 
+// What Options > LibreExtensions shows for a setting.
+void setting_names() {
+    const common::ExtensionSettingEntry& loudness = kSettings[0];
+    CHECK(common::extension_setting_label(loudness) == "how loud");
+    CHECK(common::extension_setting_value_name(loudness, 0) == "quiet");
+    CHECK(common::extension_setting_value_name(loudness, 1) == "normal");
+    // A value past the names, or below the minimum, is its number.
+    CHECK(common::extension_setting_value_name(loudness, 2) == "2");
+    CHECK(common::extension_setting_value_name(loudness, -1) == "-1");
+    const common::ExtensionSettingEntry speed{"Speed", 3, 1, 4, "1 .. 4"};
+    CHECK(common::extension_setting_label(speed) == "Speed");
+    CHECK(common::extension_setting_value_name(speed, 3) == "3");
+    const common::ExtensionSettingEntry gaps{"Gaps", 1, 1, 3, "", "", "a||c"};
+    CHECK(common::extension_setting_value_name(gaps, 1) == "a");
+    CHECK(common::extension_setting_value_name(gaps, 2) == "2");
+    CHECK(common::extension_setting_value_name(gaps, 3) == "c");
+}
+
+// The game's own settings (read before any test catalog replaces them)
+// have a label and a name for every value they allow.
+void game_settings_named() {
+    CHECK(common::extension_settings().size() > 0);
+    for (const common::ExtensionSettingEntry& entry :
+         common::extension_settings()) {
+        CHECK(entry.label != nullptr);
+        for (int value = entry.minimum; value <= entry.maximum; ++value) {
+            CHECK(common::extension_setting_value_name(entry, value) !=
+                  std::to_string(value));
+        }
+    }
+}
+
 int main() {
+    game_settings_named();
+    setting_names();
     defaults();
     ini_round_trip();
     ini_repairs();

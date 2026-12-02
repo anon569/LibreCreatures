@@ -45,7 +45,8 @@ constexpr std::array<ExtensionCatalogEntry, 13> kCatalog{{
 constexpr std::array<ExtensionSettingEntry, 1> kSettings{{
     {"SpeechTalkativeness", 1, 0, 2,
      "speech (row 1): how readily creatures speak: 0 quiet, 1 normal, "
-     "2 chatty"},
+     "2 chatty",
+     "speech: how readily creatures speak", "quiet|normal|chatty"},
 }};
 
 // What the functions below read: the two tables above, or a test's own
@@ -180,6 +181,30 @@ const ExtensionSettingEntry* find_extension_setting(std::string_view key) {
         }
     }
     return nullptr;
+}
+
+std::string extension_setting_label(const ExtensionSettingEntry& entry) {
+    return entry.label != nullptr ? entry.label : entry.key;
+}
+
+std::string extension_setting_value_name(const ExtensionSettingEntry& entry,
+                                         int value) {
+    if (entry.value_names != nullptr && value >= entry.minimum) {
+        std::string_view names(entry.value_names);
+        for (int index = entry.minimum; index < value; ++index) {
+            const std::size_t bar = names.find('|');
+            if (bar == std::string_view::npos) {
+                names = std::string_view();
+                break;
+            }
+            names.remove_prefix(bar + 1);
+        }
+        const std::string_view name = names.substr(0, names.find('|'));
+        if (!name.empty()) {
+            return std::string(name);
+        }
+    }
+    return std::to_string(value);
 }
 
 bool extension_enabled(int row) {

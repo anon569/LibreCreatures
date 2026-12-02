@@ -8,6 +8,7 @@
 #include "windows_shell.hpp"
 #include "windows_com_host.hpp"
 #include "windows_fixes_dialog.hpp"
+#include "windows_extensions_dialog.hpp"
 
 #include <stdexcept>
 
@@ -484,6 +485,7 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(32892, &C1MainFrame::OnUpdateInformativeCreaturesMenu)
     ON_COMMAND(32894, &C1MainFrame::OnVolume)
     ON_COMMAND(32970, &C1MainFrame::OnLibreFixes)
+    ON_COMMAND(32971, &C1MainFrame::OnLibreExtensions)
     ON_COMMAND(32832, &C1MainFrame::OnWebConnect)
     ON_COMMAND(57664, &C1MainFrame::OnAbout)
     ON_WM_TIMER()
@@ -1198,6 +1200,16 @@ void C1MainFrame::OnLibreFixes() {
         _T("LibreFixes needs a build with the live fix toggles ")
         _T("(every shipped LibreCreatures exe has them)."),
         MB_OK | MB_ICONINFORMATION);
+#endif
+}
+
+// Not native: Options > LibreExtensions (docs/extensions.md).
+void C1MainFrame::OnLibreExtensions() {
+#if defined(LC_NATIVE_MODE)
+    AfxMessageBox(_T("This build has no LibreCreatures extensions."),
+                  MB_OK | MB_ICONINFORMATION);
+#else
+    creatures1::platform::show_extensions_dialog(this);
 #endif
 }
 
