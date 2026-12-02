@@ -78,12 +78,20 @@ for test in tests/*.cpp; do
         "$test" "$build/libc1.a"
 done
 
-# Kit tests: header-only, built as src/kits/README.md describes.
+# Kit tests, built as src/kits/README.md describes.  Most are header-only;
+# a test that needs sources of its kit names them (src/*.cpp, relative to
+# the kit) in the build command of its leading comment.
 for test in src/kits/*/tests/*.cpp; do
-    kit="$(basename "$(dirname "$(dirname "$test")")")"
+    kitdir="$(dirname "$(dirname "$test")")"
+    kit="$(basename "$kitdir")"
     name="kit_${kit}_$(basename "$test" .cpp)"
+    sources=()
+    while read -r source; do
+        sources+=("$kitdir/$source")
+    done < <(sed -n '/^\/\//!q; p' "$test" | grep -oE '\bsrc/[A-Za-z0-9_/]+\.cpp\b' || true)
     run "$name" "$cxx" -std=c++17 -O1 "${extra[@]}" "-D__declspec(x)=" \
-        -I "src/kits/$kit/src" -I src/kits/c1kitlib/include "$test"
+        -I "$kitdir/src" -I "$kitdir/include" -I src/kits/c1kitlib/include \
+        "$test" "${sources[@]}"
 done
 
 echo
