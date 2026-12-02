@@ -21,7 +21,7 @@ constexpr std::uint8_t kReadingTicksPerCharacter = 2;
 constexpr std::uint8_t kReadingLimitTicks = 70;
 
 constexpr std::uint8_t reading_ticks(std::size_t characters) {
-    return static_cast<std::uint8_t>(std::min<std::size_t>(
+    return static_cast<std::uint8_t>((std::min<std::size_t>)(
         kReadingBaseTicks + kReadingTicksPerCharacter * characters,
         kReadingLimitTicks));
 }
@@ -32,7 +32,7 @@ constexpr std::uint8_t readable_bubble_ticks(std::uint8_t native_ticks,
                                              std::size_t characters) {
     return native_ticks == 0
                ? 0
-               : std::max(native_ticks, reading_ticks(characters));
+               : (std::max)(native_ticks, reading_ticks(characters));
 }
 
 // Row 14, where the bubble goes.  Natively a bubble goes on the side of
