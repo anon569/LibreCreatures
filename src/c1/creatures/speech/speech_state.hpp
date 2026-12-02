@@ -37,6 +37,10 @@ struct SpeechState {
 
     // Row 7: the last sentence, waiting for praise.
     PraiseWindow praise{};
+
+    // Row 12: the update from which it may tell a memory again (0: not
+    // set yet).
+    std::uint32_t recall_after = 0;
 };
 
 // Marks why a phrase is being said for the duration of a call.

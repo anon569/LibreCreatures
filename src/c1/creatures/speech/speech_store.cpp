@@ -145,6 +145,18 @@ void write_record(std::string& out, const CreatureRecord& record, bool alive) {
             out += '\n';
         }
     }
+    for (const Memory& memory : record.memories) {
+        if (memory.strength == 0) {
+            continue;
+        }
+        std::snprintf(line, sizeof line, "  memory %s %d %08x %u %u %u\n",
+                      memory_kind_name(memory.kind), memory.category,
+                      static_cast<unsigned>(memory.moniker),
+                      static_cast<unsigned>(memory.slot),
+                      static_cast<unsigned>(memory.strength),
+                      static_cast<unsigned>(memory.told));
+        out += line;
+    }
 }
 
 void copy_word_text(char (&destination)[kLearnedWordTextCapacity],
@@ -325,6 +337,30 @@ bool SpeechStore::read(std::string_view text) {
                 word.reinforcement = static_cast<std::uint32_t>(strength);
                 break;
             }
+        } else if (keyword == "memory") {
+            Memory memory;
+            const std::string kind(next_field(line));
+            int category = 0;
+            std::uint32_t about = 0;
+            int slot = 0;
+            int strength = 0;
+            int told = 0;
+            if (!memory_kind_from_name(kind.c_str(), memory.kind) ||
+                !parse_int(next_field(line), -1,
+                           static_cast<int>(kCategoryCount) - 1, category) ||
+                !parse_hex(next_field(line), about) ||
+                !parse_int(next_field(line), 0, 255, slot) ||
+                !parse_int(next_field(line), 1, 255, strength) ||
+                !parse_int(next_field(line), 0, 255, told) ||
+                current->memories.size() >= kMemoryLimit) {
+                continue;
+            }
+            memory.category = category;
+            memory.moniker = about;
+            memory.slot = static_cast<std::uint8_t>(slot);
+            memory.strength = static_cast<std::uint8_t>(strength);
+            memory.told = static_cast<std::uint8_t>(told);
+            current->memories.push_back(memory);
         }
         // Anything else is from a later version: skipped.
     }
@@ -374,6 +410,12 @@ bool SpeechStore::read_creature(std::string_view text, std::uint32_t moniker,
     }
     target.has_words = source.has_words;
     target.words = source.words;
+    target.memories.clear();
+    for (const Memory& memory : source.memories) {
+        if (memory.moniker != moniker && memory.moniker != source.moniker) {
+            target.memories.push_back(memory);
+        }
+    }
     if (child != 0 && child != moniker && file.records().size() > 1 &&
         file.records()[1].has_talk) {
         CreatureRecord& unborn = record(child);

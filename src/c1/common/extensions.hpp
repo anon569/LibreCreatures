@@ -82,6 +82,9 @@
 #ifndef LC_EXT_11
 #define LC_EXT_11 LC_EXT_DEFAULT  // speech: a second page of words
 #endif
+#ifndef LC_EXT_12
+#define LC_EXT_12 LC_EXT_DEFAULT  // speech: memories told later
+#endif
 
 namespace creatures1::common {
 

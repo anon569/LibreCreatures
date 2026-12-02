@@ -56,6 +56,7 @@ enum class Occasion : std::uint8_t {
     urge,         // extension: its own urge to speak
     answer,       // extension: it answers what the hand said
     conversation, // extension: it asks, answers or corrects another creature
+    recall,       // extension: it tells something that happened to it
 };
 
 const char* occasion_name(Occasion occasion);

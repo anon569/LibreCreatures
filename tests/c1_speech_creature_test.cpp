@@ -1253,6 +1253,127 @@ void second_page_in_conversation() {
     store.clear();
 }
 
+
+// Row 12: what strongly happened to a creature, told later when it is calm
+// and someone is near.
+void memories_in_a_creature() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, true);
+    common::set_extension_enabled(6, false);
+    common::set_extension_enabled(9, true);
+    common::set_extension_enabled(11, false);
+    common::set_extension_enabled(12, true);
+    common::set_extension_setting("SpeechTalkativeness", 1);
+    speech::SpeechStore& store = speech::shared_speech_store();
+    store.clear();
+    TalkWorld world;
+    Hosts hosts;
+    hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    teach_everything(fred);
+    teach_everything(bob);
+    world.add(fred, 21, 0);
+    world.add(bob, 22, 100);
+    store.record(21).names.push_back({22, 0xc0, "Bob"});
+    fred.skeleton().motion_link = &bob.skeleton();
+    auto run = [&](int updates) {
+        for (int i = 0; i < updates; ++i) {
+            fred.update_speech_urge(hosts);
+            world.tick += 4;
+        }
+    };
+
+    // Bob, whom it attends to, hurts it: remembered.
+    set_drives(fred, {});
+    run(3);
+    set_drives(fred, {{0, 0x70}});
+    run(1);
+    const std::vector<speech::Memory>& memories = store.record(21).memories;
+    CHECK(memories.size() == 1);
+    if (!memories.empty()) {
+        CHECK(memories[0].kind == speech::MemoryKind::hurt);
+        CHECK(memories[0].moniker == 22 && memories[0].category == 0x24);
+        CHECK(memories[0].strength == 0x70);
+    }
+
+    // A word it now says exactly: remembered too.
+    class NoSource final : public creatures::Creature::StimulusSourceHost {
+    public:
+        creatures::AttentionClassifier classify(const objects::Object&) const override {
+            return {};
+        }
+        int sound_source_x(const objects::Object&) const override { return 0; }
+        int sound_source_y(const objects::Object&) const override { return 0; }
+        bool is_this_creature(const objects::Object&,
+                              const creatures::Creature&) const override {
+            return false;
+        }
+    } source;
+    const AsciiText ascii;
+    char ball[] = "ball";
+    creatures::LearnedWordRecord& toy = fred.learned_word_record(0x1d);
+    std::snprintf(toy.recognized_word, sizeof toy.recognized_word, "ball");
+    std::snprintf(toy.response_word, sizeof toy.response_word, "bal");
+    toy.reinforcement = 0x80;
+    fred.update_learned_word_record(ball, 0x1d, nullptr, source, ascii, hosts);
+    CHECK(memories.size() == 2 &&
+          memories.back().kind == speech::MemoryKind::learned &&
+          memories.back().slot == 0x1d);
+
+    // Calm again, with Bob near: after a while it tells the strongest, by
+    // name, and nothing more than twice.
+    set_drives(fred, {});
+    hosts.clear();
+    run(2000);
+    CHECK(count_said(hosts, "Fred pain Bob") == 2);
+    CHECK(count_said(hosts, "Fred ball yes") >= 1);
+    std::size_t first_memory = hosts.said.size();
+    for (std::size_t i = 0; i < hosts.said.size(); ++i) {
+        if (hosts.said[i] == "Fred pain Bob") {
+            first_memory = std::min(first_memory, i);
+        }
+    }
+    CHECK(first_memory < hosts.said.size());
+
+    // Not while something presses, nor with nobody to tell.
+    store.record(21).memories.clear();
+    store.record(21).memories.push_back(
+        {speech::MemoryKind::scolded, 1, 0, 0, 0x80, 0});
+    fred.speech_state().recall_after = 1;
+    set_drives(fred, {{2, 0xd0}});
+    hosts.clear();
+    run(600);
+    CHECK(count_said(hosts, "Fred no hand") == 0);
+    set_drives(fred, {});
+    hosts.listeners = 0;
+    hosts.clear();
+    run(600);
+    CHECK(count_said(hosts, "Fred no hand") == 0);
+    hosts.listeners = 1;
+    run(300);
+    CHECK(count_said(hosts, "Fred no hand") == 1);
+
+    // Saved with the creature's record, and gone with it.
+    const std::string text =
+        store.write([](std::uint32_t m) { return m == 21; });
+    CHECK(text.find("  memory scolded 1 00000000 0 ") != std::string::npos);
+    CHECK(store.write([](std::uint32_t) { return false; }).find("memory") ==
+          std::string::npos);
+
+    // Off: nothing remembered or told.
+    common::set_extension_enabled(12, false);
+    store.record(21).memories.clear();
+    set_drives(fred, {});
+    run(3);
+    set_drives(fred, {{0, 0x70}});
+    run(1);
+    CHECK(store.record(21).memories.empty());
+    common::set_extension_enabled(12, true);
+    store.clear();
+}
+
 }  // namespace
 
 int main() {
@@ -1267,6 +1388,7 @@ int main() {
     praise_and_parents();
     names_and_talkativeness();
     second_page_in_conversation();
+    memories_in_a_creature();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

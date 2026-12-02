@@ -918,7 +918,7 @@ int WindowsSpeechWorld::direction_to(
     return best;
 }
 
-// --- The speech store's files (speech extension rows 9 to 11) --------------
+// --- The speech store's files (speech extension rows 9 to 12) --------------
 
 void clear_world_speech_store() {
     creatures1::creatures::speech::shared_speech_store().clear();
@@ -943,7 +943,7 @@ void load_world_speech_store(const std::string& world_path) {
 void save_world_speech_store(C1WindowsDocument& document,
                              const std::string& world_path) {
     namespace speech = creatures1::creatures::speech;
-    if (!LC_EXT(9) && !LC_EXT(10) && !LC_EXT(11)) {
+    if (!LC_EXT(9) && !LC_EXT(10) && !LC_EXT(11) && !LC_EXT(12)) {
         return;  // an earlier file stays as it was
     }
     WindowsCreatureFanoutHost fanout(document);
@@ -969,7 +969,7 @@ void save_world_speech_store(C1WindowsDocument& document,
 void save_exported_speech_record(const std::string& export_path,
                                  std::uint32_t moniker, std::uint32_t child) {
     namespace speech = creatures1::creatures::speech;
-    if (!LC_EXT(9) && !LC_EXT(10)) {
+    if (!LC_EXT(9) && !LC_EXT(10) && !LC_EXT(11) && !LC_EXT(12)) {
         return;
     }
     const std::string path = speech::export_sidecar_path(export_path);
