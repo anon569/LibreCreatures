@@ -64,6 +64,10 @@ struct Computer {
     int pressed_ticks = 0;
     Show show = Show::none;
     int show_ticks = 0;
+    // The page was turned while the computer's own script was showing a
+    // word: after the sparkle its picture comes back as the script had it.
+    bool during_script = false;
+    bool script_animating = false;
 };
 
 struct State {
@@ -303,13 +307,17 @@ void detach(C1WindowsDocument& document) {
 
 void start_show(C1WindowsDocument& document, Computer& computer) {
     brain::Blackboard& board = *computer.board;
-    WindowsBlackboardHost host(document);
-    if (script_running(document, board)) {
-        // The computer is showing a word already: only its text changes
-        // with the page now, and its own script ends the show.
-        board.redraw_display(true, host);
-        computer.show = Show::none;
-        return;
+    computer.during_script = script_running(document, board);
+    computer.script_animating = false;
+    if (computer.during_script) {
+        // The computer is showing a word already (an arrow, a click on the
+        // screen or a creature started it): the sparkle plays over it, and
+        // its own script still ends the show.
+        const objects::Entity* screen = part_entity(board, kScreenPart);
+        computer.script_animating =
+            screen != nullptr && !screen->image_sequence_is_empty();
+        WindowsBlackboardHost host(document);
+        board.redraw_display(false, host);
     }
     animate(document, board, kScreenPart, kSparkleFrame, "0123");
     animate(document, board, kLampsPart,
@@ -326,7 +334,8 @@ void tick_show(C1WindowsDocument& document, Computer& computer) {
         return;
     }
     brain::Blackboard& board = *computer.board;
-    if (script_running(document, board)) {
+    const bool running = script_running(document, board);
+    if (running && !computer.during_script) {
         // A click or a creature started the computer's own show.
         computer.show = Show::none;
         return;
@@ -335,6 +344,23 @@ void tick_show(C1WindowsDocument& document, Computer& computer) {
         return;
     }
     WindowsBlackboardHost host(document);
+    if (computer.show == Show::sparkle && running) {
+        // Back to the word the computer's script is showing, on the new
+        // page: animated or held, as the script had it.
+        if (computer.script_animating) {
+            animate(document, board, kScreenPart, word_picture(board),
+                    "0123R");
+        } else {
+            animate(document, board, kScreenPart, word_picture(board),
+                    nullptr);
+            pose(document, board, kScreenPart);
+        }
+        board.redraw_display(true, host);
+        computer.show = Show::none;
+        computer.during_script = false;
+        return;
+    }
+    computer.during_script = false;
     if (computer.show == Show::sparkle) {
         animate(document, board, kScreenPart, word_picture(board), "0123R");
         board.redraw_display(true, host);

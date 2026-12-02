@@ -327,7 +327,10 @@ The learning computer teaches fourteen native words (sleep .. right).  A
 fourteen more: want, more, very, good, bad, happy, help, hello, thanks,
 buddy, who, where, play and baby.  The lit number shows the page.  A turn
 gives the computer's own short feedback: its click, and the sparkle on its
-screen before the word, as when a word is chosen.  Each word has a picture
+screen before the word, as when a word is chosen.  While the computer
+is still showing a word (after an arrow, a click on its screen or a
+creature), the sparkle plays too and that word then comes back from the
+new page, animated or held as it was.  Each word has a picture
 of four frames in the style of the native ones, drawn over poses of the
 computer's own sprite file (`comp.spr`), which is read from the game's
 files at run time; the repository holds only what is drawn over it
