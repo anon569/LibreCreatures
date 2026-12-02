@@ -82,7 +82,8 @@ bool Utterance::same_words(const Utterance& other) const {
         return false;
     }
     for (std::size_t i = 0; i < words.size(); ++i) {
-        if (words[i].slot != other.words[i].slot) {
+        if (words[i].slot != other.words[i].slot ||
+            words[i].name_of != other.words[i].name_of) {
             return false;
         }
     }
@@ -188,6 +189,7 @@ Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request) 
         if (attends_creature) {
             u.frame = Frame::address;
             add(u, slot_of_category(snapshot.attended_category), kAddedObject);
+            u.words.back().attended = true;
             u.object_category = snapshot.attended_category;
         }
         break;
@@ -235,6 +237,7 @@ Utterance plan_intent(const SpeechSnapshot& snapshot) {
     if (action_names_target(snapshot.action) &&
         snapshot.attended_category >= 0) {
         add(u, slot_of_category(snapshot.attended_category), kNativeObject);
+        u.words.back().attended = true;
         u.object_category = snapshot.attended_category;
     }
     return u;
@@ -406,8 +409,14 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
 
 std::string render_utterance(Utterance& utterance,
                              const std::array<const char*, kWordCount>& words,
-                             std::size_t limit) {
+                             std::size_t limit, const NameText& names) {
     auto text_of = [&](const PlannedWord& word) -> const char* {
+        if (word.name_of != 0 && names) {
+            const char* name = names(word.name_of);
+            if (name != nullptr && *name != '\0') {
+                return name;
+            }
+        }
         const char* text = words[word.slot];
         return text == nullptr ? "" : text;
     };
@@ -453,6 +462,9 @@ std::vector<TeachEvent> plan_teaching(const Utterance& utterance,
                                       int own_category, bool teach_all) {
     std::vector<TeachEvent> events;
     for (const PlannedWord& word : utterance.words) {
+        if (word.name_of != 0) {
+            continue;  // said as a name (row 9): not the slot's word
+        }
         std::uint32_t slot = word.slot;
         const bool name = slot == kNameSlot;
         if (name) {

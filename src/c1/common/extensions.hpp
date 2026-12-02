@@ -73,6 +73,12 @@
 #ifndef LC_EXT_8
 #define LC_EXT_8 LC_EXT_DEFAULT  // speech: parents teach their young
 #endif
+#ifndef LC_EXT_9
+#define LC_EXT_9 LC_EXT_DEFAULT  // speech: creatures learn each other's names
+#endif
+#ifndef LC_EXT_10
+#define LC_EXT_10 LC_EXT_DEFAULT  // speech: inherited talkativeness
+#endif
 
 namespace creatures1::common {
 

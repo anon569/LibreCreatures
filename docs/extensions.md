@@ -65,12 +65,14 @@ below.
 | 6 | Speech: requests to other creatures | Creatures | off | 2026-12 |
 | 7 | Speech: praise shapes pronunciation | Creatures | on | 2026-12 |
 | 8 | Speech: parents teach their young | Creatures | on | 2026-12 |
+| 9 | Speech: creatures learn each other's names | Creatures | on | 2026-12 |
+| 10 | Speech: inherited talkativeness | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
 | Setting | Row | Values | Default |
 | --- | --- | --- | --- |
-| `SpeechTalkativeness` | 1 | 0 quiet, 1 normal, 2 chatty | 1 |
+| `SpeechTalkativeness` | 1 | 0 quiet, 1 normal, 2 chatty (each creature varies around it with row 10) | 1 |
 
 ### Row 1: the urge to speak
 
@@ -276,6 +278,75 @@ to the next through ordinary speech, with no new genes, and the learning
 computer is needed less often.  Words from anyone else, the hand and the
 learning computer are learnt as before, and an untaught creature's babble
 follows the native rules.
+
+### Row 9: creatures learn each other's names
+
+A creature that opens a sentence with its own name, said exactly (0xa0 or
+more, the native point from which a word is said as taught), tells every
+creature in earshot what it is called.  Each listener keeps that name for
+that creature's moniker and learns it by the native rules of a heard word:
+the same name again adds 0x3c, a different one takes 0x2d away and
+replaces the old one when nothing is left; the first hearing starts at
+0x3c.  A name is used once it reaches 0x50, so after it was heard twice.
+A creature keeps up to 32 names; a new one pushes out the weakest.
+
+On the extension's own occasions (the urge and conversations), a creature
+calls the creature it attends to by name when it knows it, in place of
+its kind's word: "Bob what" instead of "what" (row 5), "Fred scared run
+Bob" instead of "... Norn".  A lonely or crowded creature still calls its
+kind ("come Norn"): that call is for anyone.  The native phrase sites keep
+their native words.  A name said this way teaches nothing (the slot's own
+word was not said), and a request (row 6) that names a creature is for
+that creature alone.  The 80 native words never change; the names are kept
+in the speech store (below).  Row 9 reads the board of row 5, so with row
+9 on, sentences go on the board even when row 5 is off.
+
+### Row 10: inherited talkativeness
+
+Each creature speaks a little more or less readily than the world's
+`SpeechTalkativeness` setting: a trait from -30 to +30 percent that scales
+the urge's threshold and its pause (+20 speaks at 80% of both, -20 at
+120%).  A creature with known parents gets the mean of theirs, nudged by 2
+or 5 either way six times in sixteen; one without (the starting eggs, a
+creature from another world) gets a value from -10 to +10.  Both chances
+come from a hash of the moniker, never from `rand()`, so the same egg
+always hatches the same creature and the native simulation is untouched.
+A child's trait is settled at conception, from both parents as they are
+then, and kept in the speech store; any other creature's is worked out the
+first time it speaks.  A dead creature's trait is kept too, so its
+descendants inherit it.
+With row 10 off, every creature uses the setting as it is.
+
+## Speech store
+
+Rows 9 and 10 keep what they learn about each creature, by moniker, in
+`speech::SpeechStore` ([`speech_store.hpp`](../src/c1/creatures/speech/speech_store.hpp)),
+which is written to its own file and never to the world file:
+
+| When | What happens |
+| --- | --- |
+| A world is opened | `<world>.lcx` beside it (`World.sfc` → `World.lcx`) is read if it is there. Missing or unreadable: the store starts empty. |
+| A world is saved (Save, Save As, autosave) | The file is written beside the world, through `<file>.tmp`, so a save that stops halfway leaves the old file. Nothing is written while rows 9 and 10 are both off. |
+| A new world | The store starts empty. |
+| A creature is exported | `<name>.exp.lcx` beside the export holds that creature's record, and the talkativeness of the child it carries, if it is pregnant. |
+| A creature is imported | The `.exp.lcx` beside it is read into the creature's record (and its child's), under the monikers they have after the import, and is deleted with the `.exp`. |
+| A creature dies | Its names are no longer written; its talkativeness is, for its descendants. Records of creatures not in the world (dead, exported, not hatched yet) are written as `absent`; the 1024 most recent are kept. |
+
+The file is text, versioned by its first line; lines a version does not
+know are skipped, so a later version's file still loads:
+
+```
+LibreCreatures extension data 1
+creature 0000a1b2 alive
+  talk -4
+  name 0000c3d4 120 Bob
+creature 00001234 absent
+  talk 6
+```
+
+A world without the file (saved by the original game, or by stock
+LibreCreatures) loads as one where nothing has been learnt yet.  The
+original game never opens the file, so worlds stay compatible both ways.
 
 ## Speech extension foundations
 

@@ -613,6 +613,8 @@ BOOL C1WindowsDocument::OnOpenDocument(LPCTSTR path) {
                                       native_path.GetString());
         return FALSE;
     }
+    // Not native (speech extension rows 9 and 10): the file beside it.
+    load_world_speech_store(native_path.GetString());
     creatures1::common::lab_trace(
         creatures1::common::LabTrace::lifecycle,
         "world opened path=%s creatures=%u objects=%u native_rows=%s",
@@ -667,6 +669,10 @@ BOOL C1WindowsDocument::OnSaveDocument(LPCTSTR path) {
         const bool saved = semantic_document_->save(
             *this, std::string_view(native_path.GetString(),
                                     native_path.GetLength()));
+        if (saved) {
+            // Not native (speech extension rows 9 and 10).
+            save_world_speech_store(*this, native_path.GetString());
+        }
         creatures1::common::lab_trace(creatures1::common::LabTrace::lifecycle,
                                       "world save path=%s -> %s",
                                       native_path.GetString(),
@@ -730,6 +736,9 @@ BOOL C1WindowsDocument::OnNewDocument() {
         return FALSE;
     }
 
+    // Not native (speech extension rows 9 and 10): a new world knows
+    // nothing yet.
+    clear_world_speech_store();
     construct_semantic_document();
     if (!semantic_document_->on_new_document(*this)) {
         semantic_document_.reset();
@@ -3444,9 +3453,14 @@ bool C1WindowsDocument::save_for_autosave( creatures1::application::Document& do
     }
     const CStringA native_path(path);
     try {
-        return document.save(
+        const bool saved = document.save(
             *this,
             std::string_view(native_path.GetString(), native_path.GetLength()));
+        if (saved) {
+            // Not native (speech extension rows 9 and 10).
+            save_world_speech_store(*this, native_path.GetString());
+        }
+        return saved;
     } catch (const std::exception& error) {
         log_world_save_failure(native_path.GetString(), error.what());
         throw;

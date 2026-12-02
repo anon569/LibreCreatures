@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,12 @@ const char* frame_name(Frame frame);
 struct PlannedWord {
     std::uint8_t slot = 0;      // learned-word record
     std::uint8_t priority = 0;  // the lowest goes first when it is too long
+    // The word names the creature or object the speaker attends to (the
+    // feared creature, the target of what it is doing).
+    bool attended = false;
+    // Row 9: said as this creature's name (its moniker) instead of the
+    // word of the slot; 0 for the word itself.
+    std::uint32_t name_of = 0;
 };
 
 struct Utterance {
@@ -143,16 +150,21 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
 // lowest priority first (the later of equals first) until it fits in
 // `limit` bytes (native cuts phrases at 24).  Words that are dropped are
 // removed from `utterance`, so the teaching plan names only what was said.
+// A word with a name (row 9) says `names(name_of)` when that gives text,
+// its slot's word otherwise.
+using NameText = std::function<const char*(std::uint32_t)>;
 std::string render_utterance(Utterance& utterance,
                              const std::array<const char*, kWordCount>& words,
-                             std::size_t limit = 24);
+                             std::size_t limit = 24,
+                             const NameText& names = {});
 
 // Which words the speech teaches listeners (native event 7, argument: the
 // word slot).  The name is taught as the creature's own kind word (slot
 // 0x10 + own category), queued before the voice, as native's action phrase
 // does.  `teach_all` keeps native's rule (every word said); otherwise only
 // words the speaker knows for sure (reinforcement >= kSureWord), so more
-// speech does not spread babble or wear down taught words.
+// speech does not spread babble or wear down taught words.  A word said as
+// a name (row 9) teaches nothing: the word of its slot was not said.
 struct TeachEvent {
     std::uint32_t slot = 0;
     bool before_voice = false;

@@ -113,8 +113,12 @@ says (row 3), words meant for another creature left to that creature
 (row 4), short conversations between creatures in which they ask "what"
 and correct each other's babbled words (row 5), and requests such as
 "come Norn" that other creatures may follow (row 6, off by default),
-praise that improves the words just said (row 7), and parents' words
-learnt in larger steps (row 8).
+praise that improves the words just said (row 7), parents' words
+learnt in larger steps (row 8), other creatures' names learnt from how
+each says its own and used to call them (row 9), and a talkativeness of
+its own, inherited from its parents (row 10).  Rows 9 and 10 keep what
+they learn in a file beside the world (`World.lcx`), never in the world
+file.
 
 ## Where to look in the source
 

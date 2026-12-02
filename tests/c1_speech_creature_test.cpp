@@ -1,4 +1,4 @@
-// The speech extension inside a creature (docs/extensions.md rows 1 to 4):
+// The speech extension inside a creature (docs/extensions.md rows 1 to 10):
 // the native phrase sites with row 2 on, the urge to speak (row 1), the
 // words they teach, and their rand() use: the sentences draw what the
 // native phrases draw, the urge draws nothing.  Then what the hand says:
@@ -9,7 +9,10 @@
 
 #include "common/extensions.hpp"
 #include "creatures/creature.hpp"
+#include "creatures/speech/names.hpp"
+#include "creatures/speech/personality.hpp"
 #include "creatures/speech/planner.hpp"
+#include "creatures/speech/speech_store.hpp"
 #include "creatures/speech/urge.hpp"
 
 #include <array>
@@ -770,8 +773,10 @@ void conversations_between_creatures() {
     }
     CHECK(!bob_hosts.said.empty());
 
-    // Off: Fred says what is on his mind instead of asking.
+    // Off: Fred says what is on his mind instead of asking.  (Row 9 reads
+    // the board for names, so it is off here too.)
     common::set_extension_enabled(5, false);
+    common::set_extension_enabled(9, false);
     creatures::Creature dan;
     teach_everything(dan);
     world.add(dan, 4, 50);
@@ -788,6 +793,7 @@ void conversations_between_creatures() {
     CHECK(!dan_hosts.said.empty());
     CHECK(world.talk.sentences().empty());  // nothing is put on the board
     common::set_extension_enabled(5, true);
+    common::set_extension_enabled(9, true);
     fred.skeleton().motion_link = nullptr;
     dan.skeleton().motion_link = nullptr;
 }
@@ -973,6 +979,141 @@ void praise_and_parents() {
     common::set_extension_enabled(8, true);
 }
 
+
+// Rows 9 and 10: names learned from the board, used by name; the
+// inherited talkativeness kept in the speech store.
+void names_and_talkativeness() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, true);
+    common::set_extension_enabled(6, false);
+    common::set_extension_enabled(9, true);
+    common::set_extension_enabled(10, true);
+    speech::SpeechStore& store = speech::shared_speech_store();
+    store.clear();
+    TalkWorld world;
+    Hosts fred_hosts;
+    Hosts bob_hosts;
+    fred_hosts.world = &world;
+    bob_hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    teach_everything(fred);
+    teach_everything(bob);
+    name(bob, "Bob");
+    world.add(fred, 11, 0);
+    world.add(bob, 12, 100);
+    set_drives(fred, {});
+    set_drives(bob, {});
+
+    auto bob_says = [&](const char* own_name, std::uint8_t strength) {
+        speech::BoardSentence sentence;
+        sentence.speaker = 12;
+        sentence.source_x = 100;
+        sentence.source_y = -50;
+        speech::BoardWord word;
+        word.slot = 0x10;
+        word.strength = strength;
+        std::snprintf(word.text.data(), word.text.size(), "%s", own_name);
+        sentence.words.push_back(word);
+        world.talk.post(sentence, world.tick);
+        world.tick += speech::kMinReplyTicks;
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    };
+    auto fred_knows = [&]() -> const speech::KnownName* {
+        const speech::CreatureRecord* record = store.find(11);
+        if (record == nullptr) {
+            return nullptr;
+        }
+        for (const speech::KnownName& n : record->names) {
+            if (n.moniker == 12) {
+                return &n;
+            }
+        }
+        return nullptr;
+    };
+
+    // A name Bob only babbles teaches nothing.
+    bob_says("Bub", 0x60);
+    CHECK(fred_knows() == nullptr);
+    // Said clearly, twice: Fred knows it well enough to use it.
+    bob_says("Bob", 0xff);
+    CHECK(fred_knows() != nullptr && fred_knows()->strength == 0x3c);
+    CHECK(speech::usable_name(store.record(11).names, 12) == nullptr);
+    bob_says("Bob", 0xff);
+    CHECK(fred_knows() != nullptr && fred_knows()->strength == 0x78);
+
+    // Bored Fred, attending Bob, asks him by name.
+    fred.skeleton().motion_link = &bob.skeleton();
+    set_drives(fred, {{10, 0xd0}});
+    fred_hosts.clear();
+    world.talk.clear();
+    for (int i = 0; i < 200 && fred_hosts.said.empty(); ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "Bob what");
+    CHECK(!taught_slot(fred_hosts, 0x34));  // a name teaches no word
+    if (!world.talk.sentences().empty()) {
+        const speech::BoardSentence& asked = world.talk.sentences().back();
+        CHECK(asked.kind == speech::SentenceKind::question);
+        CHECK(asked.addressee == 12);
+        CHECK(!asked.words.empty() && asked.words[0].name_of == 12 &&
+              std::string(asked.words[0].text.data()) == "Bob");
+    } else {
+        CHECK(false);
+    }
+    // Bob answers as before.
+    world.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "Bob look");
+
+    // Off: the plain question.
+    common::set_extension_enabled(9, false);
+    fred.speech_state().conversation = speech::ConversationMemory{};
+    fred.speech_state().urge = speech::UrgeState{};
+    fred_hosts.clear();
+    world.talk.clear();
+    for (int i = 0; i < 200 && fred_hosts.said.empty(); ++i) {
+        fred.update_speech_urge(fred_hosts);
+        world.tick += 4;
+    }
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "what");
+    common::set_extension_enabled(9, true);
+    fred.skeleton().motion_link = nullptr;
+
+    // Row 10: each creature's talkativeness is worked out once and kept;
+    // a child's comes from its parents.
+    CHECK(store.find(11) != nullptr && store.find(11)->has_talk);
+    CHECK(store.find(11)->talk == speech::talk_trait_from_moniker(11));
+    creatures::Creature kid;
+    teach_everything(kid);
+    world.add(kid, 13, 50);
+    kid.skeleton().mother_moniker = 11;
+    kid.skeleton().father_moniker = 12;
+    Hosts kid_hosts;
+    kid_hosts.world = &world;
+    set_drives(kid, {});
+    kid.update_speech_urge(kid_hosts);
+    CHECK(store.find(13) != nullptr && store.find(13)->has_talk);
+    CHECK(store.find(13)->talk ==
+          speech::inherited_talk_trait(speech::talk_trait_from_moniker(11),
+                                       speech::talk_trait_from_moniker(12),
+                                       13));
+    // Off: nothing is worked out.
+    common::set_extension_enabled(10, false);
+    creatures::Creature eve;
+    teach_everything(eve);
+    world.add(eve, 14, 60);
+    Hosts eve_hosts;
+    eve_hosts.world = &world;
+    eve.update_speech_urge(eve_hosts);
+    CHECK(store.find(14) == nullptr || !store.find(14)->has_talk);
+    common::set_extension_enabled(10, true);
+    store.clear();
+}
+
 }  // namespace
 
 int main() {
@@ -985,6 +1126,7 @@ int main() {
     conversations_between_creatures();
     requests_between_creatures();
     praise_and_parents();
+    names_and_talkativeness();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;
