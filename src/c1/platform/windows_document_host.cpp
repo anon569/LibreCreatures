@@ -614,7 +614,7 @@ BOOL C1WindowsDocument::OnOpenDocument(LPCTSTR path) {
                                       native_path.GetString());
         return FALSE;
     }
-    // Not native (speech extension rows 9 to 11): the file beside it.
+    // Not native (speech extension rows 9 to 12): the file beside it.
     load_world_speech_store(native_path.GetString());
     reset_word_pages();
     creatures1::common::lab_trace(
@@ -672,7 +672,7 @@ BOOL C1WindowsDocument::OnSaveDocument(LPCTSTR path) {
             *this, std::string_view(native_path.GetString(),
                                     native_path.GetLength()));
         if (saved) {
-            // Not native (speech extension rows 9 to 11).
+            // Not native (speech extension rows 9 to 12).
             record_word_pages(*this);
             save_world_speech_store(*this, native_path.GetString());
         }
@@ -739,7 +739,7 @@ BOOL C1WindowsDocument::OnNewDocument() {
         return FALSE;
     }
 
-    // Not native (speech extension rows 9 to 11): a new world knows
+    // Not native (speech extension rows 9 to 12): a new world knows
     // nothing yet.
     clear_world_speech_store();
     reset_word_pages();
@@ -3463,7 +3463,7 @@ bool C1WindowsDocument::save_for_autosave( creatures1::application::Document& do
             *this,
             std::string_view(native_path.GetString(), native_path.GetLength()));
         if (saved) {
-            // Not native (speech extension rows 9 to 11).
+            // Not native (speech extension rows 9 to 12).
             record_word_pages(*this);
             save_world_speech_store(*this, native_path.GetString());
         }

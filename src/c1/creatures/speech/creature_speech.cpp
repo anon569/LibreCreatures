@@ -1,11 +1,12 @@
 // Not native: the speech extension's side of Creature (docs/extensions.md,
-// rows 1 to 11).  Kept out of creature.cpp so the recovered code there only
+// rows 1 to 12).  Kept out of creature.cpp so the recovered code there only
 // gains the branches that call these.
 
 #include "../creature.hpp"
 
 #include "../../common/extensions.hpp"
 #include "conversation.hpp"
+#include "memories.hpp"
 #include "names.hpp"
 #include "personality.hpp"
 #include "planner.hpp"
@@ -259,6 +260,9 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
 
     const bool urge_fired = speech::step_urge(state.urge, snapshot,
                                               state.memory, events, settings);
+    if (LC_EXT(12)) {
+        note_memories(snapshot, phrase_host.speech_world());
+    }
     speech::SpeechWorld* world = conversation_world(phrase_host);
     // Rows 5 and 6: what others said lately comes first.  A reply spends
     // the urge as a sentence of its own would.
@@ -326,6 +330,10 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
         } else {
             speech::decline_utterance(state.urge);
         }
+    }
+    // Row 12: now and then, when calm, something it remembers.
+    if (LC_EXT(12) && !replied && !urge_fired) {
+        recall_now(snapshot, phrase_host.speech_world(), phrase_host);
     }
     // Row 7: how the last sentence was taken.
     if (LC_EXT(7)) {
@@ -669,6 +677,120 @@ LearnedWordRecord* Creature::word_record(std::size_t index) {
 
 const LearnedWordRecord* Creature::word_record(std::size_t index) const {
     return const_cast<Creature*>(this)->word_record(index);
+}
+
+// --- Row 12: memories ---------------------------------------------------------
+
+void Creature::note_memories(const speech::SpeechSnapshot& snapshot,
+                             speech::SpeechWorld* world) {
+    const std::uint32_t own = moniker(*this);
+    if (own == 0) {
+        return;
+    }
+    std::vector<speech::Memory>& memories =
+        speech::shared_speech_store().record(own).memories;
+    if (speech_state_.urge.updates % speech::kFadeUpdates == 0) {
+        speech::fade_memories(memories);
+    }
+    const Creature* other = nullptr;
+    if (world != nullptr && motion_link() != nullptr) {
+        other = world->creature_for_object(*motion_link());
+        if (other == this) {
+            other = nullptr;
+        }
+    }
+    const std::uint32_t other_moniker = other != nullptr ? moniker(*other) : 0;
+    for (const speech::Memory& event :
+         speech::notice_events(snapshot, speech_state_.memory, other_moniker)) {
+        speech::remember_event(memories, event);
+    }
+    // Its own child, seen while it is still a baby: remembered once.
+    if (other == nullptr || other_moniker == 0 || other->is_dead() ||
+        other->genome_life_stage() != GenomeLifeStage::stage_zero ||
+        (other->skeleton().mother_moniker != own &&
+         other->skeleton().father_moniker != own)) {
+        return;
+    }
+    for (const speech::Memory& kept : memories) {
+        if (kept.kind == speech::MemoryKind::baby &&
+            kept.moniker == other_moniker) {
+            return;
+        }
+    }
+    speech::Memory baby;
+    baby.kind = speech::MemoryKind::baby;
+    baby.category = snapshot.attended_category;
+    baby.moniker = other_moniker;
+    baby.strength = 0xc0;
+    speech::remember_event(memories, baby);
+}
+
+void Creature::remember_learned_word(std::size_t record_index) {
+    const std::uint32_t own = moniker(*this);
+    if (!LC_EXT(12) || own == 0 || record_index == speech::kNameSlot ||
+        record_index >= speech::kSpokenWordCount) {
+        return;
+    }
+    speech::Memory learned;
+    learned.kind = speech::MemoryKind::learned;
+    learned.slot = static_cast<std::uint8_t>(record_index);
+    learned.strength = 0x80;
+    speech::remember_event(speech::shared_speech_store().record(own).memories,
+                           learned);
+}
+
+bool Creature::recall_now(const speech::SpeechSnapshot& snapshot,
+                          speech::SpeechWorld* world,
+                          CreatureSpeechPhraseHost& phrase_host) {
+    speech::SpeechState& state = speech_state_;
+    const speech::UrgeSettings settings = urge_settings(*this);
+    const std::uint32_t pause = static_cast<std::uint32_t>(
+        speech::urge_cooldown(settings)) * speech::kRecallPauseFactor;
+    if (state.recall_after == 0) {
+        // Not straight away after a load or a hatching.
+        state.recall_after = state.urge.updates + pause;
+        return false;
+    }
+    if (state.urge.updates < state.recall_after || state.urge.cooldown > 0 ||
+        !speech::calm_enough(snapshot)) {
+        return false;
+    }
+    const std::uint32_t own = moniker(*this);
+    if (own == 0) {
+        return false;
+    }
+    std::vector<speech::Memory>& memories =
+        speech::shared_speech_store().record(own).memories;
+    const speech::Memory* found = speech::memory_to_tell(memories);
+    if (found == nullptr) {
+        return false;
+    }
+    // Someone to tell: another creature in earshot, or the hand it
+    // attends to.
+    constexpr int kHandCategory = 1;
+    if (snapshot.attended_category != kHandCategory &&
+        phrase_host.creatures_in_speech_range(*this) <= 0) {
+        return false;
+    }
+    if (world != nullptr && LC_EXT(5) &&
+        world->board().floor_taken(own, world->earshot(*this), world->now())) {
+        return false;
+    }
+    speech::Memory& memory = memories[static_cast<std::size_t>(
+        found - memories.data())];
+    state.recall_after = state.urge.updates + pause;
+    ++memory.told;
+    speech::Utterance utterance = speech::plan_recall(memory, snapshot);
+    if (utterance.empty()) {
+        return false;
+    }
+    const speech::Utterance planned = utterance;
+    if (!say(*this, utterance, snapshot, speech::Occasion::recall, false,
+             own_category(*this, phrase_host), phrase_host)) {
+        return false;
+    }
+    speech::accept_utterance(state.urge, planned, settings);
+    return true;
 }
 
 }  // namespace creatures1::creatures

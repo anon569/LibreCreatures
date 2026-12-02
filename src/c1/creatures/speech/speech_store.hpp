@@ -1,5 +1,6 @@
 #pragma once
 
+#include "memories.hpp"
 #include "word_page.hpp"
 
 #include <array>
@@ -15,7 +16,7 @@
 namespace creatures1::creatures::speech {
 
 // What the speech extension keeps about each creature beyond the running
-// world (docs/extensions.md, rows 9 to 11), by moniker.  The world file
+// world (docs/extensions.md, rows 9 to 12), by moniker.  The world file
 // never holds it: it is written to its own file beside the world
 // (<world>.lcx), and beside an exported creature (<name>.exp.lcx).  A
 // missing or damaged file only means every creature starts with nothing
@@ -40,6 +41,8 @@ struct CreatureRecord {
     // them (native records 0x50..0x5d).  Empty until first needed.
     bool has_words = false;
     ExtraWordRecords words{};
+    // Row 12: what happened to it that it remembers.
+    std::vector<Memory> memories;
 };
 
 // Row 11: the learning computer's second page, for the world: whether it

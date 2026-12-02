@@ -68,6 +68,7 @@ below.
 | 9 | Speech: creatures learn each other's names | Creatures | on | 2026-12 |
 | 10 | Speech: inherited talkativeness | Creatures | on | 2026-12 |
 | 11 | Speech: a second page of words on the learning computer | Creatures | on | 2026-12 |
+| 12 | Speech: memories told later | Creatures | off | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -364,20 +365,59 @@ records of the new words are kept in the speech store.
 With row 11 off, the computer has one page, no key, and sentences are as
 before.
 
+### Row 12: memories told later
+
+A creature remembers what strongly happened to it, and now and then tells
+it ([`speech/memories.hpp`](../src/c1/creatures/speech/memories.hpp)).
+Off by default until it has been tried in play.
+
+| Remembered | When | Told as |
+| --- | --- | --- |
+| hurt | pain rises suddenly (as for the "pain" reaction, row 2) while it attends something | "Fred pain Bob" ("... bad" with row 11) |
+| praised | the reward signal rises while it attends something | "Fred yes ball" ("... good") |
+| scolded | the punishment signal rises while it attends something | "Fred no hand" ("... bad") |
+| frightened | fear rises suddenly while it attends a creature | "Fred scared Bob" |
+| learned | a word reaches the strength at which it is said exactly (0xa0) | "Fred ball yes" |
+| baby | it first attends its own child while the child is a baby | "Fred baby Bob" (only with row 11) |
+
+A creature is named by the name the teller knows for it (row 9), or by
+its kind's word.  The memory's strength is the size of the signal (0x80
+for a word, 0xc0 for a child).  A creature keeps at most 8; a new one
+takes the place of the faintest when it is stronger, and the same event
+again refreshes the old memory.  Every 200 updates (about 70 s at 1x)
+each memory loses a point of strength, so a strong one lasts a few hours
+of play.
+
+It tells one only when it is calm (awake, no drive at 0x40 or more),
+someone can hear it (another creature in earshot, or the hand it attends
+to), nobody near is speaking (row 5), and at least ten times the urge's
+pause has passed since the last one (two to three minutes at normal
+talkativeness), never in the first such pause after a world is loaded.
+It tells the strongest; each telling wears it down by 0x20, and none is
+told more than twice.  Told sentences teach only words the creature knows
+for sure, as the urge's sentences do.  The lab trace marks them
+`why=recall`.
+
+Memories are kept in the speech store, so they survive saving and go with
+an exported creature (except those about the creature itself under its new
+moniker).  They are forgotten when the creature dies.
+With row 12 off nothing is remembered or told; memories already in the
+file are kept as they are.
+
 ## Speech store
 
-Rows 9 to 11 keep what they learn about each creature, by moniker, in
+Rows 9 to 12 keep what they learn about each creature, by moniker, in
 `speech::SpeechStore` ([`speech_store.hpp`](../src/c1/creatures/speech/speech_store.hpp)),
 which is written to its own file and never to the world file:
 
 | When | What happens |
 | --- | --- |
 | A world is opened | `<world>.lcx` beside it (`World.sfc` → `World.lcx`) is read if it is there. Missing or unreadable: the store starts empty. |
-| A world is saved (Save, Save As, autosave) | The file is written beside the world, through `<file>.tmp`, so a save that stops halfway leaves the old file. Nothing is written while rows 9, 10 and 11 are all off. |
+| A world is saved (Save, Save As, autosave) | The file is written beside the world, through `<file>.tmp`, so a save that stops halfway leaves the old file. Nothing is written while rows 9 to 12 are all off. |
 | A new world | The store starts empty. |
 | A creature is exported | `<name>.exp.lcx` beside the export holds that creature's record, and the talkativeness of the child it carries, if it is pregnant. |
 | A creature is imported | The `.exp.lcx` beside it is read into the creature's record (and its child's), under the monikers they have after the import, and is deleted with the `.exp`. |
-| A creature dies | Its names are no longer written; its talkativeness is, for its descendants. Records of creatures not in the world (dead, exported, not hatched yet) are written as `absent`; the 1024 most recent are kept. |
+| A creature dies | Its names, words and memories are no longer written; its talkativeness is, for its descendants. Records of creatures not in the world (dead, exported, not hatched yet) are written as `absent`; the 1024 most recent are kept. |
 
 The file is text, versioned by its first line; lines a version does not
 know are skipped, so a later version's file still loads:
@@ -391,6 +431,7 @@ creature 0000a1b2 alive
   name 0000c3d4 120 Bob
   word want 200 want want
   word baby 42 dub dub
+  memory hurt 36 0000c3d4 0 96 0
 creature 00001234 absent
   talk 6
 ```
@@ -398,7 +439,9 @@ creature 00001234 absent
 `computer page 2` says the second page was shown; `computer word` names a
 page-2 word the player typed over (by the page's word).  `word` gives a
 creature's record of a page-2 word: its strength, the word it hears, and
-what it says.
+what it says.  `memory` gives one of a creature's memories (row 12): its
+kind, the attention category and moniker it is about (-1 and 0 for none),
+the word for `learned`, its strength, and how many times it was told.
 
 A world without the file (saved by the original game, or by stock
 LibreCreatures) loads as one where nothing has been learnt yet.  The
@@ -416,8 +459,8 @@ own.
   (`script`), the native 1-in-6 roll when the action changes
   (`spontaneous`), hearing "what" (`what`), repeating a word just taught
   (`echo`), the extension's own urge to speak (`urge`, row 1), an
-  answer to the hand (`answer`, row 3), or talk with another creature
-  (`conversation`, row 5).  The
+  answer to the hand (`answer`, row 3), talk with another creature
+  (`conversation`, row 5), or a memory told later (`recall`, row 12).  The
   native call sites mark theirs with `speech::OccasionScope`.
 - **Own random numbers.** `speech::SpeechRandom` (SplitMix64), so the
   extension never draws from `rand()`.

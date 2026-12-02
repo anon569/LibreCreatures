@@ -77,6 +77,8 @@ const char* frame_name(Frame frame) {
         return "question";
     case Frame::correction:
         return "correction";
+    case Frame::recall:
+        return "recall";
     }
     return "?";
 }

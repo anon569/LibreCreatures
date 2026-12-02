@@ -664,6 +664,7 @@ void Creature::update_learned_word_record(
     }
     LearnedWordRecord& record = *found;
     std::uint32_t reinforcement = record.reinforcement & 0xffu;
+    const std::uint32_t reinforcement_before = reinforcement;
     // Not native: a word heard from a parent is learnt in larger steps, so
     // taught words pass from one generation to the next (row 8).
     bool from_parent = false;
@@ -695,6 +696,10 @@ void Creature::update_learned_word_record(
             text_api.copy_string(record.response_word,
                                  kLearnedWordTextCapacity,
                                  record.recognized_word);
+            // Not native (row 12): a word it now says exactly.
+            if (LC_EXT(12) && reinforcement_before <= 0x9fu) {
+                remember_learned_word(record_index);
+            }
         }
     } else if (from_parent) {
         reinforcement = reinforcement > speech::kParentOtherWordStep

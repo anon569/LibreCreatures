@@ -1388,6 +1388,18 @@ private:
     bool greet_now(const speech::SpeechSnapshot& snapshot,
                    const speech::Utterance& planned, Creature* other,
                    CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 12): keeps what strongly happened to it now, as
+    // memories in the speech store.  `world` finds the creature it attends
+    // to (nullptr: none is known by moniker).
+    void note_memories(const speech::SpeechSnapshot& snapshot,
+                       speech::SpeechWorld* world);
+    // Not native (row 12): a word it now says exactly, remembered.
+    void remember_learned_word(std::size_t record_index);
+    // Not native (row 12): tells its strongest memory when it is calm,
+    // someone is near and it has not for a while.  True when it told one.
+    bool recall_now(const speech::SpeechSnapshot& snapshot,
+                    speech::SpeechWorld* world,
+                    CreatureSpeechPhraseHost& phrase_host);
     // Not native (rows 5 and 6): reads what was said lately around it,
     // follows requests (row 6) and replies to one sentence (row 5).  True
     // when it replied.
