@@ -63,6 +63,8 @@ below.
 | 4 | Speech: words addressed to another creature | Creatures | on | 2026-12 |
 | 5 | Speech: conversations between creatures | Creatures | on | 2026-12 |
 | 6 | Speech: requests to other creatures | Creatures | off | 2026-12 |
+| 7 | Speech: praise shapes pronunciation | Creatures | on | 2026-12 |
+| 8 | Speech: parents teach their young | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -243,6 +245,37 @@ hears a request once, and following one never makes a request of its own.
 
 This changes how creatures behave, so the row is off until lab runs show
 it does not hurt survival or breeding.  It works on top of rows 1 and 2.
+
+### Row 7: praise shapes pronunciation
+
+A creature learns to say its words better when it is rewarded for saying
+them.  After each sentence of the speech rows, a window of 10 updates
+(about 3.5 seconds) stays open.  If the decision lobe's reward input rises
+in it (by 0x18 or more, to at least 0x30, the rise row 2 reacts to with
+"yes"), each word of the sentence gains 0x18 reinforcement, by the native
+rules of hearing a word: from 0x50 the creature pronounces it, from 0xa0
+it says it exactly as it was taught.  A pat on a creature that just
+babbled a word is a new, visible way to teach.  The window starts one
+update after the sentence, so the reward a creature is reacting to does
+not count; a reward from something else in the window (eating) counts, as
+the native brain also shares reward among what it just did.
+
+Punishment in the window never weakens a word: the urge only pauses twice
+as long.  Reward and punishment are the inputs the genome's own rules name
+(row 2, `speech/reinforcement_signal.hpp`); when a genome does not say,
+nothing changes.  It works on top of rows 1 and 2.
+
+### Row 8: parents teach their young
+
+A creature hears its words from its mother or father in larger steps: the
+same word gains 0x5a (native 0x3c, as from anyone), a different word
+wears the old one down by 0x44 (native 0x2d).  A parent is the creature
+whose moniker is the hearer's mother's or father's (an unknown parent
+counts for no one).  So words the player taught pass from one generation
+to the next through ordinary speech, with no new genes, and the learning
+computer is needed less often.  Words from anyone else, the hand and the
+learning computer are learnt as before, and an untaught creature's babble
+follows the native rules.
 
 ## Speech extension foundations
 

@@ -67,6 +67,12 @@
 #ifndef LC_EXT_6
 #define LC_EXT_6 LC_EXT_DEFAULT  // speech: requests to other creatures
 #endif
+#ifndef LC_EXT_7
+#define LC_EXT_7 LC_EXT_DEFAULT  // speech: praise shapes pronunciation
+#endif
+#ifndef LC_EXT_8
+#define LC_EXT_8 LC_EXT_DEFAULT  // speech: parents teach their young
+#endif
 
 namespace creatures1::common {
 

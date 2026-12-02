@@ -2,6 +2,7 @@
 
 #include "conversation.hpp"
 #include "planner.hpp"
+#include "praise.hpp"
 #include "speech_random.hpp"
 #include "speech_types.hpp"
 #include "urge.hpp"
@@ -33,6 +34,9 @@ struct SpeechState {
 
     // Rows 5 and 6: what it remembers of the talk around it.
     ConversationMemory conversation{};
+
+    // Row 7: the last sentence, waiting for praise.
+    PraiseWindow praise{};
 };
 
 // Marks why a phrase is being said for the duration of a call.

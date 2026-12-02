@@ -765,6 +765,11 @@ public:
         // Not native (rows 5 and 6): the world's conversation board and
         // the services it needs, nullptr when the host has none.
         virtual speech::SpeechWorld* speech_world() { return nullptr; }
+        // Not native (row 7): the text services a word's pronunciation is
+        // rebuilt with, nullptr when the host has none.
+        virtual const MultibyteTextApi* speech_text_api() const {
+            return nullptr;
+        }
     };
 
     // Heard-word dispatch combines four runtime-owned concerns that the
@@ -1343,6 +1348,11 @@ public:
     // selection's early returns.  It may say a sentence through
     // phrase_host; it never calls rand().
     void update_speech_urge(CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 7): strengthens a learned word by `step` as hearing
+    // it does (native's matching branch of update_learned_word_record):
+    // pronounced from 0x50, said exactly as heard from 0xa0.
+    void strengthen_learned_word(std::size_t record_index, std::uint32_t step,
+                                 const MultibyteTextApi& text_api);
 
     // Not native: the speech extension's per-creature state
     // (speech/speech_state.hpp, docs/extensions.md).  Memory only, never

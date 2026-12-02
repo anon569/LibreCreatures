@@ -394,6 +394,8 @@ public:
     int creatures_in_speech_range(
         creatures1::creatures::Creature& creature) override;
     creatures1::creatures::speech::SpeechWorld* speech_world() override;
+    const creatures1::creatures::MultibyteTextApi* speech_text_api()
+        const override;
 
 private:
     C1WindowsDocument& document_;

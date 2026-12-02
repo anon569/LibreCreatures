@@ -1,5 +1,5 @@
 // Not native: the speech extension's side of Creature (docs/extensions.md,
-// rows 1 to 6).  Kept out of creature.cpp so the recovered code there only
+// rows 1 to 8).  Kept out of creature.cpp so the recovered code there only
 // gains the branches that call these.
 
 #include "../creature.hpp"
@@ -7,6 +7,7 @@
 #include "../../common/extensions.hpp"
 #include "conversation.hpp"
 #include "planner.hpp"
+#include "praise.hpp"
 #include "snapshot.hpp"
 #include "speech_trace.hpp"
 #include "urge.hpp"
@@ -146,6 +147,9 @@ bool say(Creature& creature, speech::Utterance& utterance,
 
     speech::SpeechState& state = creature.speech_state();
     ++state.phrases_said;
+    if (LC_EXT(7)) {
+        speech::open_praise_window(state.praise, utterance);
+    }
     if (utterance.frame == speech::Frame::intent) {
         state.memory.last_spoken_action = snapshot.action;
     }
@@ -233,8 +237,48 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
             speech::decline_utterance(state.urge);
         }
     }
+    // Row 7: how the last sentence was taken.
+    if (LC_EXT(7)) {
+        const speech::Feedback reaction =
+            speech::step_praise_window(state.praise, snapshot, state.memory);
+        const MultibyteTextApi* text_api = phrase_host.speech_text_api();
+        if (reaction == speech::Feedback::praise && text_api != nullptr) {
+            for (const std::uint8_t slot : state.praise.slots) {
+                strengthen_learned_word(slot, speech::kPraiseStep, *text_api);
+            }
+        } else if (reaction == speech::Feedback::scold) {
+            // Never a weaker word: only a longer pause.
+            state.urge.cooldown = std::max(
+                state.urge.cooldown,
+                speech::urge_cooldown(settings) * speech::kScoldPauseFactor);
+        }
+    }
     state.phrases_seen_by_urge = state.phrases_said;
     remember(state.memory, snapshot);
+}
+
+void Creature::strengthen_learned_word(std::size_t record_index,
+                                       std::uint32_t step,
+                                       const MultibyteTextApi& text_api) {
+    if (record_index >= learned_word_records_.size()) {
+        return;
+    }
+    LearnedWordRecord& record = learned_word_records_[record_index];
+    if (record.recognized_word[0] == '\0') {
+        return;
+    }
+    const std::uint32_t reinforcement =
+        std::min((record.reinforcement & 0xffu) + step, 0xffu);
+    record.reinforcement = reinforcement;
+    if (reinforcement > 0x4fu) {
+        normalize_learned_word_response(record,
+                                        kLearnedWordPhonemeSubstitutions,
+                                        kLearnedWordPhonemeTableSize, text_api);
+    }
+    if (reinforcement > 0x9fu) {
+        text_api.copy_string(record.response_word, kLearnedWordTextCapacity,
+                             record.recognized_word);
+    }
 }
 
 Creature* Creature::attended_listener(speech::SpeechWorld& world) {
