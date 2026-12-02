@@ -800,6 +800,11 @@ WindowsCreatureSpeechPhraseHost::speech_world() {
     return &world_;
 }
 
+const creatures1::creatures::MultibyteTextApi*
+WindowsCreatureSpeechPhraseHost::speech_text_api() const {
+    return &document_;
+}
+
 // --- WindowsSpeechWorld (speech extension rows 5 and 6) --------------------
 
 namespace {

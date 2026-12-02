@@ -112,7 +112,9 @@ its state that keep every native word (row 2), answers to what the hand
 says (row 3), words meant for another creature left to that creature
 (row 4), short conversations between creatures in which they ask "what"
 and correct each other's babbled words (row 5), and requests such as
-"come Norn" that other creatures may follow (row 6, off by default).
+"come Norn" that other creatures may follow (row 6, off by default),
+praise that improves the words just said (row 7), and parents' words
+learnt in larger steps (row 8).
 
 ## Where to look in the source
 

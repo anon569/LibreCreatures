@@ -16,6 +16,7 @@
 #include "../objects/events.hpp"
 #include "../common/lab_trace.hpp"
 #include "../brain/brain_recorder.hpp"
+#include "speech/praise.hpp"
 #include "speech/speech_trace.hpp"
 
 #include <unordered_map>
@@ -651,8 +652,22 @@ void Creature::update_learned_word_record(
 
     LearnedWordRecord& record = learned_word_records_[record_index];
     std::uint32_t reinforcement = record.reinforcement & 0xffu;
+    // Not native: a word heard from a parent is learnt in larger steps, so
+    // taught words pass from one generation to the next (row 8).
+    bool from_parent = false;
+    if (LC_EXT(8) && source_object != nullptr &&
+        source_host.classify(*source_object).family ==
+            AttentionObjectFamily::creature) {
+        if (const auto* speaker = dynamic_cast<const Skeleton*>(source_object)) {
+            from_parent = speech::is_parent(speaker->genome_source_filename,
+                                            skeleton_.mother_moniker,
+                                            skeleton_.father_moniker);
+        }
+    }
     if (text_api.compare_strings(heard_word, record.recognized_word) == 0) {
-        reinforcement = std::min(reinforcement + 0x3cu, 0xffu);
+        reinforcement = std::min(
+            reinforcement + (from_parent ? speech::kParentSameWordStep : 0x3cu),
+            0xffu);
         record.reinforcement = reinforcement;
 
         if (reinforcement > 0x4fu) {
@@ -669,6 +684,11 @@ void Creature::update_learned_word_record(
                                  kLearnedWordTextCapacity,
                                  record.recognized_word);
         }
+    } else if (from_parent) {
+        reinforcement = reinforcement > speech::kParentOtherWordStep
+                            ? reinforcement - speech::kParentOtherWordStep
+                            : 0;
+        record.reinforcement = reinforcement;
     } else {
         reinforcement = reinforcement > 0x2cu ? reinforcement - 0x2du : 0;
         record.reinforcement = reinforcement;

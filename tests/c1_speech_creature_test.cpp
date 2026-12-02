@@ -92,6 +92,7 @@ public:
     int listeners = 1;
     int attended = -1;                 // the motion link's category
     speech::SpeechWorld* world = nullptr;  // rows 5 and 6
+    const creatures::MultibyteTextApi* text = nullptr;  // row 7
 
     objects::Object& object_for_creature(
         creatures::Creature& creature) const override {
@@ -115,6 +116,9 @@ public:
         return listeners;
     }
     speech::SpeechWorld* speech_world() override { return world; }
+    const creatures::MultibyteTextApi* speech_text_api() const override {
+        return text;
+    }
     void speak(creatures::Creature&, std::string_view phrase) override {
         plain.emplace_back(phrase);
     }
@@ -862,6 +866,113 @@ void requests_between_creatures() {
     CHECK(world.requests.empty());
 }
 
+void praise_and_parents() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, false);
+    common::set_extension_enabled(7, true);
+    common::set_extension_enabled(8, true);
+    const AsciiText text;
+
+    // Strengthening a word: pronounced from 0x50, exact from 0xa0, as
+    // hearing it from the hand does.
+    creatures::Creature fred;
+    teach_everything(fred);
+    creatures::LearnedWordRecord& angry = fred.learned_word_record(0x43);
+    angry.reinforcement = 0x40;
+    std::snprintf(angry.response_word, sizeof angry.response_word, "ungo");
+    fred.strengthen_learned_word(0x43, speech::kPraiseStep, text);
+    CHECK(angry.reinforcement == 0x58);
+    CHECK(std::string(angry.response_word) != "ungo");  // rebuilt from "angry"
+    angry.reinforcement = 0x90;
+    fred.strengthen_learned_word(0x43, speech::kPraiseStep, text);
+    CHECK(angry.reinforcement == 0xa8);
+    CHECK(std::string(angry.response_word) == "angry");
+    angry.reinforcement = 0xf0;
+    fred.strengthen_learned_word(0x43, speech::kPraiseStep, text);
+    CHECK(angry.reinforcement == 0xff);
+
+    // What it says opens the window, each word once.
+    Hosts hosts;
+    hosts.text = &text;
+    set_drives(fred, {{11, 0xff}});
+    run_urge(fred, hosts, 200);
+    CHECK(!hosts.said.empty());
+    const speech::PraiseWindow& window = fred.speech_state().praise;
+    CHECK(window.slots.size() == 2);
+    // No brain here, so no reward signal: the window runs out unchanged.
+    const std::uint32_t before = angry.reinforcement;
+    fred.speech_state().praise.updates_left = 3;
+    hosts.listeners = 1;
+    for (int i = 0; i < 5; ++i) {
+        fred.update_speech_urge(hosts);
+    }
+    CHECK(angry.reinforcement == before);
+
+    // Off: no window.
+    common::set_extension_enabled(7, false);
+    creatures::Creature quiet;
+    teach_everything(quiet);
+    set_drives(quiet, {{11, 0xff}});
+    hosts.clear();
+    run_urge(quiet, hosts, 200);
+    CHECK(!hosts.said.empty());
+    CHECK(!quiet.speech_state().praise.open());
+    common::set_extension_enabled(7, true);
+
+    // Row 8: a word heard from a parent moves in larger steps.
+    class CreatureSource final : public creatures::Creature::StimulusSourceHost {
+    public:
+        creatures::AttentionClassifier classify(const objects::Object&) const override {
+            creatures::AttentionClassifier c;
+            c.family = creatures::AttentionObjectFamily::creature;
+            return c;
+        }
+        int sound_source_x(const objects::Object&) const override { return 0; }
+        int sound_source_y(const objects::Object&) const override { return 0; }
+        bool is_this_creature(const objects::Object&,
+                              const creatures::Creature&) const override {
+            return false;
+        }
+    } source;
+    creatures::Creature mum;
+    creatures::Creature stranger;
+    creatures::Creature child;
+    mum.skeleton().genome_source_filename = 0x11;
+    stranger.skeleton().genome_source_filename = 0x22;
+    child.skeleton().mother_moniker = 0x11;
+    child.skeleton().father_moniker = 0;
+    teach_everything(child);
+    char push[] = "push";
+    child.learned_word_record(1).reinforcement = 0x40;
+    child.update_learned_word_record(push, 1, &stranger.skeleton(), source,
+                                     text, hosts);
+    CHECK(child.learned_word_record(1).reinforcement == 0x40 + 0x3c);
+    child.learned_word_record(1).reinforcement = 0x40;
+    child.update_learned_word_record(push, 1, &mum.skeleton(), source, text,
+                                     hosts);
+    CHECK(child.learned_word_record(1).reinforcement ==
+          0x40 + speech::kParentSameWordStep);
+    // A different word from a parent wears the old one down faster.
+    char shove[] = "shove";
+    child.learned_word_record(1).reinforcement = 0x80;
+    child.update_learned_word_record(shove, 1, &mum.skeleton(), source, text,
+                                     hosts);
+    CHECK(child.learned_word_record(1).reinforcement ==
+          0x80 - speech::kParentOtherWordStep);
+    child.learned_word_record(1).reinforcement = 0x80;
+    child.update_learned_word_record(shove, 1, &stranger.skeleton(), source,
+                                     text, hosts);
+    CHECK(child.learned_word_record(1).reinforcement == 0x80 - 0x2d);
+    // Off: a parent is anyone.
+    common::set_extension_enabled(8, false);
+    child.learned_word_record(1).reinforcement = 0x40;
+    child.update_learned_word_record(push, 1, &mum.skeleton(), source, text,
+                                     hosts);
+    CHECK(child.learned_word_record(1).reinforcement == 0x40 + 0x3c);
+    common::set_extension_enabled(8, true);
+}
+
 }  // namespace
 
 int main() {
@@ -873,6 +984,7 @@ int main() {
     words_for_another_creature();
     conversations_between_creatures();
     requests_between_creatures();
+    praise_and_parents();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

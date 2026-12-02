@@ -13,7 +13,7 @@ namespace {
 constexpr int kRowLimit = 128;
 
 // docs/extensions.md, one entry per row with an LC_EXT_<row> above.
-constexpr std::array<ExtensionCatalogEntry, 6> kCatalog{{
+constexpr std::array<ExtensionCatalogEntry, 8> kCatalog{{
     {1, "speech: the urge to speak", "Creatures: speech",
      ExtensionTier::default_on},
     {2, "speech: sentences from the creature's state", "Creatures: speech",
@@ -26,6 +26,10 @@ constexpr std::array<ExtensionCatalogEntry, 6> kCatalog{{
      ExtensionTier::default_on},
     {6, "speech: requests to other creatures", "Creatures: speech",
      ExtensionTier::default_off},
+    {7, "speech: praise shapes pronunciation", "Creatures: speech",
+     ExtensionTier::default_on},
+    {8, "speech: parents teach their young", "Creatures: speech",
+     ExtensionTier::default_on},
 }};
 
 constexpr std::array<ExtensionSettingEntry, 1> kSettings{{
