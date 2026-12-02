@@ -886,7 +886,39 @@ void WindowsSpeechWorld::hear_request(
         kSpeechRequestEventFlag | static_cast<std::uint32_t>(slot), 0);
 }
 
-// --- The speech store's files (speech extension rows 9 and 10) -------------
+int WindowsSpeechWorld::direction_to(
+    const creatures1::creatures::Creature& from, int category) {
+    // Row 11: the nearest object of the category on about the same level as
+    // `from`, within the native speech range to either side.
+    creatures1::world::WorldRuntime* runtime = document_.world_runtime();
+    if (runtime == nullptr || category < 0) {
+        return 0;
+    }
+    creatures1::objects::Object& self = document_.object_for_creature(
+        const_cast<creatures1::creatures::Creature&>(from));
+    const int x = fanout_.source_sound_source_x(self);
+    const int y = fanout_.source_sound_source_y(self);
+    WindowsStimulusSourceHost classifier(document_);
+    int best = 0;
+    int best_distance = 500;
+    for (std::size_t i = 0; i < runtime->object_count(); ++i) {
+        creatures1::objects::Object* object = runtime->object_at(i);
+        if (object == nullptr || object == &self ||
+            static_cast<int>(creatures1::creatures::get_attention_record_index(
+                classifier.classify(*object))) != category) {
+            continue;
+        }
+        const int dx = fanout_.source_sound_source_x(*object) - x;
+        const int dy = fanout_.source_sound_source_y(*object) - y;
+        if (std::abs(dy) < 200 && std::abs(dx) < best_distance && dx != 0) {
+            best_distance = std::abs(dx);
+            best = dx < 0 ? -1 : 1;
+        }
+    }
+    return best;
+}
+
+// --- The speech store's files (speech extension rows 9 to 11) --------------
 
 void clear_world_speech_store() {
     creatures1::creatures::speech::shared_speech_store().clear();
@@ -911,7 +943,7 @@ void load_world_speech_store(const std::string& world_path) {
 void save_world_speech_store(C1WindowsDocument& document,
                              const std::string& world_path) {
     namespace speech = creatures1::creatures::speech;
-    if (!LC_EXT(9) && !LC_EXT(10)) {
+    if (!LC_EXT(9) && !LC_EXT(10) && !LC_EXT(11)) {
         return;  // an earlier file stays as it was
     }
     WindowsCreatureFanoutHost fanout(document);

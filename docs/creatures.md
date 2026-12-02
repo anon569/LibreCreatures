@@ -116,9 +116,10 @@ and correct each other's babbled words (row 5), and requests such as
 praise that improves the words just said (row 7), parents' words
 learnt in larger steps (row 8), other creatures' names learnt from how
 each says its own and used to call them (row 9), and a talkativeness of
-its own, inherited from its parents (row 10).  Rows 9 and 10 keep what
-they learn in a file beside the world (`World.lcx`), never in the world
-file.
+its own, inherited from its parents (row 10), and fourteen more words
+from a second page of the learning computer, babbled from birth and used
+in its sentences (row 11).  Rows 9 to 11 keep what they learn in a file
+beside the world (`World.lcx`), never in the world file.
 
 ## Where to look in the source
 

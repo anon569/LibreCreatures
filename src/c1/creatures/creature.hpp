@@ -843,6 +843,12 @@ public:
         return learned_word_records_[index];
     }
 
+    // A learned word by record index: the native 80, and with extension
+    // row 11 the second page's fourteen after them (speech/word_page.hpp),
+    // kept in the speech store.  nullptr for any other index.
+    LearnedWordRecord* word_record(std::size_t index);
+    const LearnedWordRecord* word_record(std::size_t index) const;
+
     // How much each kind of attended object has relieved each drive (the
     // goal-direction weights apply_stimulus learns).
     const GoalDirectionWeightMatrix& goal_direction_weight_matrix() const {
@@ -1377,6 +1383,11 @@ private:
     // Not native (row 5): the creature it attends to, when awake and in
     // earshot; nullptr otherwise.
     Creature* attended_listener(speech::SpeechWorld& world);
+    // Not native (row 11): greets `other` (or the hand it attends to) when
+    // it has not for a while, spending the urge.  True when it greeted.
+    bool greet_now(const speech::SpeechSnapshot& snapshot,
+                   const speech::Utterance& planned, Creature* other,
+                   CreatureSpeechPhraseHost& phrase_host);
     // Not native (rows 5 and 6): reads what was said lately around it,
     // follows requests (row 6) and replies to one sentence (row 5).  True
     // when it replied.

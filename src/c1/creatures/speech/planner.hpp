@@ -154,7 +154,7 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
 // its slot's word otherwise.
 using NameText = std::function<const char*(std::uint32_t)>;
 std::string render_utterance(Utterance& utterance,
-                             const std::array<const char*, kWordCount>& words,
+                             const std::array<const char*, kSpokenWordCount>& words,
                              std::size_t limit = 24,
                              const NameText& names = {});
 

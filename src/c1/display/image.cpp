@@ -60,6 +60,17 @@ void Image::configure(Gallery* gallery,
     text_overlay_.reset();
 }
 
+void Image::adopt_pixels(Gallery* gallery, int width, int height,
+                         std::unique_ptr<std::uint8_t[]> pixels, bool drawn) {
+    configure(gallery, width, height, 0,
+              static_cast<std::uint8_t>(
+                  ImageCacheFlag::owns_pixel_data_directly));
+    pixel_data_ = std::move(pixels);
+    if (drawn) {
+        mark_pixels_changed();
+    }
+}
+
 std::uint8_t* Image::text_overlay() {
     if (text_overlay_ == nullptr && width_ > 0 && height_ > 0) {
         const std::size_t count =

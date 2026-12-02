@@ -258,6 +258,11 @@ public:
     // is indexed like the picture, 0 is clear, and it has the picture's 1x
     // size.  Both renderers draw it over the picture.  The serial changes
     // with each edit, so a texture cache can tell old text from new.
+    // Not native (neorender, extension row 11): copies a `width` x `height`
+    // block of palette indices (0 is clear) into the overlay at (x, y),
+    // clear pixels included, so a later call can take it away again.
+    void draw_overlay_pixels(int x, int y, int width, int height,
+                             const std::uint8_t* pixels);
     void fill_text_overlay_rect(std::uint8_t palette_index, int min_x,
                                 int min_y, int max_x, int max_y);
     void draw_text_to_text_overlay(int pixel_x, int pixel_y, const char* text,

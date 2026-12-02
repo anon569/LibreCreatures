@@ -10,7 +10,11 @@ namespace {
 
 constexpr std::size_t kBoredom = 10;
 constexpr std::size_t kLoneliness = 7;
+constexpr std::size_t kHunger = 2;
 constexpr std::uint8_t kVerbWhy = 8;
+constexpr std::uint8_t kVerbLeft = 0x0a;
+constexpr std::uint8_t kVerbRight = 0x0b;
+constexpr int kFoodCategory = 6;
 
 bool is_verb(std::uint8_t slot) {
     return (slot < kNameSlot && slot != kVerbWhy) || slot == kLookSlot;
@@ -18,6 +22,31 @@ bool is_verb(std::uint8_t slot) {
 
 bool is_object(std::uint8_t slot) {
     return slot >= kFirstNounSlot && slot <= kLastNounSlot;
+}
+
+// Whether nothing more pressing than a word to another is on its mind.
+bool at_leisure(const Utterance& planned) {
+    if (planned.empty() || planned.frame == Frame::content) {
+        return true;
+    }
+    return planned.frame == Frame::need || planned.frame == Frame::address
+               ? planned.drive == static_cast<int>(kBoredom) ||
+                     planned.drive == static_cast<int>(kLoneliness)
+               : false;
+}
+
+Acquaintance* find(std::array<Acquaintance, kAcquaintanceCount>& list,
+                   std::uint32_t moniker) {
+    for (Acquaintance& a : list) {
+        if (a.moniker == moniker) {
+            return &a;
+        }
+    }
+    return nullptr;
+}
+
+void word(Utterance& u, std::size_t slot, std::uint8_t priority) {
+    u.words.push_back({static_cast<std::uint8_t>(slot), priority});
 }
 
 }  // namespace
@@ -108,13 +137,7 @@ bool should_ask(const SpeechSnapshot& snapshot, const Utterance& planned,
         update - memory.asked_update < kAskAgainUpdates) {
         return false;
     }
-    if (planned.empty() || planned.frame == Frame::content) {
-        return true;
-    }
-    return planned.frame == Frame::need || planned.frame == Frame::address
-               ? planned.drive == static_cast<int>(kBoredom) ||
-                     planned.drive == static_cast<int>(kLoneliness)
-               : false;
+    return at_leisure(planned);
 }
 
 Utterance plan_question() {
@@ -125,14 +148,171 @@ Utterance plan_question() {
     return u;
 }
 
+bool should_greet(const SpeechSnapshot& snapshot, const Utterance& planned,
+                  const ConversationMemory& memory, std::uint32_t other,
+                  std::uint32_t update) {
+    if (!snapshot.extra_words || other == 0 || snapshot.asleep ||
+        snapshot.dead || !at_leisure(planned)) {
+        return false;
+    }
+    for (const Acquaintance& a : memory.greeted) {
+        if (a.moniker == other) {
+            return update - a.value >= kGreetAgainUpdates;
+        }
+    }
+    return true;
+}
+
+void note_greeting(ConversationMemory& memory, std::uint32_t other,
+                   std::uint32_t update) {
+    Acquaintance* entry = find(memory.greeted, other);
+    if (entry == nullptr) {
+        // The one greeted longest ago makes room.
+        entry = &memory.greeted[0];
+        for (Acquaintance& a : memory.greeted) {
+            if (a.moniker == 0) {
+                entry = &a;
+                break;
+            }
+            if (update - a.value > update - entry->value) {
+                entry = &a;
+            }
+        }
+    }
+    entry->moniker = other;
+    entry->value = update;
+}
+
+void note_talk(ConversationMemory& memory, std::uint32_t other) {
+    if (other == 0 || other == kHandMoniker) {
+        return;
+    }
+    Acquaintance* entry = find(memory.talked, other);
+    if (entry == nullptr) {
+        // The one talked with least makes room.
+        entry = &memory.talked[0];
+        for (Acquaintance& a : memory.talked) {
+            if (a.value < entry->value) {
+                entry = &a;
+            }
+        }
+        entry->moniker = other;
+        entry->value = 0;
+    }
+    ++entry->value;
+}
+
+std::uint32_t buddy_of(const ConversationMemory& memory) {
+    const Acquaintance* best = nullptr;
+    for (const Acquaintance& a : memory.talked) {
+        if (a.moniker != 0 && a.value >= kBuddyTalks &&
+            (best == nullptr || a.value > best->value)) {
+            best = &a;
+        }
+    }
+    return best == nullptr ? 0 : best->moniker;
+}
+
+Utterance plan_greeting(int category, std::size_t about) {
+    Utterance u;
+    if (category <= 0 || category >= static_cast<int>(kCategoryCount)) {
+        return u;
+    }
+    u.frame = Frame::address;
+    u.score = 0x40;
+    word(u, kHelloSlot, 6);
+    word(u, category_word_slot(static_cast<std::size_t>(category)), 5);
+    u.words.back().attended = true;
+    u.object_category = category;
+    if (about == kBuddySlot || about == kBabySlot) {
+        word(u, about, 2);
+    }
+    return u;
+}
+
+Utterance plan_who_question() {
+    Utterance u;
+    u.frame = Frame::question;
+    u.score = 0x40;
+    word(u, kWhoSlot, 6);
+    return u;
+}
+
+bool should_ask_where(const SpeechSnapshot& snapshot) {
+    return snapshot.extra_words && !snapshot.asleep && !snapshot.dead &&
+           dominant_drive(snapshot) == kHunger &&
+           snapshot.drives[kHunger] >= kPressingDrive &&
+           snapshot.attended_category != kFoodCategory;
+}
+
+Utterance plan_where_question() {
+    Utterance u;
+    u.frame = Frame::question;
+    u.score = 0x40;
+    u.drive = static_cast<int>(kHunger);
+    u.object_category = kFoodCategory;
+    word(u, kWhereSlot, 6);
+    word(u, category_word_slot(kFoodCategory), 5);
+    return u;
+}
+
+Utterance plan_name_answer() {
+    Utterance u;
+    u.frame = Frame::answer;
+    u.score = 0x40;
+    word(u, kNameSlot, 6);
+    return u;
+}
+
+Utterance plan_where_answer(int category, int direction) {
+    Utterance u;
+    if (direction == 0 || category <= 0 ||
+        category >= static_cast<int>(kCategoryCount)) {
+        return u;
+    }
+    u.frame = Frame::answer;
+    u.score = 0x40;
+    u.object_category = category;
+    word(u, category_word_slot(static_cast<std::size_t>(category)), 5);
+    word(u, direction < 0 ? kVerbLeft : kVerbRight, 6);
+    return u;
+}
+
+int where_question_category(const BoardSentence& sentence) {
+    if (sentence.kind != SentenceKind::question) {
+        return -1;
+    }
+    bool where = false;
+    for (const BoardWord& w : sentence.words) {
+        if (w.slot == kWhereSlot) {
+            where = true;
+        } else if (where && is_object(w.slot) && w.name_of == 0) {
+            return static_cast<int>(w.slot - kNameSlot);
+        }
+    }
+    return -1;
+}
+
+bool is_who_question(const BoardSentence& sentence) {
+    if (sentence.kind != SentenceKind::question) {
+        return false;
+    }
+    for (const BoardWord& w : sentence.words) {
+        if (w.slot == kWhoSlot) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int correction_slot(const BoardSentence& sentence,
                     const SpeechSnapshot& listener,
-                    const std::array<bool, kWordCount>& same_text) {
+                    const std::array<bool, kSpokenWordCount>& same_text) {
     if (sentence.kind == SentenceKind::reply || sentence.replied) {
         return -1;
     }
     for (const BoardWord& word : sentence.words) {
-        if (word.slot >= kWordCount || word.slot == kNameSlot ||
+        if (word.slot >= kSpokenWordCount || word.slot == kNameSlot ||
             word.name_of != 0) {
             continue;  // a creature's name is not the slot's word
         }
@@ -147,7 +327,7 @@ int correction_slot(const BoardSentence& sentence,
 
 Utterance plan_correction(int slot) {
     Utterance u;
-    if (slot < 0 || slot >= static_cast<int>(kWordCount)) {
+    if (slot < 0 || slot >= static_cast<int>(kSpokenWordCount)) {
         return u;
     }
     u.frame = Frame::correction;
@@ -158,7 +338,7 @@ Utterance plan_correction(int slot) {
 
 std::vector<std::uint8_t> request_slots(
     const BoardSentence& sentence, const SpeechSnapshot& listener,
-    const std::array<bool, kWordCount>& same_text) {
+    const std::array<bool, kSpokenWordCount>& same_text) {
     std::vector<std::uint8_t> slots;
     if (sentence.kind != SentenceKind::request) {
         return slots;

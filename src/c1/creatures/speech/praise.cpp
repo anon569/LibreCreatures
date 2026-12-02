@@ -7,7 +7,7 @@ namespace creatures1::creatures::speech {
 void open_praise_window(PraiseWindow& window, const Utterance& said) {
     window.slots.clear();
     for (const PlannedWord& word : said.words) {
-        if (word.slot < kWordCount &&
+        if (word.slot < kSpokenWordCount &&
             std::find(window.slots.begin(), window.slots.end(), word.slot) ==
                 window.slots.end()) {
             window.slots.push_back(word.slot);

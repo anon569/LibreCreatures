@@ -234,6 +234,30 @@ std::uint8_t* Entity::prepare_text_overlay() {
     return text_overlay_.get();
 }
 
+void Entity::draw_overlay_pixels(int x, int y, int width, int height,
+                                 const std::uint8_t* pixels) {
+    if (pixels == nullptr) {
+        return;
+    }
+    std::uint8_t* overlay = prepare_text_overlay();
+    if (overlay == nullptr) {
+        return;
+    }
+    for (int row = 0; row < height; ++row) {
+        const int to_y = y + row;
+        if (to_y < 0 || to_y >= text_overlay_height_) {
+            continue;
+        }
+        for (int column = 0; column < width; ++column) {
+            const int to_x = x + column;
+            if (to_x >= 0 && to_x < text_overlay_width_) {
+                overlay[to_y * text_overlay_width_ + to_x] =
+                    pixels[row * width + column];
+            }
+        }
+    }
+}
+
 void Entity::fill_text_overlay_rect(std::uint8_t palette_index, int min_x,
                                     int min_y, int max_x, int max_y) {
     std::uint8_t* overlay = prepare_text_overlay();

@@ -79,6 +79,9 @@
 #ifndef LC_EXT_10
 #define LC_EXT_10 LC_EXT_DEFAULT  // speech: inherited talkativeness
 #endif
+#ifndef LC_EXT_11
+#define LC_EXT_11 LC_EXT_DEFAULT  // speech: a second page of words
+#endif
 
 namespace creatures1::common {
 

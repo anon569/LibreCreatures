@@ -998,13 +998,20 @@ bool WindowsCreatureWordsHost::resolve_word_learning_event(
     if (((source->classifier_base() >> 24) & 0xffu) == 4u) {
         creatures1::creatures::Creature* speaker =
             document_.mutable_creature_for_object(*source);
-        if (speaker == nullptr ||
-            event.argument >=
-                creatures1::creatures::Creature::kLearnedWordRecordCount) {
+        if (speaker == nullptr) {
             return false;
         }
-        heard_word =
-            speaker->learned_word_record(event.argument).recognized_word;
+        // Not native (row 11): word_record also gives the second page's
+        // words, after the native 80; native stops at the 80.
+        creatures1::creatures::LearnedWordRecord* record =
+            event.argument <
+                    creatures1::creatures::Creature::kLearnedWordRecordCount
+                ? &speaker->learned_word_record(event.argument)
+                : speaker->word_record(event.argument);
+        if (record == nullptr) {
+            return false;
+        }
+        heard_word = record->recognized_word;
         record_index = event.argument;
         return true;
     }

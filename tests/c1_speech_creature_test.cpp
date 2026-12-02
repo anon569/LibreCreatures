@@ -658,6 +658,7 @@ void conversations_between_creatures() {
     common::set_extension_enabled(2, true);
     common::set_extension_enabled(5, true);
     common::set_extension_enabled(6, false);
+    common::set_extension_enabled(11, false);  // no greetings here
     common::set_extension_setting("SpeechTalkativeness", 1);
     TalkWorld world;
     Hosts fred_hosts;
@@ -794,6 +795,7 @@ void conversations_between_creatures() {
     CHECK(world.talk.sentences().empty());  // nothing is put on the board
     common::set_extension_enabled(5, true);
     common::set_extension_enabled(9, true);
+    common::set_extension_enabled(11, true);
     fred.skeleton().motion_link = nullptr;
     dan.skeleton().motion_link = nullptr;
 }
@@ -989,6 +991,7 @@ void names_and_talkativeness() {
     common::set_extension_enabled(6, false);
     common::set_extension_enabled(9, true);
     common::set_extension_enabled(10, true);
+    common::set_extension_enabled(11, false);  // "what", not "who"
     speech::SpeechStore& store = speech::shared_speech_store();
     store.clear();
     TalkWorld world;
@@ -1111,6 +1114,142 @@ void names_and_talkativeness() {
     eve.update_speech_urge(eve_hosts);
     CHECK(store.find(14) == nullptr || !store.find(14)->has_talk);
     common::set_extension_enabled(10, true);
+    common::set_extension_enabled(11, true);
+    store.clear();
+}
+
+// Row 11: the second page's words, taught exactly.
+void teach_second_page(creatures::Creature& creature) {
+    const char* words[14] = {"want",   "more", "very",  "good",  "bad",
+                             "happy",  "help", "hello", "thanks",
+                             "buddy",  "who",  "where", "play",  "baby"};
+    for (std::size_t i = 0; i < 14; ++i) {
+        creatures::LearnedWordRecord* record = creature.word_record(0x50 + i);
+        if (record == nullptr) {
+            continue;
+        }
+        std::snprintf(record->recognized_word, sizeof record->recognized_word,
+                      "%s", words[i]);
+        std::snprintf(record->response_word, sizeof record->response_word,
+                      "%s", words[i]);
+        record->reinforcement = 0xff;
+    }
+}
+
+class DirectionWorld final : public speech::SpeechWorld {
+public:
+    explicit DirectionWorld(TalkWorld& talk) : talk_(talk) {}
+    int food_side = -1;
+    speech::SpeechBoard& board() override { return talk_.board(); }
+    std::uint32_t now() const override { return talk_.now(); }
+    speech::Earshot earshot(const creatures::Creature& c) const override {
+        return talk_.earshot(c);
+    }
+    creatures::Creature* creature_for_object(const objects::Object& o) override {
+        return talk_.creature_for_object(o);
+    }
+    creatures::Creature* creature_by_moniker(std::uint32_t m) override {
+        return talk_.creature_by_moniker(m);
+    }
+    int direction_to(const creatures::Creature&, int category) override {
+        return category == 6 ? food_side : 0;
+    }
+
+private:
+    TalkWorld& talk_;
+};
+
+void second_page_in_conversation() {
+    common::set_extension_enabled(1, true);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(5, true);
+    common::set_extension_enabled(6, false);
+    common::set_extension_enabled(9, true);
+    common::set_extension_enabled(11, true);
+    common::set_extension_setting("SpeechTalkativeness", 1);
+    speech::SpeechStore& store = speech::shared_speech_store();
+    store.clear();
+    TalkWorld talk;
+    DirectionWorld world(talk);
+    Hosts fred_hosts;
+    Hosts bob_hosts;
+    fred_hosts.world = &world;
+    bob_hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    teach_everything(fred);
+    teach_everything(bob);
+    name(bob, "Bob");
+    talk.add(fred, 21, 0);
+    talk.add(bob, 22, 100);
+    teach_second_page(fred);
+    teach_second_page(bob);
+
+    // Fred, bored, attends Bob he has not met: he greets him first.
+    fred.skeleton().motion_link = &bob.skeleton();
+    set_drives(fred, {{10, 0xd0}});
+    set_drives(bob, {});
+    auto run_until_said = [&](creatures::Creature& c, Hosts& h, std::size_t n) {
+        for (int i = 0; i < 400 && h.said.size() < n; ++i) {
+            c.update_speech_urge(h);
+            talk.tick += 4;
+        }
+    };
+    run_until_said(fred, fred_hosts, 1);
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "hello Norn");
+
+    // Then, not knowing his name, asks "who"; Bob says his name, and Fred
+    // learns it from that.
+    run_until_said(fred, fred_hosts, 2);
+    CHECK_TEXT(fred_hosts.said.size() < 2 ? "" : fred_hosts.said[1], "who");
+    talk.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "Bob");
+    talk.tick += speech::kMinReplyTicks;
+    fred.update_speech_urge(fred_hosts);
+    const speech::CreatureRecord* fred_record = store.find(21);
+    CHECK(fred_record != nullptr && !fred_record->names.empty() &&
+          fred_record->names[0].text == "Bob");
+
+    // Very hungry, Fred asks Bob where food is; Bob tells him which way.
+    talk.talk.clear();
+    fred_hosts.clear();
+    bob_hosts.clear();
+    fred.speech_state().conversation.has_asked = false;
+    set_drives(fred, {{2, 0xd0}});
+    run_until_said(fred, fred_hosts, 1);
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "where food");
+    talk.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
+    // (the native default words of the left and right verbs are "west" and
+    // "east")
+    CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "food west");
+
+    // Its sentences say the new words when it has them.
+    const AsciiText ascii;
+    fred_hosts.clear();
+    fred.skeleton().motion_link = nullptr;
+    set_drives(fred, {{2, 0xc0}});
+    {
+        speech::OccasionScope scope(fred.speech_state(),
+                                    speech::Occasion::spontaneous);
+        fred.speak_dominant_drive_phrase(ascii, fred_hosts, fred_hosts);
+    }
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said.back(),
+               "Fred very hungry food");
+
+    // Off: none of it.
+    common::set_extension_enabled(11, false);
+    fred_hosts.clear();
+    {
+        speech::OccasionScope scope(fred.speech_state(),
+                                    speech::Occasion::spontaneous);
+        fred.speak_dominant_drive_phrase(ascii, fred_hosts, fred_hosts);
+    }
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said.back(),
+               "Fred hungry hungry food");
+    CHECK(fred.word_record(0x50) == nullptr);
+    common::set_extension_enabled(11, true);
     store.clear();
 }
 
@@ -1127,6 +1266,7 @@ int main() {
     requests_between_creatures();
     praise_and_parents();
     names_and_talkativeness();
+    second_page_in_conversation();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

@@ -1,6 +1,7 @@
 #include "windows_pointer_tool_host.hpp"
 
 #include "windows_creature_hosts.hpp"
+#include "windows_word_pages.hpp"
 
 namespace creatures1::platform {
 
@@ -20,6 +21,12 @@ creatures1::creatures::Creature* WindowsPointerToolRuntimeHost::creature_at(
     std::size_t index) const {
     return dynamic_cast<creatures1::creatures::Creature*>(
         document_.creature_at(index));
+}
+
+bool WindowsPointerToolRuntimeHost::take_extension_click(
+    creatures1::objects::Object& hit, int world_x, int world_y) {
+    // Not native (extension row 11): the learning computer's page key.
+    return take_word_page_click(document_, hit, world_x, world_y);
 }
 
 void WindowsPointerToolRuntimeHost::report_invalid_creature_index() const {

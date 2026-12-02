@@ -47,6 +47,16 @@ public:
     virtual void select_creature(creatures1::creatures::Creature& creature,
                                  bool return_to_creature) = 0;
     virtual bool is_creature_object(const objects::Object& object) const = 0;
+    // Not native (docs/extensions.md, row 11): a hand click an extension
+    // takes for itself, at a world point of `hit` (the learning computer's
+    // page key).  True when taken: the object gets no click event.
+    virtual bool take_extension_click(objects::Object& hit, int world_x,
+                                      int world_y) {
+        (void)hit;
+        (void)world_x;
+        (void)world_y;
+        return false;
+    }
     virtual void update_creature_attention(
         creatures1::creatures::Creature& creature) = 0;
     virtual void queue_pointer_tool_stimulus(

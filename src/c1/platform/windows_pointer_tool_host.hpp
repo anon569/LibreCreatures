@@ -31,6 +31,8 @@ public:
                          bool return_to_creature) override;
     bool is_creature_object(
         const creatures1::objects::Object& object) const override;
+    bool take_extension_click(creatures1::objects::Object& hit, int world_x,
+                              int world_y) override;
     void update_creature_attention(
         creatures1::creatures::Creature& creature) override;
     void queue_pointer_tool_stimulus(
