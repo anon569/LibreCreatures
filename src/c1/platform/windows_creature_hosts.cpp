@@ -4,6 +4,8 @@
 #include "../objects/object.hpp"
 #include "../objects/debug.hpp"
 #include "../common/lab_trace.hpp"
+#include "../common/extensions.hpp"
+#include "../creatures/speech/speech_store.hpp"
 #include <array>
 #include <cstdio>
 #include <string>
@@ -882,6 +884,75 @@ void WindowsSpeechWorld::hear_request(
         document_.object_for_creature(listener),
         creatures1::objects::ObjectEventId::event_6,
         kSpeechRequestEventFlag | static_cast<std::uint32_t>(slot), 0);
+}
+
+// --- The speech store's files (speech extension rows 9 and 10) -------------
+
+void clear_world_speech_store() {
+    creatures1::creatures::speech::shared_speech_store().clear();
+}
+
+void load_world_speech_store(const std::string& world_path) {
+    namespace speech = creatures1::creatures::speech;
+    speech::SpeechStore& store = speech::shared_speech_store();
+    store.clear();
+    const std::string path = speech::world_sidecar_path(world_path);
+    std::string text;
+    if (!speech::read_text_file(path, text)) {
+        return;  // a world saved without the extension
+    }
+    const bool read = store.read(text);
+    creatures1::common::lab_trace(
+        creatures1::common::LabTrace::lifecycle,
+        "speech store %s path=%s creatures=%u", read ? "loaded" : "unreadable",
+        path.c_str(), static_cast<unsigned>(store.size()));
+}
+
+void save_world_speech_store(C1WindowsDocument& document,
+                             const std::string& world_path) {
+    namespace speech = creatures1::creatures::speech;
+    if (!LC_EXT(9) && !LC_EXT(10)) {
+        return;  // an earlier file stays as it was
+    }
+    WindowsCreatureFanoutHost fanout(document);
+    const auto alive = [&fanout](std::uint32_t moniker) {
+        for (std::size_t index = 0; index < fanout.creature_count(); ++index) {
+            const creatures1::creatures::Creature* creature =
+                fanout.creature_at(index);
+            if (creature != nullptr && !creature->is_dead() &&
+                creature->skeleton().genome_source_filename == moniker) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const std::string path = speech::world_sidecar_path(world_path);
+    const bool written = speech::write_text_file_replacing(
+        path, speech::shared_speech_store().write(alive));
+    creatures1::common::lab_trace(creatures1::common::LabTrace::lifecycle,
+                                  "speech store save path=%s -> %s",
+                                  path.c_str(), written ? "ok" : "failed");
+}
+
+void save_exported_speech_record(const std::string& export_path,
+                                 std::uint32_t moniker, std::uint32_t child) {
+    namespace speech = creatures1::creatures::speech;
+    if (!LC_EXT(9) && !LC_EXT(10)) {
+        return;
+    }
+    const std::string path = speech::export_sidecar_path(export_path);
+    speech::write_text_file_replacing(
+        path, speech::shared_speech_store().write_creature(moniker, child));
+}
+
+void load_imported_speech_record(const std::string& export_path,
+                                 std::uint32_t moniker, std::uint32_t child) {
+    namespace speech = creatures1::creatures::speech;
+    std::string text;
+    if (speech::read_text_file(speech::export_sidecar_path(export_path),
+                               text)) {
+        speech::shared_speech_store().read_creature(text, moniker, child);
+    }
 }
 
 // --- WindowsBacteriumServiceHost -------------------------------------------

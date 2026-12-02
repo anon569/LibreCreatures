@@ -375,6 +375,19 @@ private:
 constexpr std::uint32_t kSpeechRequestEventFlag = 0x80000000u;
 char* speech_request_words(std::uint32_t argument);
 
+// Not native (speech extension rows 9 and 10): the speech store's file
+// beside a world (<world>.lcx) and beside an exported creature
+// (<name>.exp.lcx).  A missing or unreadable file leaves the store empty;
+// a file that cannot be written is logged and the world save stands.
+void clear_world_speech_store();
+void load_world_speech_store(const std::string& world_path);
+void save_world_speech_store(C1WindowsDocument& document,
+                             const std::string& world_path);
+void save_exported_speech_record(const std::string& export_path,
+                                 std::uint32_t moniker, std::uint32_t child);
+void load_imported_speech_record(const std::string& export_path,
+                                 std::uint32_t moniker, std::uint32_t child);
+
 class WindowsCreatureSpeechPhraseHost final
     : public creatures1::creatures::Creature::CreatureSpeechPhraseHost {
 public:

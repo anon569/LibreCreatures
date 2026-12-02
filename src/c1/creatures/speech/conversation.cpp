@@ -132,8 +132,9 @@ int correction_slot(const BoardSentence& sentence,
         return -1;
     }
     for (const BoardWord& word : sentence.words) {
-        if (word.slot >= kWordCount || word.slot == kNameSlot) {
-            continue;
+        if (word.slot >= kWordCount || word.slot == kNameSlot ||
+            word.name_of != 0) {
+            continue;  // a creature's name is not the slot's word
         }
         if (word.strength < kKnownWord &&
             listener.word_strength[word.slot] >= kSureWord &&

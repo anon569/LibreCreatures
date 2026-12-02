@@ -1,5 +1,7 @@
 #include "urge.hpp"
 
+#include "personality.hpp"
+
 namespace creatures1::creatures::speech {
 
 namespace {
@@ -12,27 +14,37 @@ constexpr int kRiseFloor = 0x10;
 }  // namespace
 
 int urge_threshold(const UrgeSettings& settings) {
+    int threshold = kUrgeThreshold;
     switch (settings.talkativeness) {
     case Talkativeness::quiet:
-        return kQuietThreshold;
+        threshold = kQuietThreshold;
+        break;
     case Talkativeness::chatty:
-        return kChattyThreshold;
+        threshold = kChattyThreshold;
+        break;
     case Talkativeness::normal:
         break;
     }
-    return kUrgeThreshold;
+    return settings.talk_trait == 0
+               ? threshold
+               : apply_talk_trait(threshold, settings.talk_trait);
 }
 
 int urge_cooldown(const UrgeSettings& settings) {
+    int cooldown = kCooldownUpdates;
     switch (settings.talkativeness) {
     case Talkativeness::quiet:
-        return kQuietCooldownUpdates;
+        cooldown = kQuietCooldownUpdates;
+        break;
     case Talkativeness::chatty:
-        return kChattyCooldownUpdates;
+        cooldown = kChattyCooldownUpdates;
+        break;
     case Talkativeness::normal:
         break;
     }
-    return kCooldownUpdates;
+    return settings.talk_trait == 0
+               ? cooldown
+               : apply_talk_trait(cooldown, settings.talk_trait);
 }
 
 int urge_gain(const SpeechSnapshot& snapshot, const PlannerMemory& memory,

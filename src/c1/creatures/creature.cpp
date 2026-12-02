@@ -16,6 +16,7 @@
 #include "../objects/events.hpp"
 #include "../common/lab_trace.hpp"
 #include "../brain/brain_recorder.hpp"
+#include "speech/personality.hpp"
 #include "speech/praise.hpp"
 #include "speech/speech_trace.hpp"
 
@@ -3714,6 +3715,15 @@ void Creature::process_insemination(CreatureInseminationHost& host) {
             recipient->child_genome_source_filename_ =
                 host.generate_offspring_genome_file(
                     maternal_source_filename, paternal_source_filename);
+            if (LC_EXT(10) && recipient->child_genome_source_filename_ != 0) {
+                // Extension row 10: the child's talkativeness is settled at
+                // conception, from both parents, so it does not depend on
+                // where its father is when it hatches (an exported mother).
+                speech::talk_trait(speech::shared_speech_store(),
+                                   recipient->child_genome_source_filename_,
+                                   recipient->skeleton_.genome_source_filename,
+                                   skeleton_.genome_source_filename);
+            }
         }
         if (host.debug_console_visible() &&
             host.is_selected_creature(*recipient)) {

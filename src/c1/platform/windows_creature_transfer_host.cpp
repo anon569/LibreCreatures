@@ -170,6 +170,7 @@ WindowsCreatureExportHost::begin_export_archive(
                     &exception)) {
         return nullptr;
     }
+    export_path_ = path;
     auto archive =
         std::make_unique<CArchive>(file.get(), CArchive::store);
     return std::make_unique<MfcCreatureExportArchive>(
@@ -191,6 +192,11 @@ void WindowsCreatureExportHost::restore_selected_creature_runtime_state() {
     // After writing, slot 16 deletes the creature: an export moves it out of
     // the world rather than copying it.
     if (exported_ != nullptr) {
+        // Not native (speech extension rows 9 and 10): what the creature
+        // learned travels with it.
+        save_exported_speech_record(
+            export_path_, exported_->skeleton().genome_source_filename,
+            exported_->child_genome_source_filename());
         document_.delete_creature(*exported_);
         exported_ = nullptr;
     }
@@ -426,6 +432,12 @@ public:
         creatures1::platform::MfcCreatureArchive creature_archive(objects);
         WindowsCreatureDeserializationHost deserialization(document_);
         creature.deserialize(creature_archive, deserialization);
+        // Not native (speech extension rows 9 and 10): the file beside the
+        // export, read under the moniker the creature has now.
+        const CStringA exp_path(file_->GetFilePath());
+        load_imported_speech_record(
+            exp_path.GetString(), creature.skeleton().genome_source_filename,
+            creature.child_genome_source_filename());
     }
 
 private:
@@ -479,6 +491,8 @@ void WindowsCreatureImportHost::remove_import_file(std::string_view path) {
     // twice from the same export.
     const std::string file_path(path);
     ::DeleteFileA(file_path.c_str());
+    // Not native: the speech extension's file beside it goes too.
+    ::DeleteFileA((file_path + ".lcx").c_str());
 }
 
 } // namespace creatures1::platform

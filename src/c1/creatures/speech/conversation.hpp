@@ -53,6 +53,9 @@ struct BoardWord {
     std::uint8_t slot = 0;
     std::uint8_t strength = 0;  // the speaker's reinforcement of the word
     std::array<char, 25> text{};  // the speaker's recognized word
+    // Row 9: the word was said as this creature's name (the text is the
+    // name), 0 when it was the slot's own word.
+    std::uint32_t name_of = 0;
 };
 
 struct BoardSentence {

@@ -24,6 +24,9 @@ enum class Talkativeness : std::uint8_t { quiet = 0, normal = 1, chatty = 2 };
 
 struct UrgeSettings {
     Talkativeness talkativeness = Talkativeness::normal;
+    // Row 10: the creature's own talkativeness around the setting, in
+    // percent (personality.hpp); 0 keeps the setting's values.
+    int talk_trait = 0;
 };
 
 // What happened since the last update that the snapshot cannot show.

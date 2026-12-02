@@ -1,14 +1,17 @@
 // Not native: the speech extension's side of Creature (docs/extensions.md,
-// rows 1 to 8).  Kept out of creature.cpp so the recovered code there only
+// rows 1 to 10).  Kept out of creature.cpp so the recovered code there only
 // gains the branches that call these.
 
 #include "../creature.hpp"
 
 #include "../../common/extensions.hpp"
 #include "conversation.hpp"
+#include "names.hpp"
+#include "personality.hpp"
 #include "planner.hpp"
 #include "praise.hpp"
 #include "snapshot.hpp"
+#include "speech_store.hpp"
 #include "speech_trace.hpp"
 #include "urge.hpp"
 
@@ -22,8 +25,17 @@ namespace creatures1::creatures {
 
 namespace {
 
-speech::UrgeSettings urge_settings() {
+std::uint32_t moniker(const Creature& creature);
+
+speech::UrgeSettings urge_settings(const Creature& creature) {
     speech::UrgeSettings settings;
+    if (LC_EXT(10)) {
+        // Row 10: the creature's own talkativeness, inherited.
+        settings.talk_trait = speech::talk_trait(
+            speech::shared_speech_store(), moniker(creature),
+            creature.skeleton().mother_moniker,
+            creature.skeleton().father_moniker);
+    }
     switch (common::extension_setting("SpeechTalkativeness")) {
     case 0:
         settings.talkativeness = speech::Talkativeness::quiet;
@@ -62,7 +74,45 @@ std::uint32_t moniker(const Creature& creature) {
 
 speech::SpeechWorld* conversation_world(
     Creature::CreatureSpeechPhraseHost& host) {
-    return LC_EXT(5) || LC_EXT(6) ? host.speech_world() : nullptr;
+    // Row 9 learns names from the board too.
+    return LC_EXT(5) || LC_EXT(6) || LC_EXT(9) ? host.speech_world() : nullptr;
+}
+
+// Row 9: the names `creature` knows.
+std::vector<speech::KnownName>& known_names(const Creature& creature) {
+    return speech::shared_speech_store().record(moniker(creature)).names;
+}
+
+// Row 9: the name `speaker` would say for `named`, nullptr when it does not
+// know it well enough.
+const char* name_text(const Creature& speaker, std::uint32_t named) {
+    const speech::KnownName* name =
+        speech::usable_name(known_names(speaker), named);
+    return name == nullptr ? nullptr : name->text.c_str();
+}
+
+// Row 9: on the extension's own occasions, the creature it attends to is
+// called by name when it knows the name.
+void name_attended_creature(Creature& creature, speech::Utterance& utterance,
+                            speech::Occasion occasion,
+                            Creature::CreatureSpeechPhraseHost& host) {
+    if (!LC_EXT(9) || (occasion != speech::Occasion::urge &&
+                       occasion != speech::Occasion::conversation)) {
+        return;
+    }
+    const objects::Object* target = creature.motion_link();
+    speech::SpeechWorld* world = conversation_world(host);
+    if (target == nullptr || world == nullptr) {
+        return;
+    }
+    const Creature* other = world->creature_for_object(*target);
+    if (other == nullptr || other == &creature) {
+        return;
+    }
+    const std::uint32_t named = moniker(*other);
+    if (name_text(creature, named) != nullptr) {
+        speech::name_attended(utterance, named);
+    }
 }
 
 // Rows 5 and 6: puts what was said on the board, so creatures in earshot
@@ -87,8 +137,15 @@ void post_to_board(Creature& creature, const speech::Utterance& said,
         entry.slot = word.slot;
         entry.strength = static_cast<std::uint8_t>(
             std::min<std::uint32_t>(record.reinforcement, 0xffu));
-        std::snprintf(entry.text.data(), entry.text.size(), "%s",
-                      record.recognized_word);
+        const char* name =
+            word.name_of != 0 ? name_text(creature, word.name_of) : nullptr;
+        if (name != nullptr) {
+            entry.name_of = word.name_of;
+            std::snprintf(entry.text.data(), entry.text.size(), "%s", name);
+        } else {
+            std::snprintf(entry.text.data(), entry.text.size(), "%s",
+                          record.recognized_word);
+        }
         sentence.words.push_back(entry);
     }
     world.board().post(std::move(sentence), world.now());
@@ -105,7 +162,10 @@ bool say(Creature& creature, speech::Utterance& utterance,
     for (std::size_t i = 0; i < words.size(); ++i) {
         words[i] = creature.learned_word_record(i).response_word;
     }
-    const std::string text = speech::render_utterance(utterance, words);
+    name_attended_creature(creature, utterance, occasion, host);
+    const std::string text = speech::render_utterance(
+        utterance, words, 24,
+        [&creature](std::uint32_t named) { return name_text(creature, named); });
     if (text.empty()) {
         return false;
     }
@@ -177,7 +237,7 @@ bool Creature::speak_planned(speech::NativeForm form,
 
 void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
     speech::SpeechState& state = speech_state_;
-    const speech::UrgeSettings settings = urge_settings();
+    const speech::UrgeSettings settings = urge_settings(*this);
     if (state.phrases_said != state.phrases_seen_by_urge) {
         // It spoke on a native occasion since the last update.
         speech::note_native_speech(state.urge, settings);
@@ -218,6 +278,13 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
                    speech::should_ask(snapshot, planned, state.conversation,
                                       moniker(*other), state.urge.updates)) {
             speech::Utterance question = speech::plan_question();
+            if (LC_EXT(9) && name_text(*this, moniker(*other)) != nullptr) {
+                // Row 9: "Bob what".
+                question = speech::plan_named_question(
+                    phrase_host.attention_record_index(
+                        phrase_host.object_for_creature(*other)),
+                    moniker(*other));
+            }
             const speech::Utterance asked = question;
             if (say(*this, question, snapshot, speech::Occasion::conversation,
                     false, request.own_category, phrase_host,
@@ -331,18 +398,40 @@ bool Creature::listen_to_board(speech::SpeechWorld& world,
                                     here.foot_x, here.foot_y)) {
             continue;
         }
-        std::array<bool, speech::kWordCount> same{};
-        for (const speech::BoardWord& word : sentence.words) {
-            if (word.slot < speech::kWordCount) {
-                same[word.slot] = speech::same_word(
-                    learned_word_records_[word.slot].recognized_word,
-                    word.text.data());
+        // Row 9: a creature that opens with its own name, said clearly,
+        // tells everyone in earshot what it is called.
+        if (LC_EXT(9)) {
+            const std::string name = speech::own_name_in(sentence);
+            if (!name.empty()) {
+                speech::hear_name(known_names(*this), sentence.speaker, name);
             }
         }
 
+        std::array<bool, speech::kWordCount> same{};
+        bool named_another = false;
+        for (const speech::BoardWord& word : sentence.words) {
+            if (word.slot >= speech::kWordCount) {
+                continue;
+            }
+            if (word.name_of != 0) {
+                // Its name stands for its kind's word, for the one named.
+                if (word.name_of == self) {
+                    same[word.slot] = true;
+                } else {
+                    named_another = true;
+                }
+                continue;
+            }
+            same[word.slot] = speech::same_word(
+                learned_word_records_[word.slot].recognized_word,
+                word.text.data());
+        }
+
         // Row 6: a request it knows the words of reaches its native word
-        // handler, as words from a creature do.
-        if (LC_EXT(6) && sentence.kind == speech::SentenceKind::request) {
+        // handler, as words from a creature do; one that names another
+        // creature is that one's.
+        if (LC_EXT(6) && sentence.kind == speech::SentenceKind::request &&
+            !named_another) {
             const std::vector<std::uint8_t> slots =
                 speech::request_slots(sentence, snapshot, same);
             if (!slots.empty()) {
@@ -394,7 +483,7 @@ bool Creature::listen_to_board(speech::SpeechWorld& world,
              own, phrase_host, speech::SentenceKind::reply)) {
         return false;
     }
-    speech::accept_utterance(state.urge, said, urge_settings());
+    speech::accept_utterance(state.urge, said, urge_settings(*this));
     return true;
 }
 
