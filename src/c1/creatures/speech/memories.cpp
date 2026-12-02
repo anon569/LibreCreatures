@@ -11,8 +11,7 @@ constexpr std::size_t kPain = 0;
 constexpr std::size_t kFear = 9;
 
 // Word priorities, as the planner's: the name and the event's own words
-// stay longest, the row 11 word goes first.
-constexpr std::uint8_t kAddedWord = 2;
+// stay longest.
 constexpr std::uint8_t kName = 4;
 constexpr std::uint8_t kAbout = 5;
 constexpr std::uint8_t kEvent = 6;
@@ -35,6 +34,12 @@ void add(Utterance& u, std::size_t slot, std::uint8_t priority,
     word.priority = priority;
     word.name_of = name_of;
     u.words.push_back(word);
+}
+
+// "like" and "hate" stand in for "yes" and "no" once the creature can say
+// them; never both, as one could be taken for the other.
+bool knows(const SpeechSnapshot& snapshot, std::size_t slot) {
+    return snapshot.word_strength[slot] >= kKnownWord;
 }
 
 bool has_category(int category) {
@@ -188,26 +193,19 @@ Utterance plan_recall(const Memory& memory, const SpeechSnapshot& snapshot) {
         add(u, kNameSlot, kName);
         add(u, kFirstFeelingSlot + kPain, kEvent);
         add_about();
-        if (extra) {
-            add(u, kBadSlot, kAddedWord);
-        }
         u.drive = static_cast<int>(kPain);
         break;
     case MemoryKind::praised:
         add(u, kNameSlot, kName);
-        add(u, kYesSlot, kEvent);
+        add(u, extra && knows(snapshot, kLikeSlot) ? kLikeSlot : kYesSlot,
+            kEvent);
         add_about();
-        if (extra) {
-            add(u, kGoodSlot, kAddedWord);
-        }
         break;
     case MemoryKind::scolded:
         add(u, kNameSlot, kName);
-        add(u, kNoSlot, kEvent);
+        add(u, extra && knows(snapshot, kHateSlot) ? kHateSlot : kNoSlot,
+            kEvent);
         add_about();
-        if (extra) {
-            add(u, kBadSlot, kAddedWord);
-        }
         break;
     case MemoryKind::frightened:
         add(u, kNameSlot, kName);
@@ -216,8 +214,10 @@ Utterance plan_recall(const Memory& memory, const SpeechSnapshot& snapshot) {
         u.drive = static_cast<int>(kFear);
         break;
     case MemoryKind::learned:
+        // Not "like" or "hate": "Fred like yes" would put one beside "yes".
         if (memory.slot >= kSpokenWordCount || memory.slot == kNameSlot ||
-            (memory.slot >= kWordCount && !extra)) {
+            (memory.slot >= kWordCount && !extra) ||
+            memory.slot == kLikeSlot || memory.slot == kHateSlot) {
             return Utterance{};
         }
         add(u, kNameSlot, kName);

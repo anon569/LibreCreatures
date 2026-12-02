@@ -1125,7 +1125,7 @@ void names_and_talkativeness() {
 
 // Row 11: the second page's words, taught exactly.
 void teach_second_page(creatures::Creature& creature) {
-    const char* words[14] = {"want",   "more", "very",  "good",  "bad",
+    const char* words[14] = {"want",   "more", "very",  "like",  "hate",
                              "happy",  "help", "hello", "thanks",
                              "buddy",  "who",  "where", "play",  "baby"};
     for (std::size_t i = 0; i < 14; ++i) {

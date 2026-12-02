@@ -15,9 +15,9 @@ namespace creatures1::creatures::speech {
 // keeps its memories in the speech store (speech_store.hpp).
 
 enum class MemoryKind : std::uint8_t {
-    hurt,        // a sudden pain from what it attended: "Fred pain Bob bad"
-    praised,     // a reward beside something: "Fred yes ball good"
-    scolded,     // a punishment beside something: "Fred no hand bad"
+    hurt,        // a sudden pain from what it attended: "Fred pain Bob"
+    praised,     // a reward beside something: "Fred like ball" ("yes")
+    scolded,     // a punishment beside something: "Fred hate hand" ("no")
     frightened,  // a sudden fear of a creature: "Fred scared Bob"
     learned,     // a word it now says exactly: "Fred ball yes"
     baby,        // its own child, first seen: "Fred baby Bob"

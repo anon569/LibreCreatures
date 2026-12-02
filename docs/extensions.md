@@ -330,7 +330,7 @@ With row 10 off, every creature uses the setting as it is.
 
 The learning computer teaches fourteen native words (sleep .. right).  A
 "1|2" key on the stone under its lamps turns it to a second page of
-fourteen more: want, more, very, good, bad, happy, help, hello, thanks,
+fourteen more: want, more, very, like, hate, happy, help, hello, thanks,
 buddy, who, where, play and baby.  The lit number shows the page.  A turn
 gives the computer's own short feedback: its click, and the sparkle on its
 screen before the word, as when a word is chosen.  While the computer
@@ -359,7 +359,7 @@ Sentences use the words when the creature has them:
 | want | before what would help the strongest drive ("want food") |
 | help | with fear and urgent pain |
 | play | bored with a toy at hand: "want play" |
-| good, bad | after a reward or a pain: "yes ball good", "pain ball bad", "no ball bad" |
+| like, hate | in place of "yes" and "no" once the creature says them right (never beside them): rewarded by something that did not help a drive, "like ball"; punished beside something, "hate hand" |
 | more | after a reward from something that helped the drive before: "yes more food" |
 | thanks | after a reward when it attends the hand or another creature |
 | happy | after a reward with nothing pressing: "yes Fred happy" |
@@ -371,7 +371,10 @@ Sentences use the words when the creature has them:
 The world file holds the first page only, whichever page is shown, so it
 loads in the original game and in stock LibreCreatures unchanged.  The
 page shown, the words typed over the page's own, and each creature's
-records of the new words are kept in the speech store.
+records of the new words are kept in the speech store.  "like" and "hate"
+were first "good" and "bad", which read too much like "yes" and "no"; a
+store that names them so still loads, and words taught as "good" and "bad"
+are said as "like" and "hate".
 With row 11 off, the computer has one page, no key, and sentences are as
 before.
 
@@ -383,11 +386,11 @@ Off by default until it has been tried in play.
 
 | Remembered | When | Told as |
 | --- | --- | --- |
-| hurt | pain rises suddenly (as for the "pain" reaction, row 2) while it attends something | "Fred pain Bob" ("... bad" with row 11) |
-| praised | the reward signal rises while it attends something | "Fred yes ball" ("... good") |
-| scolded | the punishment signal rises while it attends something | "Fred no hand" ("... bad") |
+| hurt | pain rises suddenly (as for the "pain" reaction, row 2) while it attends something | "Fred pain Bob" |
+| praised | the reward signal rises while it attends something | "Fred yes ball" ("Fred like ball" with row 11) |
+| scolded | the punishment signal rises while it attends something | "Fred no hand" ("Fred hate hand" with row 11) |
 | frightened | fear rises suddenly while it attends a creature | "Fred scared Bob" |
-| learned | a word reaches the strength at which it is said exactly (0xa0) | "Fred ball yes" |
+| learned | a word reaches the strength at which it is said exactly (0xa0) | "Fred ball yes" (not for "like" and "hate") |
 | baby | it first attends its own child while the child is a baby | "Fred baby Bob" (only with row 11) |
 
 A creature is named by the name the teller knows for it (row 9), or by
