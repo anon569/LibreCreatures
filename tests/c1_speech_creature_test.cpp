@@ -1,8 +1,9 @@
-// The speech extension inside a creature (docs/extensions.md rows 1 and 2):
+// The speech extension inside a creature (docs/extensions.md rows 1 to 4):
 // the native phrase sites with row 2 on, the urge to speak (row 1), the
 // words they teach, and their rand() use: the sentences draw what the
-// native phrases draw, the urge draws nothing.  Native behaviour
-// with the rows off is c1_speech_foundation_test's.
+// native phrases draw, the urge draws nothing.  Then what the hand says:
+// the answers (row 3) and words meant for another creature (row 4).
+// Native behaviour with the rows off is c1_speech_foundation_test's.
 //
 //   scripts/run-portable-tests.sh builds and runs it.
 
@@ -11,6 +12,7 @@
 #include "creatures/speech/planner.hpp"
 #include "creatures/speech/urge.hpp"
 
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -54,9 +56,8 @@ public:
     const char* find_substring(const char* t, const char* f) const override {
         return std::strstr(t, f);
     }
-    const char* next_character(const char* t) const override {
-        return *t == '\0' ? t : t + 1;
-    }
+    // As _mbsinc: one character on, even past a NUL the tokenizer wrote.
+    const char* next_character(const char* t) const override { return t + 1; }
     int compare_strings(const char* l, const char* r) const override {
         for (;; ++l, ++r) {
             const int a = std::tolower(static_cast<unsigned char>(*l));
@@ -120,6 +121,83 @@ public:
         plain.clear();
         taught.clear();
     }
+};
+
+// What process_heard_words needs besides speech: the hand, the world's
+// other creatures' names, and goal direction (no brain here, so it does
+// nothing).
+class HeardHosts final : public creatures::Creature::StimulusSourceHost,
+                         public creatures::Creature::CreatureHeardWordsHost,
+                         public creatures::PointerAttentionApi,
+                         public creatures::CreatureGoalDirectionHost {
+public:
+    explicit HeardHosts(Hosts& speech) : speech_(speech) {}
+    objects::Object* hand = nullptr;
+    std::vector<std::string> other_names;
+
+    // StimulusSourceHost.
+    creatures::AttentionClassifier classify(const objects::Object&) const override {
+        return {};
+    }
+    int sound_source_x(const objects::Object&) const override { return 0; }
+    int sound_source_y(const objects::Object&) const override { return 0; }
+    bool is_this_creature(const objects::Object&,
+                          const creatures::Creature&) const override {
+        return false;
+    }
+    // CreatureHeardWordsHost.
+    char* mutable_words_for_event(const objects::QueuedObjectEvent&) override {
+        return nullptr;
+    }
+    bool is_pointer_tool(const objects::Object& object) const override {
+        return &object == hand;
+    }
+    creatures::PointerAttentionApi& pointer_attention_api() override {
+        return *this;
+    }
+    creatures::Creature::CreatureSpeechPhraseHost& speech_phrase_host() override {
+        return speech_;
+    }
+    creatures::CreatureGoalDirectionHost& goal_direction_host() override {
+        return *this;
+    }
+    bool names_another_creature(const creatures::Creature&, const char* word,
+                                const creatures::MultibyteTextApi& text) override {
+        for (const std::string& name : other_names) {
+            if (text.compare_strings(word, name.c_str()) == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+    // PointerAttentionApi.
+    int creature_sound_source_x() const override { return 0; }
+    int pointer_tool_sound_source_x() const override { return 0; }
+    creatures1::world::WorldRect creature_movement_bounds() const override {
+        return {};
+    }
+    std::size_t non_scenery_object_count() const override { return 0; }
+    bool read_non_scenery_object(std::size_t,
+                                 creatures::PointerAttentionCandidate&) const override {
+        return false;
+    }
+    creatures::AttentionClassifier pointer_tool_classifier() const override {
+        return {};
+    }
+    void clear_pointer_tool_lobe_neuron(std::uint32_t) override {}
+    void report_registry_bounds_failure() override {}
+    // CreatureGoalDirectionHost.
+    std::int32_t room_index_at(int, int) const override { return -1; }
+    std::int32_t room_class_at(int, int) const override { return 1; }
+    std::uint32_t current_interaction_event_id(const objects::Object&) const override {
+        return 0;
+    }
+    std::int32_t attention_record_index(const objects::Object&) const override {
+        return 0;
+    }
+
+private:
+    Hosts& speech_;
 };
 
 // A creature that knows the stock vocabulary exactly (CAOS `vocb`),
@@ -354,12 +432,152 @@ void talkativeness_setting() {
     common::set_extension_setting("SpeechTalkativeness", 1);
 }
 
+// The hand says `words` to `creature`.
+void hand_says(creatures::Creature& creature, const char* words,
+               HeardHosts& heard, Hosts& hosts, const AsciiText& text) {
+    std::string buffer(words);
+    creature.process_heard_words(heard.hand, buffer.data(), heard, text, heard,
+                                 hosts, nullptr, nullptr);
+}
+
+void answers_the_hand() {
+    common::set_extension_enabled(1, false);
+    common::set_extension_enabled(2, true);
+    common::set_extension_enabled(3, true);
+    common::set_extension_enabled(4, true);
+    const AsciiText text;
+    Hosts hosts;
+    HeardHosts heard(hosts);
+    creatures::Creature hand_owner;
+    heard.hand = &hand_owner.skeleton();
+    creatures::Creature fred;
+    teach_everything(fred);
+
+    // How it feels, with or without a question mark.
+    set_drives(fred, {{2, 0x90}});
+    hand_says(fred, "hungry", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "yes hungry");
+    hosts.clear();
+    hand_says(fred, "Fred hungry?", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "yes hungry");
+    // "hungry?" was taken as the word, not learnt as a new one.
+    CHECK(std::string(fred.learned_word_record(0x3a).recognized_word) ==
+          "hungry");
+    hosts.clear();
+    set_drives(fred, {{2, 0x10}});
+    hand_says(fred, "hungry", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "no");
+
+    // Its name: "yes".
+    hosts.clear();
+    hand_says(fred, "Fred", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "yes");
+
+    // A command with a word it hardly knows.
+    hosts.clear();
+    fred.learned_word_record(0x11).reinforcement = 0x30;  // "hand"
+    hand_says(fred, "come hand", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "come what");
+    fred.learned_word_record(0x11).reinforcement = 0xff;
+
+    // "what": native's answer (row 2's sentence), said once.
+    hosts.clear();
+    hand_says(fred, "what", heard, hosts, text);
+    CHECK(hosts.said.size() == 1);
+
+    // Answers teach only words it knows for sure.
+    hosts.clear();
+    fred.learned_word_record(0x48).reinforcement = 0x60;  // "yes" unsure
+    hand_says(fred, "Fred", heard, hosts, text);
+    CHECK(hosts.taught.empty());
+    fred.learned_word_record(0x48).reinforcement = 0xff;
+
+    // Asleep: no answer.
+    hosts.clear();
+    fred.skeleton().sleep_indicator_active = true;
+    hand_says(fred, "Fred", heard, hosts, text);
+    CHECK(hosts.said.empty());
+    fred.skeleton().sleep_indicator_active = false;
+
+    // Off: native says nothing to "hungry".
+    common::set_extension_enabled(3, false);
+    hosts.clear();
+    set_drives(fred, {{2, 0x90}});
+    hand_says(fred, "hungry", heard, hosts, text);
+    CHECK(hosts.said.empty() && hosts.plain.empty());
+    common::set_extension_enabled(3, true);
+}
+
+void words_for_another_creature() {
+    common::set_extension_enabled(1, false);
+    common::set_extension_enabled(3, true);
+    common::set_extension_enabled(4, true);
+    const AsciiText text;
+    Hosts hosts;
+    HeardHosts heard(hosts);
+    creatures::Creature hand_owner;
+    heard.hand = &hand_owner.skeleton();
+    heard.other_names = {"Bob"};
+    creatures::Creature fred;
+    teach_everything(fred);
+    creatures::Creature ball;
+    fred.skeleton().motion_link = &ball.skeleton();  // it attends something
+
+    // "Bob hungry" is for Bob: Fred does not answer, and learns nothing.
+    std::array<creatures::LearnedWordRecord, 0x50> before{};
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        before[i] = fred.learned_word_record(i);
+    }
+    set_drives(fred, {{2, 0x90}});
+    hand_says(fred, "Bob hungry", heard, hosts, text);
+    CHECK(hosts.said.empty() && hosts.plain.empty());
+    bool unchanged = true;
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        unchanged = unchanged &&
+                    std::memcmp(&before[i], &fred.learned_word_record(i),
+                                sizeof before[i]) == 0;
+    }
+    CHECK(unchanged);
+
+    // Naming another creature near it: the name is not learnt as the name
+    // of what Fred attends to (native learnt it, and echoed it).
+    hosts.clear();
+    hand_says(fred, "Bob", heard, hosts, text);
+    CHECK(hosts.plain.empty());
+    unchanged = true;
+    for (std::size_t i = 0; i < before.size(); ++i) {
+        unchanged = unchanged &&
+                    std::memcmp(&before[i], &fred.learned_word_record(i),
+                                sizeof before[i]) == 0;
+    }
+    CHECK(unchanged);
+
+    // Its own name as well: the sentence is for it too.
+    hosts.clear();
+    hand_says(fred, "Fred Bob hungry", heard, hosts, text);
+    CHECK_TEXT(hosts.said.empty() ? "" : hosts.said.back(), "yes hungry");
+
+    // Off: native takes "Bob" for the name of what Fred attends to (here
+    // attention slot 0, so the word record 0x10), weakens that word and
+    // echoes it.
+    common::set_extension_enabled(4, false);
+    hosts.clear();
+    hand_says(fred, "Bob", heard, hosts, text);
+    CHECK(!hosts.plain.empty());
+    CHECK(fred.learned_word_record(0x10).reinforcement <
+          before[0x10].reinforcement);
+    common::set_extension_enabled(4, true);
+    fred.skeleton().motion_link = nullptr;
+}
+
 }  // namespace
 
 int main() {
     native_sites_with_row_2();
     urge_in_a_creature();
     talkativeness_setting();
+    answers_the_hand();
+    words_for_another_creature();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

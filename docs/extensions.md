@@ -59,6 +59,8 @@ below.
 | --- | --- | --- | --- | --- |
 | 1 | Speech: the urge to speak | Creatures | on | 2026-12 |
 | 2 | Speech: sentences from the creature's state | Creatures | on | 2026-12 |
+| 3 | Speech: answers to the player | Creatures | on | 2026-12 |
+| 4 | Speech: words addressed to another creature | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -134,6 +136,53 @@ goal-direction weights, `score=` and `taught=` (the word slots taught, hex).
 Comparing `why=urge` lines with `why=spontaneous` lines from the same run
 shows how much the urge adds.
 
+### Row 3: answers to the player
+
+When the hand says something to a creature, the creature answers, so a
+player can see what it made of the words.  Native handling comes first and
+is unchanged: the words are matched, unknown ones learnt, "yes" and "no"
+reward and punish, "what" and "look" work as before, and the brain gets the
+same goal direction.  The answer follows, and only when the creature said
+nothing while hearing (native echoes a word it has just learnt and answers
+"what" itself), so it never speaks twice.  Asleep or dead, it does not
+answer.
+
+- **A question.** One closing `?` is dropped from a heard word before it is
+  matched, so "hungry?" is heard as "hungry" (natively it was an unknown
+  word, and was learnt as the name of what the creature attended to).
+- **A feeling** ("hungry", "Fred scared?"): "yes hungry" when that drive is
+  pressing (0x40 or more), the feeling repeated when urgent ("yes hungry
+  hungry"), "no" when it is not, and "what" when the creature hardly knows
+  the feeling word (reinforcement below 0x50).  A player can tell whether
+  the word has been taught and how the creature feels.
+- **A command** ("push toy", "Fred come hand"): "what" when it understood
+  none of the command words (unknown, or hardly known), the words it did
+  understand followed by "what" when it understood part ("push what").
+  When it understood all of it, it says the command back now and then (one
+  time in four), as players repeat commands.
+- **Only its name:** "yes".
+- "yes", "no", "what" and "why" get no answer: they are rewards and
+  punishments, native's own "what" answer, and the Say Need script.
+
+Answers come from the extension's own random numbers (seeded from the
+creature's moniker) and teach listeners only the words the speaker knows
+for sure.  The trace marks them `why=answer` and `frame=answer`.
+
+### Row 4: words addressed to another creature
+
+A sentence that names another creature in the world (the name the player
+gave it) and does not name this creature is meant for the other one.  A
+creature in earshot hears someone speak (the native hearing stimulus: 10
+from the hand, 11 from a creature) but neither obeys it nor learns a word
+from it.  Natively it took the other creature's name as an unknown word and
+learnt it as the name of whatever it attended to, wearing down a word it
+had been taught ("Bob" in place of "Norn").
+
+A sentence that names both creatures is heard by both.  Inside a sentence
+for this creature, another creature's name is skipped rather than learnt:
+"Fred come Bob" is heard by Fred as "come".  Names are compared as native
+compares words (without regard to case).
+
 ## Speech extension foundations
 
 The speech rows are built on these pieces, which change nothing on their
@@ -145,7 +194,8 @@ own.
 - **Occasions.** Each phrase is said for a reason: a script's `sayn`
   (`script`), the native 1-in-6 roll when the action changes
   (`spontaneous`), hearing "what" (`what`), repeating a word just taught
-  (`echo`), or the extension's own urge to speak (`urge`, row 1).  The
+  (`echo`), the extension's own urge to speak (`urge`, row 1), or an
+  answer to the hand (`answer`, row 3).  The
   native call sites mark theirs with `speech::OccasionScope`.
 - **Own random numbers.** `speech::SpeechRandom` (SplitMix64), so the
   extension never draws from `rand()`.
@@ -169,7 +219,7 @@ own.
   ```
   moniker=<hex> why=<occasion> said="<phrase>" act=<action>
       target=<classifier attended, 0 for none> att=<attention category or -1>
-      drives=<drive>:<level>,... native=drive|action | frame=... (rows 1-2)
+      drives=<drive>:<level>,... native=drive|action | frame=... (rows 1-3)
   ```
 
   `drives` lists the three strongest drives.  The native lines give the

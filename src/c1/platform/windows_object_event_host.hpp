@@ -474,6 +474,9 @@ public:
     speech_phrase_host() override;
     creatures1::creatures::CreatureGoalDirectionHost& goal_direction_host()
         override;
+    bool names_another_creature(
+        const creatures1::creatures::Creature& self, const char* word,
+        const creatures1::creatures::MultibyteTextApi& text_api) override;
 
     // CreatureWordLearningHost.
     bool resolve_word_learning_event(

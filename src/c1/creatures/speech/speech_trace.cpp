@@ -25,6 +25,8 @@ const char* occasion_name(Occasion occasion) {
         return "echo";
     case Occasion::urge:
         return "urge";
+    case Occasion::answer:
+        return "answer";
     }
     return "?";
 }

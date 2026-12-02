@@ -937,6 +937,30 @@ WindowsCreatureWordsHost::goal_direction_host() {
     return goal_direction_;
 }
 
+bool WindowsCreatureWordsHost::names_another_creature(
+    const creatures1::creatures::Creature& self, const char* word,
+    const creatures1::creatures::MultibyteTextApi& text_api) {
+    // Not native (docs/extensions.md row 4): the names the player gave the
+    // other creatures in the world.
+    if (word == nullptr || *word == '\0') {
+        return false;
+    }
+    const std::size_t count = document_.creature_count();
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto* other = static_cast<creatures1::creatures::Creature*>(
+            document_.creature_at(index));
+        if (other == nullptr || other == &self) {
+            continue;
+        }
+        const std::string& name =
+            other->register_state().history().display_name;
+        if (!name.empty() && text_api.compare_strings(word, name.c_str()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool WindowsCreatureWordsHost::resolve_word_learning_event(
     const creatures1::objects::QueuedObjectEvent& event, char*& heard_word,
     std::size_t& record_index) const {

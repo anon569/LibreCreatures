@@ -781,6 +781,16 @@ public:
         virtual PointerAttentionApi& pointer_attention_api() = 0;
         virtual CreatureSpeechPhraseHost& speech_phrase_host() = 0;
         virtual CreatureGoalDirectionHost& goal_direction_host() = 0;
+        // Not native (docs/extensions.md row 4): whether `word` is the name
+        // of a creature in the world other than `self`.
+        virtual bool names_another_creature(const Creature& self,
+                                            const char* word,
+                                            const MultibyteTextApi& text_api) {
+            (void)self;
+            (void)word;
+            (void)text_api;
+            return false;
+        }
     };
 
     // Blackboard and Creature sources carry learned-word text at different
@@ -1351,6 +1361,16 @@ private:
     // nothing to say.
     bool speak_planned(speech::NativeForm form,
                        CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 4): whether a sentence heard names another creature
+    // and not this one, so it is meant for that creature.
+    bool heard_words_address_another(const char* words,
+                                     const MultibyteTextApi& text_api,
+                                     CreatureHeardWordsHost& host);
+    // Not native (row 3): the answer to what the hand said, unless the
+    // creature already spoke while hearing it (`phrases_before`).
+    void answer_heard_words(const speech::HeardSentence& heard,
+                            std::uint32_t phrases_before,
+                            CreatureSpeechPhraseHost& phrase_host);
 
     // The record defaults both constructors set (CreateObject 00406fb0..
     // 00407007): every attention record no target, neuron 0xff, activation
