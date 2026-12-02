@@ -13,9 +13,18 @@ namespace {
 constexpr int kRowLimit = 128;
 
 // docs/extensions.md, one entry per row with an LC_EXT_<row> above.
-constexpr std::array<ExtensionCatalogEntry, 0> kCatalog{};
+constexpr std::array<ExtensionCatalogEntry, 2> kCatalog{{
+    {1, "speech: the urge to speak", "Creatures: speech",
+     ExtensionTier::default_on},
+    {2, "speech: sentences from the creature's state", "Creatures: speech",
+     ExtensionTier::default_on},
+}};
 
-constexpr std::array<ExtensionSettingEntry, 0> kSettings{};
+constexpr std::array<ExtensionSettingEntry, 1> kSettings{{
+    {"SpeechTalkativeness", 1, 0, 2,
+     "speech (row 1): how readily creatures speak: 0 quiet, 1 normal, "
+     "2 chatty"},
+}};
 
 // What the functions below read: the two tables above, or a test's own
 // (use_extension_catalog_for_testing).

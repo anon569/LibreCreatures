@@ -1,7 +1,9 @@
 #pragma once
 
+#include "planner.hpp"
 #include "speech_random.hpp"
 #include "speech_types.hpp"
+#include "urge.hpp"
 
 #include <array>
 #include <cstdint>
@@ -17,6 +19,16 @@ struct SpeechState {
 
     SpeechRandom random{};
     bool random_seeded = false;
+
+    // Phrases said on any occasion, so the urge (row 1) knows when the
+    // creature spoke natively.
+    std::uint32_t phrases_said = 0;
+    std::uint32_t phrases_seen_by_urge = 0;
+
+    // Row 1: the urge to speak, and what the planner (row 2) remembers.
+    UrgeState urge{};
+    PlannerMemory memory{};
+    bool heard_own_name = false;
 };
 
 // Marks why a phrase is being said for the duration of a call.

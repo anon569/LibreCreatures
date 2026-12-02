@@ -1,0 +1,374 @@
+#include "planner.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+namespace creatures1::creatures::speech {
+
+namespace {
+
+// The native action-phrase tables, as creature.cpp has them (recovered at
+// 00454304 and 00454314).
+constexpr std::array<std::uint8_t, 16> kActionNamesTarget = {
+    1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0};
+constexpr std::array<std::uint8_t, 16> kActionWordSlots = {
+    0x4a, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b, 0xff, 0xff, 0xff, 0xff};
+
+// Native vocabulary slots the frames use.
+constexpr std::uint8_t kVerbCome = 4;
+constexpr std::uint8_t kVerbRun = 5;
+constexpr std::uint8_t kVerbGet = 6;
+constexpr int kFoodCategory = 6;  // slot 0x16, "food"
+
+// Drives, by native index.
+constexpr std::size_t kPain = 0;  // its feeling word is native too
+constexpr std::size_t kNeedForPleasure = 1;
+constexpr std::size_t kHunger = 2;
+constexpr std::size_t kLoneliness = 7;
+constexpr std::size_t kCrowdedness = 8;
+constexpr std::size_t kFear = 9;
+constexpr std::size_t kLastNamedDrive = 12;  // 13..15 are unused drives
+
+// Word priorities: what goes last when a sentence is too long.  A word
+// the native phrase would have said outranks every word the plan adds.
+constexpr std::uint8_t kAddedRepeat = 0;
+constexpr std::uint8_t kAddedWord = 2;
+constexpr std::uint8_t kAddedObject = 3;
+constexpr std::uint8_t kNativeName = 4;
+constexpr std::uint8_t kNativeObject = 5;
+constexpr std::uint8_t kNativeVerb = 6;
+
+std::uint8_t slot_of_category(int category) {
+    return static_cast<std::uint8_t>(category_word_slot(
+        static_cast<std::size_t>(category)));
+}
+
+bool known(const SpeechSnapshot& snapshot, std::size_t slot) {
+    return snapshot.word_strength[slot] >= kKnownWord;
+}
+
+void add(Utterance& u, std::size_t slot, std::uint8_t priority) {
+    u.words.push_back({static_cast<std::uint8_t>(slot), priority});
+}
+
+}  // namespace
+
+const char* frame_name(Frame frame) {
+    switch (frame) {
+    case Frame::none:
+        return "none";
+    case Frame::content:
+        return "content";
+    case Frame::need:
+        return "need";
+    case Frame::address:
+        return "address";
+    case Frame::intent:
+        return "intent";
+    case Frame::reaction:
+        return "reaction";
+    }
+    return "?";
+}
+
+bool Utterance::same_words(const Utterance& other) const {
+    if (words.size() != other.words.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        if (words[i].slot != other.words[i].slot) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::uint8_t action_word_slot(int action) {
+    return action >= 0 && action < 16
+               ? kActionWordSlots[static_cast<std::size_t>(action)]
+               : 0xff;
+}
+
+bool action_names_target(int action) {
+    return action >= 0 && action < 16 &&
+           kActionNamesTarget[static_cast<std::size_t>(action)] != 0;
+}
+
+bool is_creature_category(int category) {
+    // Vocabulary records 0x34 and 0x35, "Norn" and "Grendel".
+    return category == 0x24 || category == 0x25;
+}
+
+int best_reliever(const SpeechSnapshot& snapshot, std::size_t drive) {
+    int best = -1;
+    std::int32_t best_weight = kExperienceWeight - 1;
+    // Category 0 is the creature itself (its word is the name slot).
+    for (std::size_t category = 1; category < kCategoryCount; ++category) {
+        const std::int32_t weight = snapshot.goal_weights[category][drive];
+        if (weight > best_weight) {
+            best_weight = weight;
+            best = static_cast<int>(category);
+        }
+    }
+    return best;
+}
+
+Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request) {
+    Utterance u;
+    const std::size_t drive = dominant_drive(snapshot);
+    const std::uint8_t level = snapshot.drives[drive];
+    u.drive = static_cast<int>(drive);
+
+    if (level < kPressingDrive) {
+        // Native: "<name> yes".
+        u.frame = Frame::content;
+        u.score = level / 2;
+        add(u, kNameSlot, kNativeName);
+        add(u, kYesSlot, kNativeVerb);
+        return u;
+    }
+
+    u.frame = Frame::need;
+    u.score = level;
+    const std::size_t feeling = kFirstFeelingSlot + drive;
+    // The feeling word is native for most drives.  For the others the plan
+    // adds it only once the creature has learned to say it: an added word
+    // the creature can only babble would tell the player nothing.
+    const bool feeling_known = known(snapshot, feeling);
+    const bool urgent = level >= kUrgentDrive && drive <= kLastNamedDrive;
+    const bool asking = request.occasion == Occasion::script;
+    const int reliever = asking && drive <= kLastNamedDrive
+                             ? best_reliever(snapshot, drive)
+                             : -1;
+    const bool attends_creature =
+        is_creature_category(snapshot.attended_category);
+
+    auto add_feeling = [&](std::uint8_t priority) {
+        if (priority == kAddedWord && !feeling_known) {
+            return;
+        }
+        add(u, feeling, priority);
+        if (urgent) {
+            add(u, feeling, kAddedRepeat);
+        }
+    };
+    auto add_reliever = [&]() {
+        if (reliever >= 0) {
+            add(u, slot_of_category(reliever), kAddedObject);
+            u.object_category = reliever;
+            u.from_experience = true;
+        }
+    };
+
+    switch (drive) {
+    case kLoneliness:
+    case kCrowdedness:
+        // Native: "come Norn" / "run Norn", naming its own kind.
+        u.frame = Frame::address;
+        add_feeling(kAddedWord);
+        add(u, drive == kLoneliness ? kVerbCome : kVerbRun, kNativeVerb);
+        if (request.own_category >= 0 &&
+            request.own_category < static_cast<int>(kCategoryCount)) {
+            add(u, slot_of_category(request.own_category), kNativeObject);
+            u.object_category = request.own_category;
+        }
+        break;
+    case kFear:
+        // Native: "<name> run".  Facing a creature, the plan names it:
+        // "<name> scared run Grendel".
+        add(u, kNameSlot, kNativeName);
+        add_feeling(kAddedWord);
+        add(u, kVerbRun, kNativeVerb);
+        if (attends_creature) {
+            u.frame = Frame::address;
+            add(u, slot_of_category(snapshot.attended_category), kAddedObject);
+            u.object_category = snapshot.attended_category;
+        }
+        break;
+    case kNeedForPleasure:
+        // Native: "get yes <name>".
+        add(u, kNameSlot, kNativeName);
+        add_feeling(kAddedWord);
+        add(u, kVerbGet, kNativeVerb);
+        add(u, kYesSlot, kNativeObject);
+        break;
+    case kHunger:
+        // Native: "<name> food".  Asking, it names what has fed it before.
+        add(u, kNameSlot, kNativeName);
+        add_feeling(kAddedWord);
+        if (reliever >= 0) {
+            add_reliever();
+        } else {
+            add(u, slot_of_category(kFoodCategory), kNativeObject);
+            u.object_category = kFoodCategory;
+        }
+        break;
+    default:
+        // Native: "<name> <feeling>" (pain, cold, hot, tired, sleepy,
+        // bored, angry, friendly, and the unused drives' words).
+        add(u, kNameSlot, kNativeName);
+        add_feeling(kNativeVerb);
+        add_reliever();
+        break;
+    }
+    return u;
+}
+
+Utterance plan_intent(const SpeechSnapshot& snapshot) {
+    Utterance u;
+    const std::uint8_t verb = action_word_slot(snapshot.action);
+    if (verb == 0xff) {
+        return u;  // native says nothing for these actions
+    }
+    // Native: the verb, the name one time in three, the target one time in
+    // three.  The plan always says all three it knows.
+    u.frame = Frame::intent;
+    u.score = 0x50;
+    add(u, kNameSlot, kNativeName);
+    add(u, verb, kNativeVerb);
+    if (action_names_target(snapshot.action) &&
+        snapshot.attended_category >= 0) {
+        add(u, slot_of_category(snapshot.attended_category), kNativeObject);
+        u.object_category = snapshot.attended_category;
+    }
+    return u;
+}
+
+Utterance plan_reaction(const SpeechSnapshot& snapshot,
+                        const PlannerMemory& memory) {
+    Utterance u;
+    if (!memory.valid) {
+        return u;
+    }
+    u.frame = Frame::reaction;
+    const int pain_rise =
+        static_cast<int>(snapshot.drives[kPain]) - memory.drives[kPain];
+    if (pain_rise >= kPainJump) {
+        add(u, known(snapshot, kFirstFeelingSlot + kPain)
+                   ? kFirstFeelingSlot + kPain
+                   : kNoSlot,
+            kNativeVerb);
+        u.drive = static_cast<int>(kPain);
+        u.score = 0xe0;
+        return u;
+    }
+    if (snapshot.reinforcement_known) {
+        if (snapshot.punishment >= kSignalLevel &&
+            snapshot.punishment >= memory.punishment + kSignalRise) {
+            add(u, kNoSlot, kNativeVerb);
+            u.score = 0xd0;
+            return u;
+        }
+        if (snapshot.reward >= kSignalLevel &&
+            snapshot.reward >= memory.reward + kSignalRise) {
+            add(u, kYesSlot, kNativeVerb);
+            u.score = 0xc0;
+            return u;
+        }
+    }
+    return Utterance{};
+}
+
+Utterance plan_utterance(const SpeechSnapshot& snapshot,
+                         const PlannerMemory& memory,
+                         const PlanRequest& request) {
+    if (request.form == NativeForm::drive) {
+        return plan_need(snapshot, request);
+    }
+    if (request.form == NativeForm::action) {
+        return plan_intent(snapshot);
+    }
+
+    // The urge: whatever matters most now.
+    Utterance best = plan_reaction(snapshot, memory);
+    Utterance need = plan_need(snapshot, request);
+    if (need.frame != Frame::content && need.score > best.score) {
+        best = need;
+    }
+    Utterance intent = plan_intent(snapshot);
+    if (!intent.empty()) {
+        // A new action is worth a word; one already announced is not.
+        intent.score = snapshot.action != memory.last_spoken_action ? 0x50 : 0;
+        if (intent.score > best.score) {
+            best = intent;
+        }
+    }
+    if (best.score <= 0) {
+        return Utterance{};
+    }
+    return best;
+}
+
+std::string render_utterance(Utterance& utterance,
+                             const std::array<const char*, kWordCount>& words,
+                             std::size_t limit) {
+    auto text_of = [&](const PlannedWord& word) -> const char* {
+        const char* text = words[word.slot];
+        return text == nullptr ? "" : text;
+    };
+    // A word the creature has no text for says nothing.
+    utterance.words.erase(
+        std::remove_if(utterance.words.begin(), utterance.words.end(),
+                       [&](const PlannedWord& w) { return *text_of(w) == '\0'; }),
+        utterance.words.end());
+
+    auto length = [&]() {
+        std::size_t total = 0;
+        for (std::size_t i = 0; i < utterance.words.size(); ++i) {
+            total += std::strlen(text_of(utterance.words[i])) + (i ? 1 : 0);
+        }
+        return total;
+    };
+    while (utterance.words.size() > 1 && length() > limit) {
+        std::size_t drop = 0;
+        for (std::size_t i = 1; i < utterance.words.size(); ++i) {
+            if (utterance.words[i].priority <= utterance.words[drop].priority) {
+                drop = i;
+            }
+        }
+        utterance.words.erase(utterance.words.begin() +
+                              static_cast<std::ptrdiff_t>(drop));
+    }
+
+    std::string text;
+    for (std::size_t i = 0; i < utterance.words.size(); ++i) {
+        if (i != 0) {
+            text += ' ';
+        }
+        text += text_of(utterance.words[i]);
+    }
+    if (text.size() > limit) {
+        text.resize(limit);
+    }
+    return text;
+}
+
+std::vector<TeachEvent> plan_teaching(const Utterance& utterance,
+                                      const SpeechSnapshot& snapshot,
+                                      int own_category, bool teach_all) {
+    std::vector<TeachEvent> events;
+    for (const PlannedWord& word : utterance.words) {
+        std::uint32_t slot = word.slot;
+        const bool name = slot == kNameSlot;
+        if (name) {
+            if (own_category < 0 ||
+                own_category >= static_cast<int>(kCategoryCount)) {
+                continue;
+            }
+            slot = static_cast<std::uint32_t>(
+                category_word_slot(static_cast<std::size_t>(own_category)));
+        }
+        if (!teach_all && snapshot.word_strength[slot] < kSureWord) {
+            continue;
+        }
+        const bool repeated = std::any_of(
+            events.begin(), events.end(),
+            [&](const TeachEvent& e) { return e.slot == slot; });
+        if (!repeated) {
+            events.push_back({slot, name});
+        }
+    }
+    return events;
+}
+
+}  // namespace creatures1::creatures::speech

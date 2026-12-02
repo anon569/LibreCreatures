@@ -755,6 +755,13 @@ public:
         virtual void queue_speech_event(
             objects::Object& source, std::uint32_t event_argument,
             std::int32_t delay_world_ticks) = 0;
+        // Not native (speech extension): how many other creatures are in
+        // earshot of this one (the range speech events reach), -1 when
+        // the host does not count them.
+        virtual int creatures_in_speech_range(Creature& creature) {
+            (void)creature;
+            return -1;
+        }
     };
 
     // Heard-word dispatch combines four runtime-owned concerns that the
@@ -1318,6 +1325,12 @@ public:
         return selection_menu_command_id_;
     }
 
+    // Not native: the speech extension's urge to speak (extension row 1,
+    // docs/extensions.md), run once per creature update before action
+    // selection's early returns.  It may say a sentence through
+    // phrase_host; it never calls rand().
+    void update_speech_urge(CreatureSpeechPhraseHost& phrase_host);
+
     // Not native: the speech extension's per-creature state
     // (speech/speech_state.hpp, docs/extensions.md).  Memory only, never
     // saved.
@@ -1331,6 +1344,13 @@ private:
     // The load equivalence test's dump (load_dump_fields.inc) reads private
     // state through this; windows_document_host.cpp defines it.
     friend class CreatureFieldDump;
+
+    // Not native (extension row 2, speech/creature_speech.cpp): says the
+    // planner's sentence for a native occasion (`form`) or the urge's own,
+    // with voice, bubble and the teaching events.  False when there was
+    // nothing to say.
+    bool speak_planned(speech::NativeForm form,
+                       CreatureSpeechPhraseHost& phrase_host);
 
     // The record defaults both constructors set (CreateObject 00406fb0..
     // 00407007): every attention record no target, neuron 0xff, activation
