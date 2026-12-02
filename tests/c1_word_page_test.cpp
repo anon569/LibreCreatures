@@ -274,6 +274,35 @@ void store_lines() {
     CHECK(old.find(0x11) == nullptr);
 }
 
+// "like" and "hate" were once "good" and "bad": a store that names them so
+// reads into the same words, now said as the page says them.
+void former_words() {
+    speech::SpeechStore store;
+    CHECK(store.read("LibreCreatures extension data 1\n"
+                     "computer word good fine\n"
+                     "creature 00000011\n"
+                     "  word good 200 good good\n"
+                     "  word bad 210 bad bad\n"
+                     "  word happy 220 bad bad\n"));
+    CHECK(store.computer().typed_words[3] == "fine");
+    const speech::CreatureRecord* f = store.find(0x11);
+    CHECK(f != nullptr && f->has_words);
+    if (f != nullptr) {
+        CHECK(std::strcmp(f->words[3].recognized_word, "like") == 0);
+        CHECK(std::strcmp(f->words[3].response_word, "like") == 0);
+        CHECK(f->words[3].reinforcement == 200);
+        CHECK(std::strcmp(f->words[4].recognized_word, "hate") == 0);
+        CHECK(f->words[4].reinforcement == 210);
+        // Only the renamed word's own record changes.
+        CHECK(std::strcmp(f->words[5].recognized_word, "bad") == 0);
+    }
+    const std::string text =
+        store.write([](std::uint32_t m) { return m == 0x11; });
+    CHECK(text.find("computer word like fine\n") != std::string::npos);
+    CHECK(text.find("  word like 200 like like\n") != std::string::npos);
+    CHECK(text.find("  word hate 210 hate hate\n") != std::string::npos);
+}
+
 }  // namespace
 
 int main() {
@@ -283,6 +312,7 @@ int main() {
     pictures();
     page_key();
     store_lines();
+    former_words();
     if (g_failures != 0) {
         std::printf("second word page: %d check(s) failed\n", g_failures);
         return 1;

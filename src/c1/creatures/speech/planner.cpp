@@ -300,9 +300,7 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
                    : kNoSlot,
             kNativeVerb);
         if (extra && attended > 0) {
-            // "pain Grendel bad": what hurt it.
-            add_attended();
-            add(u, kBadSlot, kAddedWord);
+            add_attended();  // "pain Grendel": what hurt it
         }
         u.drive = static_cast<int>(kPain);
         u.score = 0xe0;
@@ -311,10 +309,14 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
     if (snapshot.reinforcement_known) {
         if (snapshot.punishment >= kSignalLevel &&
             snapshot.punishment >= memory.punishment + kSignalRise) {
-            add(u, kNoSlot, kNativeVerb);
+            // "hate hand" once the creature can say it, else "no hand";
+            // "hate" never goes beside "no", which it could be taken for.
             if (extra && attended > 0) {
-                add_attended();  // "no hand bad"
-                add(u, kBadSlot, kAddedWord);
+                add(u, known(snapshot, kHateSlot) ? kHateSlot : kNoSlot,
+                    kNativeVerb);
+                add_attended();
+            } else {
+                add(u, kNoSlot, kNativeVerb);
             }
             u.score = 0xd0;
             return u;
@@ -336,7 +338,9 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
                 add(u, kThanksSlot, kAddedWord);  // "yes thanks hand"
                 add_attended();
             } else if (attends_thing) {
-                // Still wanting: "yes more food"; else "yes food good".
+                // Still wanting: "yes more food"; else "like food" once the
+                // creature can say it ("like" never beside "yes"), or
+                // "yes food".
                 const bool relieves =
                     drive <= kLastNamedDrive &&
                     snapshot.goal_weights[static_cast<std::size_t>(attended)]
@@ -345,8 +349,11 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
                     add(u, kMoreSlot, kAddedWord);
                     add_attended();
                 } else {
+                    if (known(snapshot, kLikeSlot)) {
+                        u.words.back().slot =
+                            static_cast<std::uint8_t>(kLikeSlot);
+                    }
                     add_attended();
-                    add(u, kGoodSlot, kAddedWord);
                 }
             }
             return u;

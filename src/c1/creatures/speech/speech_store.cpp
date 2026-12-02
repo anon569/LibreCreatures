@@ -87,6 +87,44 @@ bool parse_int(std::string_view text, int minimum, int maximum, int& value) {
 
 // A name or word as kept: one word, no control characters, at most
 // kNameTextLimit.
+// Page words that older stores name otherwise: "good" and "bad" are now
+// "like" and "hate", which read less like "yes" and "no".
+struct FormerWord {
+    std::string_view text;
+    ExtraWord word;
+};
+constexpr FormerWord kFormerWords[] = {
+    {"good", ExtraWord::like},
+    {"bad", ExtraWord::hate},
+};
+
+// The page word a store line names, by its text now or its former one;
+// kExtraWordCount when it names none.
+std::size_t page_word_index(std::string_view which) {
+    for (std::size_t i = 0; i < kExtraWordCount; ++i) {
+        if (which == kExtraWordTexts[i]) {
+            return i;
+        }
+    }
+    for (const FormerWord& former : kFormerWords) {
+        if (which == former.text) {
+            return static_cast<std::size_t>(former.word);
+        }
+    }
+    return kExtraWordCount;
+}
+
+// A word taught under its former text says the page's text now.
+std::string current_word_text(std::string text, std::size_t index) {
+    for (const FormerWord& former : kFormerWords) {
+        if (index == static_cast<std::size_t>(former.word) &&
+            text == former.text) {
+            return kExtraWordTexts[index];
+        }
+    }
+    return text;
+}
+
 std::string clean_name(std::string_view text) {
     std::string name;
     for (const char c : text) {
@@ -279,10 +317,9 @@ bool SpeechStore::read(std::string_view text) {
             } else if (what == "word") {
                 const std::string_view which = next_field(line);
                 const std::string typed = clean_name(next_field(line));
-                for (std::size_t i = 0; i < kExtraWordCount; ++i) {
-                    if (which == kExtraWordTexts[i]) {
-                        computer_.typed_words[i] = typed;
-                    }
+                const std::size_t i = page_word_index(which);
+                if (i < kExtraWordCount) {
+                    computer_.typed_words[i] = typed;
                 }
             }
         } else if (keyword == "creature") {
@@ -317,26 +354,23 @@ bool SpeechStore::read(std::string_view text) {
             if (!parse_int(next_field(line), 0, 255, strength)) {
                 continue;
             }
-            const std::string heard = clean_name(next_field(line));
-            const std::string said = clean_name(next_field(line));
-            if (heard.empty() || said.empty()) {
+            const std::size_t i = page_word_index(which);
+            const std::string heard =
+                current_word_text(clean_name(next_field(line)), i);
+            const std::string said =
+                current_word_text(clean_name(next_field(line)), i);
+            if (heard.empty() || said.empty() || i >= kExtraWordCount) {
                 continue;
             }
-            for (std::size_t i = 0; i < kExtraWordCount; ++i) {
-                if (which != kExtraWordTexts[i]) {
-                    continue;
-                }
-                if (!current->has_words) {
-                    // Words the file leaves out start as a newborn's.
-                    babble_extra_words(current->words, current->moniker, 0);
-                    current->has_words = true;
-                }
-                LearnedWordRecord& word = current->words[i];
-                copy_word_text(word.recognized_word, heard);
-                copy_word_text(word.response_word, said);
-                word.reinforcement = static_cast<std::uint32_t>(strength);
-                break;
+            if (!current->has_words) {
+                // Words the file leaves out start as a newborn's.
+                babble_extra_words(current->words, current->moniker, 0);
+                current->has_words = true;
             }
+            LearnedWordRecord& word = current->words[i];
+            copy_word_text(word.recognized_word, heard);
+            copy_word_text(word.response_word, said);
+            word.reinforcement = static_cast<std::uint32_t>(strength);
         } else if (keyword == "memory") {
             Memory memory;
             const std::string kind(next_field(line));

@@ -75,7 +75,7 @@ struct World {
         text[0x4a] = "look";
         text[0x4b] = "what";
         // Row 11: the second page.
-        const char* extra[14] = {"want",   "more",  "very", "good", "bad",
+        const char* extra[14] = {"want",   "more",  "very", "like", "hate",
                                  "happy",  "help",  "hello", "thanks",
                                  "buddy",  "who",   "where", "play", "baby"};
         for (std::size_t i = 0; i < 14; ++i) {
@@ -351,7 +351,7 @@ void second_page_in_reactions() {
     s.reward = 0x60;
     CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes Fred happy");
     // Wanting: thanks to the hand or a creature; more of what relieves the
-    // drive; else the thing is good.
+    // drive; else it likes the thing.
     s.drives[2] = 0x80;
     s.attended_category = 1;
     CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes thanks hand");
@@ -361,19 +361,30 @@ void second_page_in_reactions() {
     s.goal_weights[6][2] = 40;
     CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes more food");
     s.goal_weights[6][2] = 0;
-    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes food good");
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "like food");
+    // "like" only once it says it right; never beside "yes".
+    s.word_strength[speech::kLikeSlot] = 0x30;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes food");
+    s.word_strength[speech::kLikeSlot] = 0xff;
     s.attended_category = -1;
     CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes");
 
-    // Punished, or hurt: what did it is bad.
+    // Punished: it hates what did it ("no" until it says "hate" right).
+    // Hurt: what did it.
     s.reward = 0;
     s.punishment = 0x60;
     s.attended_category = 1;
-    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "no hand bad");
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "hate hand");
+    s.word_strength[speech::kHateSlot] = 0x30;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "no hand");
+    s.word_strength[speech::kHateSlot] = 0xff;
+    s.attended_category = -1;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "no");
+    s.attended_category = 1;
     s.punishment = 0;
     s.drives[0] = 0x50;
     s.attended_category = kGrendel;
-    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "pain Grendel bad");
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "pain Grendel");
 
     // Without the second page, as before.
     s.extra_words = false;

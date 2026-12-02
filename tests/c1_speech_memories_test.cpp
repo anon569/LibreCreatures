@@ -64,8 +64,8 @@ std::string say(const speech::Utterance& planned, const char* bob = "Bob") {
     words[speech::kFirstFeelingSlot + 9] = "scared";
     words[speech::kYesSlot] = "yes";
     words[speech::kNoSlot] = "no";
-    words[speech::kGoodSlot] = "good";
-    words[speech::kBadSlot] = "bad";
+    words[speech::kLikeSlot] = "like";
+    words[speech::kHateSlot] = "hate";
     words[speech::kBabySlot] = "baby";
     speech::Utterance u = planned;
     return speech::render_utterance(u, words, 24, [bob](std::uint32_t m) {
@@ -199,14 +199,30 @@ void telling() {
     extra.extra_words = true;
     const speech::Memory hurt = memory(speech::MemoryKind::hurt, kNorn, 22, 0x60);
     CHECK(say(speech::plan_recall(hurt, native)) == "Fred pain Bob");
-    CHECK(say(speech::plan_recall(hurt, extra)) == "Fred pain Bob bad");
+    CHECK(say(speech::plan_recall(hurt, extra)) == "Fred pain Bob");
     // A name it does not know: the kind's word.
     CHECK(say(speech::plan_recall(hurt, native), nullptr) == "Fred pain Norn");
     CHECK(say(speech::plan_recall(
               memory(speech::MemoryKind::praised, kToy, 0, 0x60), extra)) ==
-          "Fred yes toy good");
+          "Fred like toy");
+    CHECK(say(speech::plan_recall(
+              memory(speech::MemoryKind::praised, kToy, 0, 0x60), native)) ==
+          "Fred yes toy");
     CHECK(say(speech::plan_recall(
               memory(speech::MemoryKind::scolded, kHand, 0, 0x60), native)) ==
+          "Fred no hand");
+    CHECK(say(speech::plan_recall(
+              memory(speech::MemoryKind::scolded, kHand, 0, 0x60), extra)) ==
+          "Fred hate hand");
+    // "like" and "hate" only once said right; "yes" and "no" until then.
+    speech::SpeechSnapshot unsure = extra;
+    unsure.word_strength[speech::kLikeSlot] = 0x30;
+    unsure.word_strength[speech::kHateSlot] = 0x30;
+    CHECK(say(speech::plan_recall(
+              memory(speech::MemoryKind::praised, kToy, 0, 0x60), unsure)) ==
+          "Fred yes toy");
+    CHECK(say(speech::plan_recall(
+              memory(speech::MemoryKind::scolded, kHand, 0, 0x60), unsure)) ==
           "Fred no hand");
     CHECK(say(speech::plan_recall(
               memory(speech::MemoryKind::frightened, kNorn, 22, 0x60),
@@ -215,9 +231,14 @@ void telling() {
     learned.slot = static_cast<std::uint8_t>(speech::category_word_slot(kToy));
     CHECK(say(speech::plan_recall(learned, native)) == "Fred toy yes");
     // A second-page word, only while the page is on.
-    learned.slot = speech::kGoodSlot;
+    learned.slot = speech::kBabySlot;
     CHECK(speech::plan_recall(learned, native).empty());
-    CHECK(say(speech::plan_recall(learned, extra)) == "Fred good yes");
+    CHECK(say(speech::plan_recall(learned, extra)) == "Fred baby yes");
+    // Not "like" or "hate", which would go beside "yes".
+    learned.slot = speech::kLikeSlot;
+    CHECK(speech::plan_recall(learned, extra).empty());
+    learned.slot = speech::kHateSlot;
+    CHECK(speech::plan_recall(learned, extra).empty());
     // A baby needs the word.
     const speech::Memory baby = memory(speech::MemoryKind::baby, kNorn, 22, 0xc0);
     CHECK(speech::plan_recall(baby, native).empty());

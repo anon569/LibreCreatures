@@ -13,7 +13,7 @@ static_assert(kWhoSlot == extra_word_record(ExtraWord::who));
 static_assert(kBuddySlot == extra_word_record(ExtraWord::buddy));
 
 const std::array<const char*, kExtraWordCount> kExtraWordTexts{{
-    "want", "more", "very", "good", "bad", "happy", "help", "hello",
+    "want", "more", "very", "like", "hate", "happy", "help", "hello",
     "thanks", "buddy", "who", "where", "play", "baby",
 }};
 
@@ -25,8 +25,8 @@ constexpr std::array<std::uint8_t, kExtraWordCount> kExtraWordClass{{
     0,  // want: an action
     3,  // more
     3,  // very
-    2,  // good: a feeling, as the drives
-    2,  // bad
+    2,  // like: a feeling, as the drives
+    2,  // hate
     2,  // happy
     0,  // help
     3,  // hello
