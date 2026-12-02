@@ -107,8 +107,10 @@ repeats a word it was just taught.  The action phrase teaches listeners in
 range its words (event 7); the drive phrase does not.  The `speech` lab trace
 records every phrase with its occasion.  [extensions.md](extensions.md)
 describes the speech extension built on these occasions: an urge to speak
-when something matters to the creature (row 1), and sentences planned from
-its state that keep every native word (row 2).
+when something matters to the creature (row 1), sentences planned from
+its state that keep every native word (row 2), answers to what the hand
+says (row 3), and words meant for another creature left to that creature
+(row 4).
 
 ## Where to look in the source
 

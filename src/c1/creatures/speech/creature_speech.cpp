@@ -1,5 +1,5 @@
 // Not native: the speech extension's side of Creature (docs/extensions.md,
-// rows 1 and 2).  Kept out of creature.cpp so the recovered code there only
+// rows 1 to 4).  Kept out of creature.cpp so the recovered code there only
 // gains the branches that call these.
 
 #include "../creature.hpp"
@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace creatures1::creatures {
@@ -157,6 +158,73 @@ void Creature::update_speech_urge(CreatureSpeechPhraseHost& phrase_host) {
     }
     state.phrases_seen_by_urge = state.phrases_said;
     remember(state.memory, snapshot);
+}
+
+bool Creature::heard_words_address_another(const char* words,
+                                           const MultibyteTextApi& text_api,
+                                           CreatureHeardWordsHost& host) {
+    // Split a copy as process_heard_words does, and look at each word.
+    std::string copy(words);
+    bool names_this_one = false;
+    bool names_another = false;
+    char* token = copy.data();
+    while (*token != '\0') {
+        while (*token == ' ') {
+            ++token;
+        }
+        if (*token == '\0') {
+            break;
+        }
+        char* end = token;
+        while (*end != '\0' && *end != ' ') {
+            end = const_cast<char*>(text_api.next_character(end));
+        }
+        const bool more = *end != '\0';
+        *end = '\0';
+        if (LC_EXT(3)) {
+            speech::trim_question_mark(token);
+        }
+        const LearnedWordRecord& name = learned_word_records_[speech::kNameSlot];
+        if ((name.recognized_word[0] != '\0' &&
+             text_api.compare_strings(token, name.recognized_word) == 0) ||
+            (name.response_word[0] != '\0' &&
+             text_api.compare_strings(token, name.response_word) == 0)) {
+            names_this_one = true;
+        } else if (host.names_another_creature(*this, token, text_api)) {
+            names_another = true;
+        }
+        if (!more) {
+            break;
+        }
+        token = end + 1;
+    }
+    return names_another && !names_this_one;
+}
+
+void Creature::answer_heard_words(const speech::HeardSentence& heard,
+                                  std::uint32_t phrases_before,
+                                  CreatureSpeechPhraseHost& phrase_host) {
+    speech::SpeechState& state = speech_state_;
+    if (skeleton_.sleep_indicator_active || death_state_ != 0 ||
+        state.phrases_said != phrases_before) {
+        return;  // asleep, dead, or it already spoke (echo, "what")
+    }
+    if (!state.random_seeded) {
+        state.random.seed(skeleton_.genome_source_filename);
+        state.random_seeded = true;
+    }
+    // Confirming a command it understood: one time in four, as players
+    // repeat commands.
+    const bool confirm = state.random.chance(1, 4);
+    const int own = own_category(*this, phrase_host);
+    const speech::SpeechSnapshot snapshot = speech::take_speech_snapshot(
+        *this, attended_category(*this, phrase_host));
+    speech::Utterance utterance = speech::plan_answer(snapshot, heard, confirm);
+    if (utterance.empty()) {
+        return;
+    }
+    say(*this, utterance, snapshot, speech::Occasion::answer, false, own,
+        phrase_host);
 }
 
 }  // namespace creatures1::creatures

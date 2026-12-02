@@ -34,6 +34,7 @@ enum class Frame : std::uint8_t {
     address,   // to a creature: "come Norn", "scared Grendel"
     intent,    // what it is doing: "<name> push toy"
     reaction,  // to reward, punishment or sudden pain: "yes", "no", "pain"
+    answer,    // to what the hand said (row 3): "yes hungry", "what"
 };
 
 const char* frame_name(Frame frame);
@@ -109,6 +110,32 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
 Utterance plan_utterance(const SpeechSnapshot& snapshot,
                          const PlannerMemory& memory,
                          const PlanRequest& request);
+
+// What the creature made of a sentence the hand said (row 3): the word slot
+// each word matched, in order, -1 for a word it does not know.  Words that
+// name another creature (row 4) are left out.
+struct HeardSentence {
+    std::vector<int> slots;
+};
+
+// Drops one closing "?" from a heard word ("hungry?" -> "hungry") so a
+// question matches the word; a lone "?" stays.  True when it dropped one.
+bool trim_question_mark(char* word);
+
+// The answer to a sentence the hand said; empty when it says nothing.
+// - A feeling word ("hungry", "Fred scared"): "yes <feeling>" when that
+//   drive is pressing, "no" when not, "what" when the creature hardly knows
+//   the word, so a player can tell whether it was taught.
+// - A command: "what" when it understood none of it (an unknown word or
+//   one it hardly knows), the words it did understand when it understood
+//   part; when it understood all of it, the command back as confirmation
+//   only when `confirm` (the caller makes that rare: players repeat
+//   commands).
+// - Only its name: "yes".
+// "yes", "no" (reward and punishment), "what" (native answers it) and
+// "why" (the Say Need script speaks) get no answer.
+Utterance plan_answer(const SpeechSnapshot& snapshot,
+                      const HeardSentence& heard, bool confirm);
 
 // The text: each word's response word, joined by spaces, words dropped
 // lowest priority first (the later of equals first) until it fits in

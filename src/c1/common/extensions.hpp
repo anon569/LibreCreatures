@@ -55,6 +55,12 @@
 #ifndef LC_EXT_2
 #define LC_EXT_2 LC_EXT_DEFAULT  // speech: sentences from the creature's state
 #endif
+#ifndef LC_EXT_3
+#define LC_EXT_3 LC_EXT_DEFAULT  // speech: answers to the player
+#endif
+#ifndef LC_EXT_4
+#define LC_EXT_4 LC_EXT_DEFAULT  // speech: words addressed to another creature
+#endif
 
 namespace creatures1::common {
 

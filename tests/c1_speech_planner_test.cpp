@@ -485,6 +485,89 @@ void repetition_guard() {
 
 }  // namespace
 
+// ---- answers to the hand (row 3) ----
+
+speech::HeardSentence heard(std::initializer_list<int> slots) {
+    speech::HeardSentence h;
+    h.slots.assign(slots.begin(), slots.end());
+    return h;
+}
+
+void answers_to_the_hand() {
+    const World world;
+    speech::SpeechSnapshot s = knowing_everything();
+    auto answer = [&](std::initializer_list<int> slots, bool confirm = false) {
+        return say(speech::plan_answer(s, heard(slots), confirm), world);
+    };
+
+    // How it feels: the truth.
+    s.drives[2] = 0x90;
+    CHECK_TEXT(answer({0x3a}), "yes hungry");          // "hungry"
+    CHECK_TEXT(answer({0x10, 0x3a}), "yes hungry");    // "Fred hungry"
+    s.drives[2] = 0xc0;
+    CHECK_TEXT(answer({0x3a}), "yes hungry hungry");   // urgent, as row 2
+    s.drives[2] = 0x20;
+    CHECK_TEXT(answer({0x3a}), "no");
+    s.drives[9] = 0x10;
+    CHECK_TEXT(answer({0x10, 0x41}), "no");            // "Fred scared"
+    // A feeling word it hardly knows: "what", so the player sees it.
+    s.word_strength[0x41] = 0x30;
+    CHECK_TEXT(answer({0x41}), "what");
+    s.word_strength[0x41] = 0xff;
+    // The answer is always the drive's own level.
+    for (int drive = 0; drive < 16; ++drive) {
+        for (int level = 0; level < 256; level += 17) {
+            speech::SpeechSnapshot t = knowing_everything();
+            t.drives[static_cast<std::size_t>(drive)] =
+                static_cast<std::uint8_t>(level);
+            const speech::Utterance u =
+                speech::plan_answer(t, heard({0x38 + drive}), false);
+            const bool yes = !u.words.empty() && u.words[0].slot == 0x48;
+            CHECK(yes == (level >= speech::kPressingDrive));
+            CHECK(u.drive == drive);
+        }
+    }
+
+    // Its name alone: "yes".
+    CHECK_TEXT(answer({0x10}), "yes");
+
+    // Commands.
+    CHECK_TEXT(answer({4, 0x11}), "");                 // "come hand": understood
+    CHECK_TEXT(answer({4, 0x11}, true), "come hand");  // now and then confirmed
+    s.word_strength[0x11] = 0x30;                      // "hand" hardly known
+    CHECK_TEXT(answer({4, 0x11}), "come what");        // the part it understood
+    s.word_strength[4] = 0x30;
+    CHECK_TEXT(answer({4, 0x11}), "what");             // none of it
+    s.word_strength[4] = 0xff;
+    s.word_strength[0x11] = 0xff;
+    CHECK_TEXT(answer({4, -1}), "come what");          // an unknown word
+    CHECK_TEXT(answer({0x4a, 0x1d}, true), "look toy");
+
+    // No answer: reward and punishment, "what" (native answers it), "why"
+    // (the Say Need script speaks), and words with no verb.
+    CHECK_TEXT(answer({0x48}), "");
+    CHECK_TEXT(answer({0x10, 0x49}), "");
+    CHECK_TEXT(answer({0x4b}), "");
+    CHECK_TEXT(answer({8}, true), "");
+    CHECK_TEXT(answer({0x1d}, true), "");
+    CHECK_TEXT(answer({-1}), "");
+    CHECK_TEXT(answer({}), "");
+}
+
+void questions_match_their_word() {
+    char hungry[] = "hungry?";
+    CHECK(speech::trim_question_mark(hungry));
+    CHECK(std::string(hungry) == "hungry");
+    char plain[] = "hungry";
+    CHECK(!speech::trim_question_mark(plain));
+    char lone[] = "?";
+    CHECK(!speech::trim_question_mark(lone));
+    CHECK(std::string(lone) == "?");
+    char twice[] = "why??";
+    CHECK(speech::trim_question_mark(twice));
+    CHECK(std::string(twice) == "why?");
+}
+
 int main() {
     drive_phrases_keep_native_words();
     added_words_only_when_known();
@@ -498,6 +581,8 @@ int main() {
     urge_follows_drive_and_setting();
     urge_events();
     repetition_guard();
+    answers_to_the_hand();
+    questions_match_their_word();
     if (g_failures != 0) {
         std::printf("speech planner: %d check(s) failed\n", g_failures);
         return 1;

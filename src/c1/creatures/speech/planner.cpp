@@ -67,6 +67,8 @@ const char* frame_name(Frame frame) {
         return "intent";
     case Frame::reaction:
         return "reaction";
+    case Frame::answer:
+        return "answer";
     }
     return "?";
 }
@@ -297,6 +299,105 @@ Utterance plan_utterance(const SpeechSnapshot& snapshot,
         return Utterance{};
     }
     return best;
+}
+
+bool trim_question_mark(char* word) {
+    const std::size_t length = word == nullptr ? 0 : std::strlen(word);
+    if (length < 2 || word[length - 1] != '?') {
+        return false;
+    }
+    word[length - 1] = '\0';
+    return true;
+}
+
+Utterance plan_answer(const SpeechSnapshot& snapshot,
+                      const HeardSentence& heard, bool confirm) {
+    constexpr int kVerbWhy = 8;  // "why": the Say Need script answers
+    Utterance u;
+    u.frame = Frame::answer;
+    if (heard.slots.empty()) {
+        return u;
+    }
+
+    int feeling = -1;
+    bool any_unknown = false;
+    bool any_verb = false;
+    bool only_name = true;
+    std::vector<int> command;  // verbs, "look" and objects, in order
+    for (const int slot : heard.slots) {
+        if (slot != static_cast<int>(kNameSlot)) {
+            only_name = false;
+        }
+        if (slot < 0) {
+            any_unknown = true;
+        } else if (slot == static_cast<int>(kYesSlot) ||
+                   slot == static_cast<int>(kNoSlot) ||
+                   slot == static_cast<int>(kWhatSlot) || slot == kVerbWhy) {
+            return u;  // reward, punishment, native "what", Say Need
+        } else if (slot >= static_cast<int>(kFirstFeelingSlot) &&
+                   slot < static_cast<int>(kFirstFeelingSlot + kDriveCount)) {
+            if (feeling < 0) {
+                feeling = slot;
+            }
+        } else if (slot < static_cast<int>(kNameSlot) ||
+                   slot == static_cast<int>(kLookSlot)) {
+            any_verb = true;
+            command.push_back(slot);
+        } else if (slot >= static_cast<int>(kFirstNounSlot) &&
+                   slot <= static_cast<int>(kLastNounSlot)) {
+            command.push_back(slot);
+        }
+    }
+
+    if (feeling >= 0) {
+        // Asked how it feels: the truth, as far as it knows the word.
+        const std::size_t drive =
+            static_cast<std::size_t>(feeling) - kFirstFeelingSlot;
+        u.drive = static_cast<int>(drive);
+        if (!known(snapshot, static_cast<std::size_t>(feeling))) {
+            add(u, kWhatSlot, kNativeVerb);
+            return u;
+        }
+        const std::uint8_t level = snapshot.drives[drive];
+        u.score = level;
+        if (level < kPressingDrive) {
+            add(u, kNoSlot, kNativeVerb);
+            return u;
+        }
+        add(u, kYesSlot, kNativeVerb);
+        add(u, static_cast<std::size_t>(feeling), kNativeObject);
+        if (level >= kUrgentDrive && drive <= kLastNamedDrive) {
+            add(u, static_cast<std::size_t>(feeling), kAddedRepeat);
+        }
+        return u;
+    }
+
+    if (any_verb) {
+        // A command: show what it made of it.
+        std::vector<int> understood;
+        for (const int slot : command) {
+            if (known(snapshot, static_cast<std::size_t>(slot))) {
+                understood.push_back(slot);
+            }
+        }
+        const bool all = !any_unknown && understood.size() == command.size();
+        if (all && !confirm) {
+            return u;
+        }
+        // "what" outlasts the rest when the bubble is short of room.
+        for (const int slot : understood) {
+            add(u, static_cast<std::size_t>(slot), kNativeObject);
+        }
+        if (!all) {
+            add(u, kWhatSlot, kNativeVerb);
+        }
+        return u;
+    }
+
+    if (only_name) {
+        add(u, kYesSlot, kNativeVerb);
+    }
+    return u;
 }
 
 std::string render_utterance(Utterance& utterance,

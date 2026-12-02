@@ -953,6 +953,22 @@ void Creature::process_heard_words(
         debug_host->log_heard_words(*this, mutable_words);
     }
 
+    // Not native: words that name another creature, and not this one, are
+    // meant for that creature (row 4).  This one hears someone speak (the
+    // stimulus native gives for speech from the hand or a creature), but
+    // neither obeys nor learns a word from it.
+    if (LC_EXT(4) &&
+        heard_words_address_another(mutable_words, text_api,
+                                    heard_words_host)) {
+        trigger_built_in_stimulus(
+            heard_words_host.is_pointer_tool(*source_object) ? 10u : 11u,
+            source_object, 0, source_host, debug_host, log_host);
+        return;
+    }
+    // Not native: what it made of the words, for its answer (row 3).
+    speech::HeardSentence heard;
+    const std::uint32_t phrases_before = speech_state_.phrases_said;
+
     std::int32_t name_slot = -1;
     std::int32_t noun_slot = -1;
     std::int32_t verb_slot = -1;
@@ -997,6 +1013,10 @@ void Creature::process_heard_words(
             }
         }
 
+        // Not native: a question ("hungry?") is matched as the word (row 3).
+        if (LC_EXT(3)) {
+            speech::trim_question_mark(token);
+        }
         std::int32_t matching_slot = -1;
         for (std::size_t index = 0;
              index < learned_word_records_.size(); ++index) {
@@ -1008,8 +1028,20 @@ void Creature::process_heard_words(
             }
         }
 
+        // Not native: another creature's name is never learnt as the name
+        // of what this one attends to (row 4).
+        const bool another_creature_name =
+            LC_EXT(4) && matching_slot < 0 &&
+            heard_words_host.names_another_creature(*this, token, text_api);
+        if (LC_EXT(3) && !another_creature_name) {
+            heard.slots.push_back(matching_slot);
+        }
+
         if (matching_slot == 0x10) {
             name_slot = 0x10;
+            matching_slot = verb_slot;
+            verb_slot = matching_slot;
+        } else if (another_creature_name) {
             matching_slot = verb_slot;
             verb_slot = matching_slot;
         } else if (matching_slot >= 0) {
@@ -1160,6 +1192,12 @@ void Creature::process_heard_words(
         static_cast<std::uint8_t>(attention_activation),
         static_cast<std::uint8_t>(action_commitment),
         heard_words_host.goal_direction_host());
+
+    // Not native: it answers the hand (row 3).
+    if (LC_EXT(3) && heard_words_host.is_pointer_tool(*source_object)) {
+        answer_heard_words(heard, phrases_before,
+                           heard_words_host.speech_phrase_host());
+    }
 }
 
 void Creature::handle_heard_words_event(
