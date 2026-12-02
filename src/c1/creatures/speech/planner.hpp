@@ -1,0 +1,135 @@
+#pragma once
+
+#include "snapshot.hpp"
+#include "speech_types.hpp"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace creatures1::creatures::speech {
+
+// The speech planner (extension row 2): what a creature says.  A pure
+// function of a snapshot, so every rule here is a table test.
+//
+// Every sentence uses the creature's own learned words, in the native word
+// order (<name> <verb> <object>, or <verb> <object> when addressing), and
+// is pronounced as the creature pronounces each word (its response word):
+// an untaught creature still babbles.  At a native occasion the sentence
+// keeps every word the native phrase would have had and adds to it, so
+// nothing a player could read from native speech is lost.
+
+// Which native phrase an occasion would have said.
+enum class NativeForm : std::uint8_t {
+    none,    // the extension's own occasion (the urge)
+    drive,   // SpeakDominantDrivePhrase: the strongest drive
+    action,  // SpeakActionPhrase: what it is doing
+};
+
+enum class Frame : std::uint8_t {
+    none,
+    content,   // no drive is pressing: "<name> yes", as native
+    need,      // a drive: "<name> hungry food"
+    address,   // to a creature: "come Norn", "scared Grendel"
+    intent,    // what it is doing: "<name> push toy"
+    reaction,  // to reward, punishment or sudden pain: "yes", "no", "pain"
+};
+
+const char* frame_name(Frame frame);
+
+struct PlannedWord {
+    std::uint8_t slot = 0;      // learned-word record
+    std::uint8_t priority = 0;  // the lowest goes first when it is too long
+};
+
+struct Utterance {
+    Frame frame = Frame::none;
+    std::vector<PlannedWord> words;
+    int drive = -1;            // the drive it is about, -1 for none
+    int object_category = -1;  // the object it names, -1 for none
+    bool from_experience = false;  // the object came from its own
+                                   // goal-direction weights
+    int score = 0;             // how much it matters (0..255)
+
+    bool empty() const { return words.empty(); }
+    // The same sentence (same words in the same order).
+    bool same_words(const Utterance& other) const;
+};
+
+// What the planner remembers between calls (SpeechState keeps it).
+struct PlannerMemory {
+    bool valid = false;  // false until one snapshot has been seen
+    std::array<std::uint8_t, kDriveCount> drives{};
+    std::uint8_t reward = 0;
+    std::uint8_t punishment = 0;
+    int last_spoken_action = -1;
+};
+
+struct PlanRequest {
+    Occasion occasion = Occasion::urge;
+    NativeForm form = NativeForm::none;
+    // The creature's own kind as an attention category (the native lonely
+    // and crowded phrases name it: "come Norn").
+    int own_category = -1;
+};
+
+// Thresholds of the plan (docs/extensions.md, row 2).
+constexpr std::uint8_t kPressingDrive = 0x40;   // native: below it, "yes"
+constexpr std::uint8_t kUrgentDrive = 0xa0;     // the feeling said twice
+constexpr std::uint8_t kKnownWord = 0x50;       // native: pronounced right
+                                                // from here on
+constexpr std::uint8_t kSureWord = 0xa0;        // native: said exactly as
+                                                // heard from here on
+constexpr std::int32_t kExperienceWeight = 8;   // a goal weight that counts
+constexpr std::uint8_t kPainJump = 0x30;
+constexpr std::uint8_t kSignalRise = 0x18;
+constexpr std::uint8_t kSignalLevel = 0x30;
+
+// The native action-phrase tables (creature.cpp, 00454304/00454314): the
+// word an action is said with (0xff: none), and whether it names its
+// target.
+std::uint8_t action_word_slot(int action);
+bool action_names_target(int action);
+
+// Attention categories that are creatures (Norn, Grendel).
+bool is_creature_category(int category);
+
+// The kind of object that has relieved `drive` most, from the creature's
+// own goal-direction weights; -1 when nothing has yet.
+int best_reliever(const SpeechSnapshot& snapshot, std::size_t drive);
+
+Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request);
+Utterance plan_intent(const SpeechSnapshot& snapshot);
+Utterance plan_reaction(const SpeechSnapshot& snapshot,
+                        const PlannerMemory& memory);
+
+// The sentence for one occasion.  Native occasions always give a sentence
+// (as the native phrase always speaks); the urge may give none.
+Utterance plan_utterance(const SpeechSnapshot& snapshot,
+                         const PlannerMemory& memory,
+                         const PlanRequest& request);
+
+// The text: each word's response word, joined by spaces, words dropped
+// lowest priority first (the later of equals first) until it fits in
+// `limit` bytes (native cuts phrases at 24).  Words that are dropped are
+// removed from `utterance`, so the teaching plan names only what was said.
+std::string render_utterance(Utterance& utterance,
+                             const std::array<const char*, kWordCount>& words,
+                             std::size_t limit = 24);
+
+// Which words the speech teaches listeners (native event 7, argument: the
+// word slot).  The name is taught as the creature's own kind word (slot
+// 0x10 + own category), queued before the voice, as native's action phrase
+// does.  `teach_all` keeps native's rule (every word said); otherwise only
+// words the speaker knows for sure (reinforcement >= kSureWord), so more
+// speech does not spread babble or wear down taught words.
+struct TeachEvent {
+    std::uint32_t slot = 0;
+    bool before_voice = false;
+};
+std::vector<TeachEvent> plan_teaching(const Utterance& utterance,
+                                      const SpeechSnapshot& snapshot,
+                                      int own_category, bool teach_all);
+
+}  // namespace creatures1::creatures::speech

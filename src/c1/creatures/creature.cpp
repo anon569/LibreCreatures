@@ -1,6 +1,7 @@
 #include "creature.hpp"
 #include "../objects/object_handle.hpp"
 #include "../common/compat.hpp"
+#include "../common/extensions.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -693,6 +694,7 @@ void Creature::update_learned_word_record(
     }
 
     speech::trace_speech(*this, speech::Occasion::echo, record.response_word);
+    ++speech_state_.phrases_said;
     speak(record.response_word, speech_host);
 }
 
@@ -701,6 +703,24 @@ void Creature::speak_action_phrase(
     CreatureSpeechPhraseHost& speech_host,
     CreatureSpeechHost& speech_output) {
     if (skeleton_.sleep_indicator_active) {
+        return;
+    }
+    // Not native: the speech extension's sentence (row 2) instead, which
+    // keeps every word this phrase would have said and teaches them all.
+    // It still draws the rand() values this phrase draws below, so the
+    // world's random sequence stays the native one.
+    if (LC_EXT(2)) {
+        (void)std::rand();  // the name roll
+        const std::int8_t action = static_cast<std::int8_t>(
+            static_cast<std::uint8_t>(selected_action_id_ & 0xffu));
+        if (action >= 0 &&
+            static_cast<std::size_t>(action) < kActionPhraseWordIndices.size() &&
+            kActionPhraseWordIndices[static_cast<std::size_t>(action)] != 0xff &&
+            skeleton_.motion_link != nullptr &&
+            kActionPhraseNeedsTarget[static_cast<std::size_t>(action)] != 0) {
+            (void)std::rand();  // the target roll
+        }
+        speak_planned(speech::NativeForm::action, speech_host);
         return;
     }
 
@@ -776,6 +796,7 @@ void Creature::speak_action_phrase(
         voice_delay_ticks);
     speech::trace_speech(*this, speech_state_.occasion, phrase_buffer, -1,
                          "native=action");
+    ++speech_state_.phrases_said;
     speak(std::string_view(phrase_buffer), speech_output);
 }
 
@@ -784,6 +805,12 @@ void Creature::speak_dominant_drive_phrase(
     CreatureSpeechPhraseHost& phrase_host,
     CreatureSpeechHost& speech_output) {
     if (skeleton_.sleep_indicator_active || death_state_ != 0) {
+        return;
+    }
+    // Not native: the speech extension's sentence (row 2) instead, which
+    // keeps every word this phrase would have said.
+    if (LC_EXT(2)) {
+        speak_planned(speech::NativeForm::drive, phrase_host);
         return;
     }
 
@@ -888,6 +915,7 @@ void Creature::speak_dominant_drive_phrase(
 
     speech::trace_speech(*this, speech_state_.occasion, phrase_buffer, -1,
                          "native=drive");
+    ++speech_state_.phrases_said;
     speak(std::string_view(phrase_buffer), speech_output);
 }
 
@@ -1019,6 +1047,11 @@ void Creature::process_heard_words(
             break;
         }
         token = const_cast<char*>(text_api.next_character(word_end));
+    }
+
+    // Not native: hearing its name stirs the urge to speak (row 1).
+    if (LC_EXT(1) && name_slot >= 0) {
+        speech_state_.heard_own_name = true;
     }
 
     const AttentionClassifier source_classifier =
@@ -1557,6 +1590,12 @@ void Creature::update_action_selection(
     constexpr std::uint32_t kQuiescentAction = 0;
     constexpr std::uint32_t kInvoluntaryActionClassifierOffset = 0x40;
     constexpr std::uint8_t kNoActiveInvoluntaryAction = 0xff;
+
+    // Not native: the speech extension's urge to speak (row 1), every
+    // update, even while an involuntary action plays.  It draws no rand().
+    if (LC_EXT(1)) {
+        update_speech_urge(phrase_host);
+    }
 
     if (brain_ == nullptr || instinct_runtime_state_.dream_countdown != 0 ||
         active_involuntary_action_index_ <= 0x7f) {

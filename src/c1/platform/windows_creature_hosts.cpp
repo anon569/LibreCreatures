@@ -786,6 +786,13 @@ void WindowsCreatureSpeechPhraseHost::queue_speech_event(
         delay_world_ticks, fanout_);
 }
 
+int WindowsCreatureSpeechPhraseHost::creatures_in_speech_range(
+    creatures1::creatures::Creature& creature) {
+    // Not native (speech extension): the listeners the speech events above
+    // would reach.
+    return creatures1::creatures::count_creatures_in_speech_range(
+        document_.object_for_creature(creature), fanout_);
+}
 
 // --- WindowsBacteriumServiceHost -------------------------------------------
 

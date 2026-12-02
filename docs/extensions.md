@@ -57,12 +57,87 @@ below.
 
 | Row | Extension | System | Default | Since |
 | --- | --- | --- | --- | --- |
-| | *(none yet)* | | | |
+| 1 | Speech: the urge to speak | Creatures | on | 2026-12 |
+| 2 | Speech: sentences from the creature's state | Creatures | on | 2026-12 |
+
+Settings (`[Settings]` in `libreextensions.ini`):
+
+| Setting | Row | Values | Default |
+| --- | --- | --- | --- |
+| `SpeechTalkativeness` | 1 | 0 quiet, 1 normal, 2 chatty | 1 |
+
+### Row 1: the urge to speak
+
+Besides the native occasions, a creature now also speaks when something
+matters to it.  Every action-selection update (every fourth tick, while it
+is awake and not dreaming) it builds an urge from:
+
+- drives above the "pressing" level (0x40), more the stronger they are;
+- a drive rising fast, pain most of all (a sudden blow makes it cry out at
+  once);
+- a rise in its reward or punishment input;
+- a creature or the hand it newly attends to, and hearing its own name.
+
+The urge decays a little every update.  Alone with no one in speech range
+(and not lonely), it builds at half the rate.  When the urge passes the
+threshold of the talkativeness setting, the creature says the best sentence
+row 2 can plan for the moment, then pauses (40 updates at normal, 80 quiet,
+20 chatty).  It does not repeat the same sentence within 150 updates unless
+the matter has become clearly more pressing.  A content creature (no drive
+above 0x40, nothing new happening) stays quiet.  Speaking on a native
+occasion counts too: the urge starts over and waits the same pause.
+
+The native 1-in-6 roll when the action changes is unchanged and draws the
+same `rand()` values; the urge only adds sentences on top of it, so a
+creature speaks at least as often as before.  The urge draws no `rand()`.
+Asleep or dead, the urge is zero.
+
+Its sentences teach listeners (event 7) only the words the speaker knows
+for sure (reinforcement 0xa0 or more), so it does not spread words it has
+half learned.
+
+### Row 2: sentences from the creature's state
+
+The native phrase sites (the spontaneous roll, `sayn`, "what") say a
+sentence planned from the creature's snapshot instead of the fixed phrase.
+Every word the native phrase would have said is kept, in the native order
+(one exception below: on `sayn` a hungry creature may name the food it has
+learned instead of the generic "food"); the plan only adds words, and only
+words the creature knows (reinforcement 0x50 or more).  When the sentence is too long for the speech bubble
+(24 characters), added words go first, native ones last.
+
+- **Need** (the drive phrase): the native words, with the feeling word for
+  the drive ("Fred hungry food"), repeated when the drive is urgent
+  (0xa0 or more: "Fred angry angry").  A lonely or crowded creature says
+  "come Norn"/"run Norn" with its feeling; a frightened one names what it
+  attends to if that is a creature.  On `sayn`, the brain's own "express
+  need" action, it names the kind of object that has relieved the drive
+  before, from its goal-direction weights: added after the feeling, or in
+  place of the generic "food" when hungry ("Fred hungry herb").
+- **Intent** (the action phrase): the name, the verb and the attended
+  object, from the native tables ("Fred look Norn").
+- **Reaction** (only from the urge): "pain" or "no" after a sudden pain,
+  "no" after a punishment, "yes" after a reward.
+
+Teaching keeps the native rules at native occasions: the action phrase
+teaches every word it says, as before.  The drive phrase taught nothing
+natively; the planned one teaches the words the speaker knows for sure.
+The action phrase site still draws the `rand()` values the native phrase
+draws, so the world's random sequence stays the native one.  The planned
+action phrase is said once (native says it twice: once with the voice and
+once more as a plain bubble).
+
+The `speech` trace marks the extension's lines with `frame=` (`need`, `address`,
+`intent`, `reaction`, `content`), `drive=`, `object=` (attention category of
+a named object), `experience=1` when that object came from the
+goal-direction weights, `score=` and `taught=` (the word slots taught, hex).
+Comparing `why=urge` lines with `why=spontaneous` lines from the same run
+shows how much the urge adds.
 
 ## Speech extension foundations
 
-The speech extension (rows to come) is built on these pieces.  They are in
-place now and change nothing on their own.
+The speech rows are built on these pieces, which change nothing on their
+own.
 
 - **Module.** [`src/c1/creatures/speech/`](../src/c1/creatures/speech/).
   `creature.cpp` keeps the native phrase code; the extension's rows branch
@@ -70,7 +145,7 @@ place now and change nothing on their own.
 - **Occasions.** Each phrase is said for a reason: a script's `sayn`
   (`script`), the native 1-in-6 roll when the action changes
   (`spontaneous`), hearing "what" (`what`), repeating a word just taught
-  (`echo`), or, later, the extension's own urge to speak (`urge`).  The
+  (`echo`), or the extension's own urge to speak (`urge`, row 1).  The
   native call sites mark theirs with `speech::OccasionScope`.
 - **Own random numbers.** `speech::SpeechRandom` (SplitMix64), so the
   extension never draws from `rand()`.
@@ -94,15 +169,8 @@ place now and change nothing on their own.
   ```
   moniker=<hex> why=<occasion> said="<phrase>" act=<action>
       target=<classifier attended, 0 for none> att=<attention category or -1>
-      drives=<drive>:<level>,... native=drive|action
+      drives=<drive>:<level>,... native=drive|action | frame=... (rows 1-2)
   ```
 
   `drives` lists the three strongest drives.  The native lines give the
   baseline that the speech rows are measured against.
-
-The plan for the speech rows: the creature speaks when something matters
-to it (an urge built from its drives, pain, reward and what it attends
-to), says what is actually happening to it in the native word order, and
-asks for what has helped it before (from its own goal-direction weights)
-only when its brain chooses to express a need.  Native occasions keep
-teaching listeners every word exactly as they do today.

@@ -7,6 +7,7 @@
 //   scripts/run-portable-tests.sh builds and runs it.
 
 #include "brain/brain.hpp"
+#include "common/extensions.hpp"
 #include "brain/lobe.hpp"
 #include "brain/rules.hpp"
 #include "creatures/creature.hpp"
@@ -253,9 +254,12 @@ void occasions() {
     CHECK(std::strcmp(speech::occasion_name(speech::Occasion::urge), "urge") == 0);
 }
 
-// The native phrases are word for word what they were, draw the same
-// number of rand() values, and are traced with their occasion.
+// With the speech rows off, the native phrases are word for word what they
+// were, draw the same number of rand() values, and are traced with their
+// occasion.
 void native_phrases_unchanged(const std::string& trace_path) {
+    creatures1::common::set_extension_enabled(1, false);
+    creatures1::common::set_extension_enabled(2, false);
     const AsciiText text;
     Heard heard;
     SpeechOutput output(heard);

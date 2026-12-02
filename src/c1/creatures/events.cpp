@@ -50,6 +50,26 @@ void queue_stimulus_context(
 
 } // namespace
 
+int count_creatures_in_speech_range(const objects::Object& source,
+                                    const CreatureEventFanoutHost& host) {
+    const int source_x = host.source_sound_source_x(source);
+    const int source_y = host.source_sound_source_y(source);
+    int count = 0;
+    for (std::size_t index = 0; index < host.creature_count(); ++index) {
+        const Creature* target = host.creature_at(index);
+        if (target == nullptr || host.is_same_object(*target, source)) {
+            continue;
+        }
+        const int target_x = host.down_foot_x(*target);
+        const int target_y = host.down_foot_y(*target);
+        if (std::abs(source_x - target_x) < 500 &&
+            source_y > target_y - 200 && source_y < target_y + 32) {
+            ++count;
+        }
+    }
+    return count;
+}
+
 void queue_events_in_speech_range(
     objects::Object& source,
     objects::ObjectEventId event_id,

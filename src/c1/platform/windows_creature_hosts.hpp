@@ -361,6 +361,8 @@ public:
     void queue_speech_event(creatures1::objects::Object& source,
                             std::uint32_t event_argument,
                             std::int32_t delay_world_ticks) override;
+    int creatures_in_speech_range(
+        creatures1::creatures::Creature& creature) override;
 
 private:
     C1WindowsDocument& document_;

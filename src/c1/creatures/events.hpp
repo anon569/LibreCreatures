@@ -56,6 +56,11 @@ public:
         std::int32_t stimulus_index) const = 0;
 };
 
+// Not native (speech extension): how many creatures other than `source`
+// stand where queue_events_in_speech_range would reach them.
+int count_creatures_in_speech_range(const objects::Object& source,
+                                    const CreatureEventFanoutHost& host);
+
 void queue_events_in_speech_range(
     objects::Object& source,
     objects::ObjectEventId event_id,

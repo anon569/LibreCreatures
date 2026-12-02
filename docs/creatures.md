@@ -105,8 +105,10 @@ when a script runs `sayn` (the Say Need scripts the brain's "express need"
 action starts), when it hears "what" (its action phrase), and when it
 repeats a word it was just taught.  The action phrase teaches listeners in
 range its words (event 7); the drive phrase does not.  The `speech` lab trace
-records every phrase with its occasion, and [extensions.md](extensions.md)
-describes the speech extension built on these occasions.
+records every phrase with its occasion.  [extensions.md](extensions.md)
+describes the speech extension built on these occasions: an urge to speak
+when something matters to the creature (row 1), and sentences planned from
+its state that keep every native word (row 2).
 
 ## Where to look in the source
 

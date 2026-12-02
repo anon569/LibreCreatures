@@ -48,6 +48,14 @@
 #endif
 #endif
 
+// Creatures: speech.
+#ifndef LC_EXT_1
+#define LC_EXT_1 LC_EXT_DEFAULT  // speech: the urge to speak
+#endif
+#ifndef LC_EXT_2
+#define LC_EXT_2 LC_EXT_DEFAULT  // speech: sentences from the creature's state
+#endif
+
 namespace creatures1::common {
 
 // Whether a row starts on in a fresh libreextensions.ini.
