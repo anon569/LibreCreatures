@@ -363,6 +363,8 @@ public:
     void hear_request(creatures1::creatures::Creature& listener,
                       creatures1::creatures::Creature& speaker,
                       const std::string& words) override;
+    int direction_to(const creatures1::creatures::Creature& from,
+                     int category) override;
 
 private:
     C1WindowsDocument& document_;

@@ -19,6 +19,9 @@ constexpr std::uint8_t kVerbCome = 4;
 constexpr std::uint8_t kVerbRun = 5;
 constexpr std::uint8_t kVerbGet = 6;
 constexpr int kFoodCategory = 6;  // slot 0x16, "food"
+constexpr int kHandCategory = 1;  // slot 0x11, "hand"
+constexpr int kToyCategory = 13;     // slot 0x1d, "toy"
+constexpr int kBigToyCategory = 14;  // slot 0x1e, "bigtoy"
 
 // Drives, by native index.
 constexpr std::size_t kPain = 0;  // its feeling word is native too
@@ -27,6 +30,7 @@ constexpr std::size_t kHunger = 2;
 constexpr std::size_t kLoneliness = 7;
 constexpr std::size_t kCrowdedness = 8;
 constexpr std::size_t kFear = 9;
+constexpr std::size_t kBoredom = 10;
 constexpr std::size_t kLastNamedDrive = 12;  // 13..15 are unused drives
 
 // Word priorities: what goes last when a sentence is too long.  A word
@@ -150,17 +154,26 @@ Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request) 
     const bool attends_creature =
         is_creature_category(snapshot.attended_category);
 
+    // Row 11: "very" says an urgent feeling instead of saying it twice.
+    const bool extra = snapshot.extra_words;
     auto add_feeling = [&](std::uint8_t priority) {
         if (priority == kAddedWord && !feeling_known) {
             return;
         }
+        if (urgent && extra) {
+            add(u, kVerySlot, kAddedRepeat);
+        }
         add(u, feeling, priority);
-        if (urgent) {
+        if (urgent && !extra) {
             add(u, feeling, kAddedRepeat);
         }
     };
     auto add_reliever = [&]() {
         if (reliever >= 0) {
+            // Row 11: what it knows it needs: "want food".
+            if (extra) {
+                add(u, kWantSlot, kAddedWord);
+            }
             add(u, slot_of_category(reliever), kAddedObject);
             u.object_category = reliever;
             u.from_experience = true;
@@ -192,6 +205,9 @@ Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request) 
             u.words.back().attended = true;
             u.object_category = snapshot.attended_category;
         }
+        if (urgent && extra) {
+            add(u, kHelpSlot, kAddedObject);  // row 11
+        }
         break;
     case kNeedForPleasure:
         // Native: "get yes <name>".
@@ -216,7 +232,18 @@ Utterance plan_need(const SpeechSnapshot& snapshot, const PlanRequest& request) 
         // bored, angry, friendly, and the unused drives' words).
         add(u, kNameSlot, kNativeName);
         add_feeling(kNativeVerb);
-        add_reliever();
+        if (extra && drive == kBoredom &&
+            (snapshot.attended_category == kToyCategory ||
+             snapshot.attended_category == kBigToyCategory)) {
+            // Row 11: bored, with a toy at hand: "want play".
+            add(u, kWantSlot, kAddedWord);
+            add(u, kPlaySlot, kAddedObject);
+        } else {
+            add_reliever();
+        }
+        if (extra && drive == kPain && urgent) {
+            add(u, kHelpSlot, kAddedObject);  // row 11
+        }
         break;
     }
     return u;
@@ -250,6 +277,17 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
         return u;
     }
     u.frame = Frame::reaction;
+    // Row 11: what the reaction is about, when it attends to something.
+    const bool extra = snapshot.extra_words;
+    const int attended = snapshot.attended_category;
+    const bool attends_someone =
+        is_creature_category(attended) || attended == kHandCategory;
+    const bool attends_thing = attended > 0 && !attends_someone;
+    auto add_attended = [&]() {
+        add(u, slot_of_category(attended), kAddedObject);
+        u.words.back().attended = true;
+        u.object_category = attended;
+    };
     const int pain_rise =
         static_cast<int>(snapshot.drives[kPain]) - memory.drives[kPain];
     if (pain_rise >= kPainJump) {
@@ -257,6 +295,11 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
                    ? kFirstFeelingSlot + kPain
                    : kNoSlot,
             kNativeVerb);
+        if (extra && attended > 0) {
+            // "pain Grendel bad": what hurt it.
+            add_attended();
+            add(u, kBadSlot, kAddedWord);
+        }
         u.drive = static_cast<int>(kPain);
         u.score = 0xe0;
         return u;
@@ -265,6 +308,10 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
         if (snapshot.punishment >= kSignalLevel &&
             snapshot.punishment >= memory.punishment + kSignalRise) {
             add(u, kNoSlot, kNativeVerb);
+            if (extra && attended > 0) {
+                add_attended();  // "no hand bad"
+                add(u, kBadSlot, kAddedWord);
+            }
             u.score = 0xd0;
             return u;
         }
@@ -272,6 +319,32 @@ Utterance plan_reaction(const SpeechSnapshot& snapshot,
             snapshot.reward >= memory.reward + kSignalRise) {
             add(u, kYesSlot, kNativeVerb);
             u.score = 0xc0;
+            if (!extra) {
+                return u;
+            }
+            const std::size_t drive = dominant_drive(snapshot);
+            const bool pressing = snapshot.drives[drive] >= kPressingDrive;
+            if (!pressing) {
+                // Nothing wanting and just rewarded: "yes Fred happy".
+                add(u, kNameSlot, kNativeName);
+                add(u, kHappySlot, kAddedWord);
+            } else if (attends_someone) {
+                add(u, kThanksSlot, kAddedWord);  // "yes thanks hand"
+                add_attended();
+            } else if (attends_thing) {
+                // Still wanting: "yes more food"; else "yes food good".
+                const bool relieves =
+                    drive <= kLastNamedDrive &&
+                    snapshot.goal_weights[static_cast<std::size_t>(attended)]
+                                         [drive] >= kExperienceWeight;
+                if (relieves) {
+                    add(u, kMoreSlot, kAddedWord);
+                    add_attended();
+                } else {
+                    add_attended();
+                    add(u, kGoodSlot, kAddedWord);
+                }
+            }
             return u;
         }
     }
@@ -371,9 +444,13 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
             add(u, kNoSlot, kNativeVerb);
             return u;
         }
+        const bool urgent = level >= kUrgentDrive && drive <= kLastNamedDrive;
         add(u, kYesSlot, kNativeVerb);
+        if (urgent && snapshot.extra_words) {
+            add(u, kVerySlot, kAddedRepeat);  // row 11: "yes very hungry"
+        }
         add(u, static_cast<std::size_t>(feeling), kNativeObject);
-        if (level >= kUrgentDrive && drive <= kLastNamedDrive) {
+        if (urgent && !snapshot.extra_words) {
             add(u, static_cast<std::size_t>(feeling), kAddedRepeat);
         }
         return u;
@@ -408,7 +485,7 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
 }
 
 std::string render_utterance(Utterance& utterance,
-                             const std::array<const char*, kWordCount>& words,
+                             const std::array<const char*, kSpokenWordCount>& words,
                              std::size_t limit, const NameText& names) {
     auto text_of = [&](const PlannedWord& word) -> const char* {
         if (word.name_of != 0 && names) {

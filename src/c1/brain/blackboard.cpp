@@ -65,6 +65,17 @@ std::unique_ptr<Blackboard> Blackboard::create(
 }
 
 void Blackboard::serialize(objects::ObjectArchive& archive) {
+    // Not native (row 11): the world file holds the first page only, so a
+    // world saved on the second page loads anywhere as the stock board.
+    if (second_page_shown_ && !archive.is_loading()) {
+        turn_page();
+        serialize(archive);
+        turn_page();
+        return;
+    }
+    if (archive.is_loading()) {
+        remove_second_page();
+    }
     CompoundObject::serialize(archive);
 
     if (archive.is_loading()) {
@@ -91,6 +102,46 @@ void Blackboard::serialize(objects::ObjectArchive& archive) {
         archive.write_bytes(word_text_bank_[index].text.data(),
                             word_text_bank_[index].text.size());
     }
+}
+
+void Blackboard::set_second_page(
+    const std::array<BlackboardWord, kWordCount>& words,
+    const std::array<std::uint32_t, kWordCount>& values,
+    display::Gallery* screen_gallery) {
+    if (second_page_shown_) {
+        return;
+    }
+    other_text_bank_ = words;
+    other_value_bank_ = values;
+    other_screen_gallery_ = screen_gallery;
+    other_page_ready_ = true;
+}
+
+void Blackboard::turn_page() {
+    if (!other_page_ready_) {
+        return;
+    }
+    std::swap(word_text_bank_, other_text_bank_);
+    std::swap(word_value_bank_, other_value_bank_);
+    if (part_count() > 1 && part(1).entity != nullptr) {
+        objects::Entity& screen = *part(1).entity;
+        display::Gallery* shown = screen.gallery();
+        if (other_screen_gallery_ != nullptr) {
+            screen.set_gallery(other_screen_gallery_);
+            other_screen_gallery_ = shown;
+        }
+    }
+    second_page_shown_ = !second_page_shown_;
+}
+
+void Blackboard::remove_second_page() {
+    if (second_page_shown_) {
+        turn_page();
+    }
+    other_page_ready_ = false;
+    other_screen_gallery_ = nullptr;
+    other_text_bank_ = {};
+    other_value_bank_ = {};
 }
 
 void Blackboard::initialize_state() {

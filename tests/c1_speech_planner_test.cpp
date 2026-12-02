@@ -43,8 +43,8 @@ constexpr int kGrendel = 0x25;
 // A creature that knows every native word exactly (as after the learning
 // computer and the hand), called Fred.
 struct World {
-    std::array<std::string, speech::kWordCount> text;
-    std::array<const char*, speech::kWordCount> words{};
+    std::array<std::string, speech::kSpokenWordCount> text;
+    std::array<const char*, speech::kSpokenWordCount> words{};
 
     World() {
         const char* verbs[16] = {"stay", "push", "pull", "stop", "come", "run",
@@ -74,6 +74,13 @@ struct World {
         text[0x49] = "no";
         text[0x4a] = "look";
         text[0x4b] = "what";
+        // Row 11: the second page.
+        const char* extra[14] = {"want",   "more",  "very", "good", "bad",
+                                 "happy",  "help",  "hello", "thanks",
+                                 "buddy",  "who",   "where", "play", "baby"};
+        for (std::size_t i = 0; i < 14; ++i) {
+            text[0x50 + i] = extra[i];
+        }
         refresh();
     }
     void refresh() {
@@ -270,6 +277,107 @@ void reactions() {
     // Nor before a first snapshot.
     s.drives[0] = 0x50;
     CHECK(speech::plan_reaction(s, speech::PlannerMemory{}).empty());
+}
+
+// ---- row 11: the second page's words ----
+
+speech::SpeechSnapshot with_second_page() {
+    speech::SpeechSnapshot s = knowing_everything();
+    s.extra_words = true;
+    return s;
+}
+
+void second_page_in_sentences() {
+    const World world;
+    const speech::PlanRequest roll =
+        native(speech::Occasion::spontaneous, speech::NativeForm::drive);
+    const speech::PlanRequest asking =
+        native(speech::Occasion::script, speech::NativeForm::drive);
+
+    // "very" instead of the feeling said twice, in sentences and answers.
+    speech::SpeechSnapshot s = with_second_page();
+    s.drives[2] = 0xc0;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred very hungry food");
+    s.drives[2] = 0x80;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred hungry food");
+    s.drives[2] = 0xc0;
+    speech::HeardSentence hungry;
+    hungry.slots = {0x3a};
+    CHECK_TEXT(say(speech::plan_answer(s, hungry, false), world),
+               "yes very hungry");
+    // Babbled while untaught, as the native words are.
+    World babbling;
+    babbling.text[0x52] = "dibu";
+    babbling.refresh();
+    CHECK_TEXT(say(speech::plan_need(s, roll), babbling), "Fred dibu hungry food");
+    // Without the second page, as before.
+    s.extra_words = false;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world),
+               "Fred hungry hungry food");
+
+    // "want": asked, it names what it knows helps.
+    s = with_second_page();
+    s.drives[2] = 0x80;
+    s.goal_weights[0x0d][2] = 40;  // toys have fed it (somehow)
+    CHECK_TEXT(say(speech::plan_need(s, asking), world), "Fred hungry want toy");
+    // Bored with a toy at hand: "want play".
+    s = with_second_page();
+    s.drives[10] = 0x80;
+    s.attended_category = 0x0d;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred bored want play");
+    s.attended_category = 6;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred bored");
+
+    // "help" in great pain or fear; the least needed words make room.
+    s = with_second_page();
+    s.drives[0] = 0xd0;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred very pain help");
+    s.drives[0] = 0;
+    s.drives[9] = 0xd0;
+    s.attended_category = kGrendel;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred run Grendel help");
+    s.drives[9] = 0x80;
+    CHECK_TEXT(say(speech::plan_need(s, roll), world), "Fred scared run Grendel");
+}
+
+void second_page_in_reactions() {
+    const World world;
+    speech::PlannerMemory memory;
+    memory.valid = true;
+    speech::SpeechSnapshot s = with_second_page();
+    s.reinforcement_known = true;
+
+    // Rewarded with nothing wanting: happy.
+    s.reward = 0x60;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes Fred happy");
+    // Wanting: thanks to the hand or a creature; more of what relieves the
+    // drive; else the thing is good.
+    s.drives[2] = 0x80;
+    s.attended_category = 1;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes thanks hand");
+    s.attended_category = kNorn;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes thanks Norn");
+    s.attended_category = 6;
+    s.goal_weights[6][2] = 40;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes more food");
+    s.goal_weights[6][2] = 0;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes food good");
+    s.attended_category = -1;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "yes");
+
+    // Punished, or hurt: what did it is bad.
+    s.reward = 0;
+    s.punishment = 0x60;
+    s.attended_category = 1;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "no hand bad");
+    s.punishment = 0;
+    s.drives[0] = 0x50;
+    s.attended_category = kGrendel;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "pain Grendel bad");
+
+    // Without the second page, as before.
+    s.extra_words = false;
+    CHECK_TEXT(say(speech::plan_reaction(s, memory), world), "pain");
 }
 
 void urge_picks_what_matters() {
@@ -582,6 +690,8 @@ int main() {
     urge_events();
     repetition_guard();
     answers_to_the_hand();
+    second_page_in_sentences();
+    second_page_in_reactions();
     questions_match_their_word();
     if (g_failures != 0) {
         std::printf("speech planner: %d check(s) failed\n", g_failures);

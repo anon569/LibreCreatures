@@ -130,6 +130,26 @@ public:
     BlackboardDisplayConfig& display_config() { return display_config_; }
     bool edit_mode_enabled() const { return edit_mode_enabled_; }
 
+    // Not native (docs/extensions.md, row 11): a second page of words.  The
+    // other page's sixteen words, and the gallery its screen (part 1) shows,
+    // wait here while this page is shown.  The world file only ever holds
+    // the first page: serialize() writes it whichever page is shown.
+    bool has_other_page() const { return other_page_ready_; }
+    bool second_page_shown() const { return second_page_shown_; }
+    // Makes `words`/`values` and `screen_gallery` the second page, behind
+    // the first, which must be shown.
+    void set_second_page(const std::array<BlackboardWord, kWordCount>& words,
+                         const std::array<std::uint32_t, kWordCount>& values,
+                         display::Gallery* screen_gallery);
+    // Shows the other page.  No-op without one.
+    void turn_page();
+    // The page not shown now.
+    const std::array<BlackboardWord, kWordCount>& other_page_words() const {
+        return other_text_bank_;
+    }
+    // Forgets the second page, showing the first again.
+    void remove_second_page();
+
 private:
     static std::size_t selected_word_index(const Blackboard& blackboard);
     void clear_current_word();
@@ -139,6 +159,13 @@ private:
     std::array<std::uint32_t, kWordCount> word_value_bank_{};
     BlackboardDisplayConfig display_config_{};
     bool edit_mode_enabled_ = false;
+
+    // Row 11 (not serialized).
+    bool other_page_ready_ = false;
+    bool second_page_shown_ = false;
+    std::array<BlackboardWord, kWordCount> other_text_bank_{};
+    std::array<std::uint32_t, kWordCount> other_value_bank_{};
+    display::Gallery* other_screen_gallery_ = nullptr;
 };
 
 } // namespace creatures1::brain

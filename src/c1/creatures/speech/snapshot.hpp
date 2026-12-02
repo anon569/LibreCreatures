@@ -23,8 +23,12 @@ struct SpeechSnapshot {
     int attended_category = -1;
     bool asleep = false;
     bool dead = false;
-    // Each learned word's reinforcement (0..255).
-    std::array<std::uint8_t, kWordCount> word_strength{};
+    // Each learned word's reinforcement (0..255), the second page's words
+    // (row 11) after the native 80.
+    std::array<std::uint8_t, kSpokenWordCount> word_strength{};
+    // Row 11: the creature has the second page's words, so a sentence may
+    // say them (babbled until they are taught, as native words are).
+    bool extra_words = false;
     // How much each category of object has relieved each drive (the
     // goal-direction weights the creature learned from its own stimuli).
     std::array<std::array<std::int32_t, kDriveCount>, kCategoryCount>

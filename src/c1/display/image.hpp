@@ -125,6 +125,13 @@ public:
     std::uint64_t content_serial() const { return content_serial_; }
     bool runtime_drawn() const { return runtime_drawn_; }
 
+    // Not native (neorender): makes the image a picture of its own, made
+    // while running rather than read from a sprite file (the learning
+    // computer's second page).  `drawn` marks it as runtime_drawn, so no
+    // S32 art of the gallery's file is drawn in its place.
+    void adopt_pixels(Gallery* gallery, int width, int height,
+                      std::unique_ptr<std::uint8_t[]> pixels, bool drawn);
+
     std::uint8_t* pixel_data() const { return pixel_data_.get(); }
     int width() const { return width_; }
     int height() const { return height_; }

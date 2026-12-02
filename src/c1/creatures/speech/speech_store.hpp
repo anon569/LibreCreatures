@@ -1,7 +1,11 @@
 #pragma once
 
+#include "word_page.hpp"
+
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -11,7 +15,7 @@
 namespace creatures1::creatures::speech {
 
 // What the speech extension keeps about each creature beyond the running
-// world (docs/extensions.md, rows 9 and 10), by moniker.  The world file
+// world (docs/extensions.md, rows 9 to 11), by moniker.  The world file
 // never holds it: it is written to its own file beside the world
 // (<world>.lcx), and beside an exported creature (<name>.exp.lcx).  A
 // missing or damaged file only means every creature starts with nothing
@@ -32,6 +36,18 @@ struct CreatureRecord {
     int talk = 0;
     // Row 9.
     std::vector<KnownName> names;
+    // Row 11: the words of the computer's second page, as the creature knows
+    // them (native records 0x50..0x5d).  Empty until first needed.
+    bool has_words = false;
+    ExtraWordRecords words{};
+};
+
+// Row 11: the learning computer's second page, for the world: whether it
+// is the page shown, and the words the player typed over its own (empty
+// for the page's word).
+struct ComputerPages {
+    bool second_page_shown = false;
+    std::array<std::string, kExtraWordCount> typed_words{};
 };
 
 // Dead creatures whose records are kept (their talk trait is inherited);
@@ -46,10 +62,16 @@ public:
     bool empty() const { return records_.empty(); }
     std::size_t size() const { return records_.size(); }
 
-    // The record of `moniker`, made empty when there was none.
+    // The record of `moniker`, made empty when there was none.  Records
+    // stay where they are while others are added (only clear() and read()
+    // remove them), so a reference to one stays good.
     CreatureRecord& record(std::uint32_t moniker);
     const CreatureRecord* find(std::uint32_t moniker) const;
-    const std::vector<CreatureRecord>& records() const { return records_; }
+    CreatureRecord* find(std::uint32_t moniker);
+    const std::deque<CreatureRecord>& records() const { return records_; }
+
+    ComputerPages& computer() { return computer_; }
+    const ComputerPages& computer() const { return computer_; }
 
     // The file's text.  `alive` says which monikers are living creatures
     // of the world: the others (dead, exported, or not hatched yet) are
@@ -75,7 +97,8 @@ public:
                        std::uint32_t child = 0);
 
 private:
-    std::vector<CreatureRecord> records_;  // oldest first
+    std::deque<CreatureRecord> records_;  // oldest first
+    ComputerPages computer_;
     std::unordered_map<std::uint32_t, std::size_t> index_;
 };
 

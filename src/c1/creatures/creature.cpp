@@ -19,6 +19,7 @@
 #include "speech/personality.hpp"
 #include "speech/praise.hpp"
 #include "speech/speech_trace.hpp"
+#include "speech/word_page.hpp"
 
 #include <unordered_map>
 
@@ -613,7 +614,12 @@ std::string format_status_for_external_query(
 void Creature::regenerate_learned_word_response(
     std::size_t record_index,
     const MultibyteTextApi& text_api) {
-    LearnedWordRecord& record = learned_word_records_[record_index];
+    // Not native: word_record also reaches the second page's words (row 11).
+    LearnedWordRecord* const found = word_record(record_index);
+    if (found == nullptr) {
+        return;
+    }
+    LearnedWordRecord& record = *found;
     const char* const prefix_end =
         find_prefix_end(record.recognized_word, text_api);
     copy_prefix_preserving_existing_first_byte(record, prefix_end, text_api);
@@ -651,7 +657,12 @@ void Creature::update_learned_word_record(
         return;
     }
 
-    LearnedWordRecord& record = learned_word_records_[record_index];
+    // Not native: word_record also reaches the second page's words (row 11).
+    LearnedWordRecord* const found = word_record(record_index);
+    if (found == nullptr) {
+        return;
+    }
+    LearnedWordRecord& record = *found;
     std::uint32_t reinforcement = record.reinforcement & 0xffu;
     // Not native: a word heard from a parent is learnt in larger steps, so
     // taught words pass from one generation to the next (row 8).
@@ -1257,8 +1268,13 @@ void Creature::handle_word_learning_event(
     char* heard_word = nullptr;
     std::size_t record_index = 0;
     if (!learning_host.resolve_word_learning_event(
-            event, heard_word, record_index) || heard_word == nullptr ||
-        record_index >= learned_word_records_.size()) {
+            event, heard_word, record_index) || heard_word == nullptr) {
+        return;
+    }
+    // Extension row 11: the second page's words have records after the
+    // native 80.  Native: any index beyond the 80 is ignored.
+    if (record_index >= learned_word_records_.size() &&
+        !(LC_EXT(11) && speech::is_extra_word_record(record_index))) {
         return;
     }
 

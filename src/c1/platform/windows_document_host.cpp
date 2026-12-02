@@ -2,6 +2,7 @@
 #include "windows_creature_hosts.hpp"
 #include "windows_object_event_host.hpp"
 #include "windows_pointer_tool_host.hpp"
+#include "windows_word_pages.hpp"
 #include "windows_macro_host.hpp"
 #include "windows_shell.hpp"
 #include "windows_error_dialog.hpp"
@@ -613,8 +614,9 @@ BOOL C1WindowsDocument::OnOpenDocument(LPCTSTR path) {
                                       native_path.GetString());
         return FALSE;
     }
-    // Not native (speech extension rows 9 and 10): the file beside it.
+    // Not native (speech extension rows 9 to 11): the file beside it.
     load_world_speech_store(native_path.GetString());
+    reset_word_pages();
     creatures1::common::lab_trace(
         creatures1::common::LabTrace::lifecycle,
         "world opened path=%s creatures=%u objects=%u native_rows=%s",
@@ -670,7 +672,8 @@ BOOL C1WindowsDocument::OnSaveDocument(LPCTSTR path) {
             *this, std::string_view(native_path.GetString(),
                                     native_path.GetLength()));
         if (saved) {
-            // Not native (speech extension rows 9 and 10).
+            // Not native (speech extension rows 9 to 11).
+            record_word_pages(*this);
             save_world_speech_store(*this, native_path.GetString());
         }
         creatures1::common::lab_trace(creatures1::common::LabTrace::lifecycle,
@@ -736,9 +739,10 @@ BOOL C1WindowsDocument::OnNewDocument() {
         return FALSE;
     }
 
-    // Not native (speech extension rows 9 and 10): a new world knows
+    // Not native (speech extension rows 9 to 11): a new world knows
     // nothing yet.
     clear_world_speech_store();
+    reset_word_pages();
     construct_semantic_document();
     if (!semantic_document_->on_new_document(*this)) {
         semantic_document_.reset();
@@ -2435,6 +2439,8 @@ void C1WindowsDocument::update_world_tick() {
         semantic_document_->update_world(*this);
         profiler.end_tick();
     }
+    // Not native (extension row 11): the learning computer's second page.
+    tick_word_pages(*this);
     note_hand_after_tick(tick_mouse_client_x, tick_mouse_client_y,
                          view_left != renderer_viewport_left() ||
                              view_top != renderer_viewport_top());
@@ -3457,7 +3463,8 @@ bool C1WindowsDocument::save_for_autosave( creatures1::application::Document& do
             *this,
             std::string_view(native_path.GetString(), native_path.GetLength()));
         if (saved) {
-            // Not native (speech extension rows 9 and 10).
+            // Not native (speech extension rows 9 to 11).
+            record_word_pages(*this);
             save_world_speech_store(*this, native_path.GetString());
         }
         return saved;

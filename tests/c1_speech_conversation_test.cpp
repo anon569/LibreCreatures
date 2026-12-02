@@ -51,8 +51,8 @@ speech::BoardSentence sentence(std::uint32_t speaker, speech::SentenceKind kind,
     return s;
 }
 
-std::array<bool, speech::kWordCount> all_same() {
-    std::array<bool, speech::kWordCount> same{};
+std::array<bool, speech::kSpokenWordCount> all_same() {
+    std::array<bool, speech::kSpokenWordCount> same{};
     same.fill(true);
     return same;
 }

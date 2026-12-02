@@ -222,7 +222,7 @@ void own_names_on_the_board() {
 }
 
 void saying_names() {
-    std::array<const char*, speech::kWordCount> words{};
+    std::array<const char*, speech::kSpokenWordCount> words{};
     words[0x10] = "Fred";
     words[0x34] = "Norn";
     words[0x4b] = "what";

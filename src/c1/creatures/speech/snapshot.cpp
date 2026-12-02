@@ -2,6 +2,8 @@
 
 #include "reinforcement_signal.hpp"
 
+#include "../../common/extensions.hpp"
+
 #include "../../brain/brain.hpp"
 #include "../creature.hpp"
 
@@ -37,6 +39,19 @@ SpeechSnapshot take_speech_snapshot(const Creature& creature,
     for (std::size_t i = 0; i < kWordCount; ++i) {
         snapshot.word_strength[i] = static_cast<std::uint8_t>(
             creature.learned_word_record(i).reinforcement & 0xffu);
+    }
+    if (LC_EXT(11)) {
+        // Row 11: the second page's words, babbled from birth.
+        snapshot.extra_words = true;
+        for (std::size_t i = kWordCount; i < kSpokenWordCount; ++i) {
+            const LearnedWordRecord* record = creature.word_record(i);
+            if (record == nullptr) {
+                snapshot.extra_words = false;
+                break;
+            }
+            snapshot.word_strength[i] =
+                static_cast<std::uint8_t>(record->reinforcement & 0xffu);
+        }
     }
     const auto& weights = creature.goal_direction_weight_matrix();
     for (std::size_t category = 0; category < kCategoryCount; ++category) {

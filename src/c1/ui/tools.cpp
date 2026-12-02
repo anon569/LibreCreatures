@@ -297,6 +297,12 @@ void PointerTool::process_pending_input(
                 if (input_receiver.classifier_base() == 0x02010100u) {
                     hit = input_receiver.find_topmost_overlapping_object(
                         4, 4, runtime);
+                    if (hit != nullptr &&
+                        runtime.take_extension_click(
+                            *hit, runtime.pointer_world_x(),
+                            runtime.pointer_world_y())) {
+                        hit = nullptr;
+                    }
                     if (hit != nullptr) {
                         // Native dispatch uses Creature's click virtual. The
                         // port registers its owned Skeleton as the Object, so

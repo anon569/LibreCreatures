@@ -67,6 +67,7 @@ below.
 | 8 | Speech: parents teach their young | Creatures | on | 2026-12 |
 | 9 | Speech: creatures learn each other's names | Creatures | on | 2026-12 |
 | 10 | Speech: inherited talkativeness | Creatures | on | 2026-12 |
+| 11 | Speech: a second page of words on the learning computer | Creatures | on | 2026-12 |
 
 Settings (`[Settings]` in `libreextensions.ini`):
 
@@ -317,16 +318,62 @@ first time it speaks.  A dead creature's trait is kept too, so its
 descendants inherit it.
 With row 10 off, every creature uses the setting as it is.
 
+### Row 11: a second page of words on the learning computer
+
+The learning computer teaches fourteen native words (sleep .. right).  A
+"1|2" key on the stone under its lamps turns it to a second page of
+fourteen more: want, more, very, good, bad, happy, help, hello, thanks,
+buddy, who, where, play and baby.  The lit number shows the page.  A turn
+gives the computer's own short feedback: its click, and the sparkle on its
+screen before the word, as when a word is chosen.  Each word has a picture
+of four frames in the style of the native ones, drawn over poses of the
+computer's own sprite file (`comp.spr`), which is read from the game's
+files at run time; the repository holds only what is drawn over it
+([`brain/word_page_pictures.cpp`](../src/c1/brain/word_page_pictures.cpp)).
+The player can type over a page-2 word as over a native one.
+
+The words go into records of their own after the native 80 (0x50..0x5d),
+taught, praised (row 7), passed on by parents (row 8) and corrected (row
+5) as the native words are.  As in the later Creatures games, a creature
+knows every new word from birth as a babbled sound: a word of the native
+vocabulary banks for its sex and the word's class, at a newborn's
+strength, chosen from its moniker, so each creature has its own and the
+same each time.  Teaching clears the pronunciation as for native words.
+
+Sentences use the words when the creature has them:
+
+| Word | Used |
+| --- | --- |
+| very | before an urgent feeling, in place of saying it twice ("Fred very hungry food", not "Fred hungry hungry food") |
+| want | before what would help the strongest drive ("want food") |
+| help | with fear and urgent pain |
+| play | bored with a toy at hand: "want play" |
+| good, bad | after a reward or a pain: "yes ball good", "pain ball bad", "no ball bad" |
+| more | after a reward from something that helped the drive before: "yes more food" |
+| thanks | after a reward when it attends the hand or another creature |
+| happy | after a reward with nothing pressing: "yes Fred happy" |
+| hello | the first time in a while it attends a creature or the hand: "hello Norn" |
+| buddy, baby | after "hello" for the creature it has talked with most, or its own child |
+| who | asked of a creature whose name it does not know; the other answers with its name (row 9 learns it) |
+| where | asked when hungry: "where food"; the other answers with the way to the nearest food ("food left") |
+
+The world file holds the first page only, whichever page is shown, so it
+loads in the original game and in stock LibreCreatures unchanged.  The
+page shown, the words typed over the page's own, and each creature's
+records of the new words are kept in the speech store.
+With row 11 off, the computer has one page, no key, and sentences are as
+before.
+
 ## Speech store
 
-Rows 9 and 10 keep what they learn about each creature, by moniker, in
+Rows 9 to 11 keep what they learn about each creature, by moniker, in
 `speech::SpeechStore` ([`speech_store.hpp`](../src/c1/creatures/speech/speech_store.hpp)),
 which is written to its own file and never to the world file:
 
 | When | What happens |
 | --- | --- |
 | A world is opened | `<world>.lcx` beside it (`World.sfc` → `World.lcx`) is read if it is there. Missing or unreadable: the store starts empty. |
-| A world is saved (Save, Save As, autosave) | The file is written beside the world, through `<file>.tmp`, so a save that stops halfway leaves the old file. Nothing is written while rows 9 and 10 are both off. |
+| A world is saved (Save, Save As, autosave) | The file is written beside the world, through `<file>.tmp`, so a save that stops halfway leaves the old file. Nothing is written while rows 9, 10 and 11 are all off. |
 | A new world | The store starts empty. |
 | A creature is exported | `<name>.exp.lcx` beside the export holds that creature's record, and the talkativeness of the child it carries, if it is pregnant. |
 | A creature is imported | The `.exp.lcx` beside it is read into the creature's record (and its child's), under the monikers they have after the import, and is deleted with the `.exp`. |
@@ -337,12 +384,21 @@ know are skipped, so a later version's file still loads:
 
 ```
 LibreCreatures extension data 1
+computer page 2
+computer word more again
 creature 0000a1b2 alive
   talk -4
   name 0000c3d4 120 Bob
+  word want 200 want want
+  word baby 42 dub dub
 creature 00001234 absent
   talk 6
 ```
+
+`computer page 2` says the second page was shown; `computer word` names a
+page-2 word the player typed over (by the page's word).  `word` gives a
+creature's record of a page-2 word: its strength, the word it hears, and
+what it says.
 
 A world without the file (saved by the original game, or by stock
 LibreCreatures) loads as one where nothing has been learnt yet.  The

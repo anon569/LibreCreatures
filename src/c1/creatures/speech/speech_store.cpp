@@ -1,6 +1,8 @@
 #include "speech_store.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 
@@ -83,7 +85,8 @@ bool parse_int(std::string_view text, int minimum, int maximum, int& value) {
     return true;
 }
 
-// A name as kept: one word, no control characters, at most kNameTextLimit.
+// A name or word as kept: one word, no control characters, at most
+// kNameTextLimit.
 std::string clean_name(std::string_view text) {
     std::string name;
     for (const char c : text) {
@@ -124,6 +127,32 @@ void write_record(std::string& out, const CreatureRecord& record, bool alive) {
         out += text;
         out += '\n';
     }
+    if (record.has_words) {
+        for (std::size_t i = 0; i < kExtraWordCount; ++i) {
+            const LearnedWordRecord& word = record.words[i];
+            const std::string heard = clean_name(word.recognized_word);
+            const std::string said = clean_name(word.response_word);
+            if (heard.empty() || said.empty()) {
+                continue;
+            }
+            std::snprintf(line, sizeof line, "  word %s %u ",
+                          kExtraWordTexts[i],
+                          static_cast<unsigned>(word.reinforcement & 0xffu));
+            out += line;
+            out += heard;
+            out += ' ';
+            out += said;
+            out += '\n';
+        }
+    }
+}
+
+void copy_word_text(char (&destination)[kLearnedWordTextCapacity],
+                    std::string_view text) {
+    const std::size_t length =
+        std::min(text.size(), kLearnedWordTextCapacity - 1);
+    std::memset(destination, 0, kLearnedWordTextCapacity);
+    std::memcpy(destination, text.data(), length);
 }
 
 }  // namespace
@@ -131,6 +160,7 @@ void write_record(std::string& out, const CreatureRecord& record, bool alive) {
 void SpeechStore::clear() {
     records_.clear();
     index_.clear();
+    computer_ = {};
 }
 
 CreatureRecord& SpeechStore::record(std::uint32_t moniker) {
@@ -149,11 +179,30 @@ const CreatureRecord* SpeechStore::find(std::uint32_t moniker) const {
     return found == index_.end() ? nullptr : &records_[found->second];
 }
 
+CreatureRecord* SpeechStore::find(std::uint32_t moniker) {
+    const auto found = index_.find(moniker);
+    return found == index_.end() ? nullptr : &records_[found->second];
+}
+
 std::string SpeechStore::write(
     const std::function<bool(std::uint32_t)>& alive) const {
     std::string out(kHeader);
     out += std::to_string(kVersion);
     out += '\n';
+
+    if (computer_.second_page_shown) {
+        out += "computer page 2\n";
+    }
+    for (std::size_t i = 0; i < kExtraWordCount; ++i) {
+        const std::string typed = clean_name(computer_.typed_words[i]);
+        if (!typed.empty() && typed != kExtraWordTexts[i]) {
+            out += "computer word ";
+            out += kExtraWordTexts[i];
+            out += ' ';
+            out += typed;
+            out += '\n';
+        }
+    }
 
     std::size_t dead = 0;
     for (const CreatureRecord& record : records_) {
@@ -210,7 +259,21 @@ bool SpeechStore::read(std::string_view text) {
             continue;
         }
         const std::string_view keyword = next_field(line);
-        if (keyword == "creature") {
+        if (keyword == "computer") {
+            current = nullptr;
+            const std::string_view what = next_field(line);
+            if (what == "page") {
+                computer_.second_page_shown = next_field(line) == "2";
+            } else if (what == "word") {
+                const std::string_view which = next_field(line);
+                const std::string typed = clean_name(next_field(line));
+                for (std::size_t i = 0; i < kExtraWordCount; ++i) {
+                    if (which == kExtraWordTexts[i]) {
+                        computer_.typed_words[i] = typed;
+                    }
+                }
+            }
+        } else if (keyword == "creature") {
             std::uint32_t moniker = 0;
             current = nullptr;
             if (parse_hex(next_field(line), moniker) && moniker != 0) {
@@ -235,6 +298,32 @@ bool SpeechStore::read(std::string_view text) {
             if (!name.empty()) {
                 current->names.push_back(
                     {moniker, static_cast<std::uint8_t>(strength), name});
+            }
+        } else if (keyword == "word") {
+            const std::string_view which = next_field(line);
+            int strength = 0;
+            if (!parse_int(next_field(line), 0, 255, strength)) {
+                continue;
+            }
+            const std::string heard = clean_name(next_field(line));
+            const std::string said = clean_name(next_field(line));
+            if (heard.empty() || said.empty()) {
+                continue;
+            }
+            for (std::size_t i = 0; i < kExtraWordCount; ++i) {
+                if (which != kExtraWordTexts[i]) {
+                    continue;
+                }
+                if (!current->has_words) {
+                    // Words the file leaves out start as a newborn's.
+                    babble_extra_words(current->words, current->moniker, 0);
+                    current->has_words = true;
+                }
+                LearnedWordRecord& word = current->words[i];
+                copy_word_text(word.recognized_word, heard);
+                copy_word_text(word.response_word, said);
+                word.reinforcement = static_cast<std::uint32_t>(strength);
+                break;
             }
         }
         // Anything else is from a later version: skipped.
@@ -283,6 +372,8 @@ bool SpeechStore::read_creature(std::string_view text, std::uint32_t moniker,
             target.names.push_back(name);
         }
     }
+    target.has_words = source.has_words;
+    target.words = source.words;
     if (child != 0 && child != moniker && file.records().size() > 1 &&
         file.records()[1].has_talk) {
         CreatureRecord& unborn = record(child);

@@ -105,12 +105,25 @@ private:
 // empty word is never the same.
 bool same_word(const char* a, const char* b);
 
+// Row 11: a creature (or the hand, kHandMoniker) it greeted, or talked
+// with, and when or how often.
+struct Acquaintance {
+    std::uint32_t moniker = 0;
+    std::uint32_t value = 0;
+};
+constexpr std::size_t kAcquaintanceCount = 8;
+constexpr std::uint32_t kHandMoniker = 1;  // no creature's moniker
+
 // What a creature remembers of the conversation (SpeechState keeps it).
 struct ConversationMemory {
     std::uint32_t seen_serial = 0;      // board sentences it has looked at
     std::uint32_t asked = 0;            // the creature it last asked
     std::uint32_t asked_update = 0;     // the urge update it asked at
     bool has_asked = false;
+    // Row 11: whom it greeted, at which urge update; and how many
+    // questions and answers it shared with whom.
+    std::array<Acquaintance, kAcquaintanceCount> greeted{};
+    std::array<Acquaintance, kAcquaintanceCount> talked{};
 };
 
 constexpr std::uint32_t kAskAgainUpdates = 150;  // about 54 s
@@ -127,6 +140,48 @@ bool should_ask(const SpeechSnapshot& snapshot, const Utterance& planned,
 // The question: "what".
 Utterance plan_question();
 
+// --- Row 11: the second page's words in conversation -----------------------
+
+// Greeting again only after this many urge updates without one (about
+// four minutes).
+constexpr std::uint32_t kGreetAgainUpdates = 700;
+// A buddy: the one it shared most questions and answers with, at least
+// this many.
+constexpr std::uint32_t kBuddyTalks = 4;
+
+// Whether the urge greets `other` ("hello Bob"): it has not greeted that
+// one for kGreetAgainUpdates, and nothing more pressing is on its mind (as
+// should_ask).
+bool should_greet(const SpeechSnapshot& snapshot, const Utterance& planned,
+                  const ConversationMemory& memory, std::uint32_t other,
+                  std::uint32_t update);
+void note_greeting(ConversationMemory& memory, std::uint32_t other,
+                   std::uint32_t update);
+
+// One more question or answer shared with `other`.
+void note_talk(ConversationMemory& memory, std::uint32_t other);
+// The buddy, 0 for none.
+std::uint32_t buddy_of(const ConversationMemory& memory);
+
+// "hello <who>", and "buddy" or "baby" after it (`about`, 0 for neither).
+// `category` is the attention category of the one greeted.
+Utterance plan_greeting(int category, std::size_t about);
+
+// "who", asked of a creature whose name it does not know.
+Utterance plan_who_question();
+// Whether, hungry and attending to another creature rather than food, it
+// asks "where food".
+bool should_ask_where(const SpeechSnapshot& snapshot);
+Utterance plan_where_question();
+
+// The answers: its own name to "who"; to "where <object>" the object and
+// "left" or "right" (`direction` < 0 or > 0), nothing when it does not know.
+Utterance plan_name_answer();
+Utterance plan_where_answer(int category, int direction);
+// The object a "where" question asks about, -1 when it is not one.
+int where_question_category(const BoardSentence& sentence);
+bool is_who_question(const BoardSentence& sentence);
+
 // Row 5: a word of `sentence` that `listener` would correct: one the
 // speaker babbles (reinforcement below kKnownWord) and the listener knows
 // for sure (kSureWord or more) as the very same word (`same_text[slot]`),
@@ -134,7 +189,7 @@ Utterance plan_question();
 // creature's own name is never corrected.  -1 for none.
 int correction_slot(const BoardSentence& sentence,
                     const SpeechSnapshot& listener,
-                    const std::array<bool, kWordCount>& same_text);
+                    const std::array<bool, kSpokenWordCount>& same_text);
 
 // The correction: the one word, said clearly.
 Utterance plan_correction(int slot);
@@ -145,7 +200,7 @@ Utterance plan_correction(int slot);
 // would reward or punish the listener).
 std::vector<std::uint8_t> request_slots(
     const BoardSentence& sentence, const SpeechSnapshot& listener,
-    const std::array<bool, kWordCount>& same_text);
+    const std::array<bool, kSpokenWordCount>& same_text);
 
 // Row 6: whether a sentence the creature says is a request: a verb (other
 // than "what" or "why") and an object.
@@ -169,6 +224,13 @@ public:
         (void)listener;
         (void)speaker;
         (void)words;
+    }
+    // Row 11: which way from `from` the nearest object of attention
+    // category `category` is: -1 left, 1 right, 0 none within sight.
+    virtual int direction_to(const Creature& from, int category) {
+        (void)from;
+        (void)category;
+        return 0;
     }
 };
 
