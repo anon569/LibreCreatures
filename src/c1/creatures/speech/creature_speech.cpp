@@ -11,6 +11,8 @@
 #include "personality.hpp"
 #include "planner.hpp"
 #include "praise.hpp"
+#include "reinforcement_signal.hpp"
+#include "sleep_talk.hpp"
 #include "snapshot.hpp"
 #include "speech_store.hpp"
 #include "speech_trace.hpp"
@@ -221,6 +223,34 @@ bool say(Creature& creature, speech::Utterance& utterance,
     if (utterance.frame == speech::Frame::intent) {
         state.memory.last_spoken_action = snapshot.action;
     }
+    return true;
+}
+
+// Row 13: shows `thought` in the thought bubble.  No voice, no speech
+// event, no board: nobody hears it, and it counts as nothing said.
+bool think(Creature& creature, speech::Utterance& thought,
+           const speech::SpeechSnapshot& snapshot,
+           Creature::CreatureSpeechPhraseHost& host) {
+    std::array<const char*, speech::kSpokenWordCount> words{};
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        const LearnedWordRecord* record = creature.word_record(i);
+        words[i] = record == nullptr ? "" : record->response_word;
+    }
+    const std::string text = speech::render_utterance(
+        thought, words, 24, [&creature](std::uint32_t named) -> const char* {
+            // Row 9's names only while row 9 is on.
+            return LC_EXT(9) ? name_text(creature, named) : nullptr;
+        });
+    if (text.empty()) {
+        return false;
+    }
+    host.think_text(creature, text);
+    char detail[64];
+    std::snprintf(detail, sizeof detail, "frame=%s drive=%d object=%d",
+                  speech::frame_name(thought.frame), thought.drive,
+                  thought.object_category);
+    speech::trace_speech(creature, speech::Occasion::dream, text,
+                         snapshot.attended_category, detail);
     return true;
 }
 
@@ -791,6 +821,131 @@ bool Creature::recall_now(const speech::SpeechSnapshot& snapshot,
     }
     speech::accept_utterance(state.urge, planned, settings);
     return true;
+}
+
+void Creature::update_sleep_talk(CreatureSpeechPhraseHost& phrase_host) {
+    speech::SpeechState& state = speech_state_;
+    speech::SleepTalkState& sleep = state.sleep_talk;
+    if (!state.random_seeded) {
+        state.random.seed(skeleton_.genome_source_filename);
+        state.random_seeded = true;
+    }
+    const speech::SpeechSnapshot snapshot = speech::take_speech_snapshot(
+        *this, attended_category(*this, phrase_host));
+    if (!snapshot.asleep && !snapshot.dead) {
+        // Awake: the strong moments of its day.
+        std::uint32_t other_moniker = 0;
+        speech::SpeechWorld* world = phrase_host.speech_world();
+        if (world != nullptr && motion_link() != nullptr) {
+            const Creature* other = world->creature_for_object(*motion_link());
+            if (other != nullptr && other != this) {
+                other_moniker = moniker(*other);
+            }
+        }
+        speech::keep_day_moment(
+            sleep.day, speech::notice_day_moment(snapshot, other_moniker));
+    }
+    const int pause = speech::urge_cooldown(urge_settings(*this));
+    if (!speech::step_sleep_talk(sleep, snapshot.asleep, snapshot.dead, pause,
+                                 state.random)) {
+        return;
+    }
+    const std::uint32_t own = moniker(*this);
+    std::vector<speech::Memory>* memories =
+        LC_EXT(12) && own != 0
+            ? &speech::shared_speech_store().record(own).memories
+            : nullptr;
+    int moment = -1;
+    int memory = -1;
+    speech::choose_thought(sleep, memories, moment, memory);
+    speech::Utterance thought;
+    if (memory >= 0) {
+        const speech::Memory& chosen =
+            (*memories)[static_cast<std::size_t>(memory)];
+        thought = speech::plan_memory_thought(chosen, snapshot);
+        // Thought of once a sleep, said or not; telling it awake (row 12)
+        // is not spent by dreaming of it.
+        sleep.dreamt.push_back(chosen);
+    } else if (moment >= 0) {
+        thought = speech::plan_moment_thought(
+            sleep.day[static_cast<std::size_t>(moment)], snapshot);
+        sleep.day.erase(sleep.day.begin() + moment);
+    }
+    if (!thought.empty() && think(*this, thought, snapshot, phrase_host)) {
+        ++sleep.thoughts;
+    }
+}
+
+bool Creature::dreamed_instinct(speech::DreamedInstinct& out) const {
+    const InstinctRuntimeState& dreams = instinct_runtime_state_;
+    if (dreams.dream_countdown == 0 || dreams.instinct_count == 0) {
+        return false;
+    }
+    const brain::Instinct& instinct = dreams.instincts[0];
+    if (instinct.dream_step_index == 0) {
+        return false;
+    }
+    out = speech::DreamedInstinct{};
+    if (instinct.decision_lobe_neuron_index < 16) {
+        out.action = static_cast<int>(instinct.decision_lobe_neuron_index);
+    }
+    for (std::size_t i = 0; i < instinct.replay_lobe_indices.size(); ++i) {
+        if (instinct.replay_lobe_indices[i] ==
+                static_cast<std::uint32_t>(brain::StandardLobeIndex::drive) &&
+            instinct.replay_neuron_indices[i] < speech::kDriveCount) {
+            out.drive = static_cast<int>(instinct.replay_neuron_indices[i]);
+            break;
+        }
+    }
+    // Rewarded or punished: whether its chemical feeds the decision lobe's
+    // reward or punishment input, through the creature's own receptors.
+    if (brain_ == nullptr || biochemistry_ == nullptr) {
+        return true;
+    }
+    const brain::Lobe& decision = brain_->lobe(
+        static_cast<std::uint32_t>(brain::StandardLobeIndex::decision));
+    const speech::ReinforcementChannels channels =
+        speech::identify_reinforcement_channels(decision);
+    if (channels.known()) {
+        const std::uint8_t* reward = &decision.chemical_inputs()[
+            static_cast<std::size_t>(channels.reward)];
+        const std::uint8_t* punishment = &decision.chemical_inputs()[
+            static_cast<std::size_t>(channels.punishment)];
+        for (const biochemistry::ReceptorRecord& receptor :
+             biochemistry_->receptor_records()) {
+            if (receptor.target_locus == nullptr ||
+                receptor.chemical_index != instinct.dream_chemical_index) {
+                continue;
+            }
+            if (receptor.target_locus == reward) {
+                out.verdict = 1;
+            } else if (receptor.target_locus == punishment) {
+                out.verdict = -1;
+            }
+        }
+    }
+    return true;
+}
+
+void Creature::think_of_dream(CreatureSpeechPhraseHost& phrase_host) {
+    // Once the instinct's chemical has been given (dream steps 0x23..0x27),
+    // at its first such step.
+    constexpr std::uint32_t kAfterFirstChemicalStep = 0x24;
+    speech::SleepTalkState& sleep = speech_state_.sleep_talk;
+    speech::DreamedInstinct instinct;
+    if (!is_asleep() || is_dead() || !speech::may_think_of_instinct(sleep) ||
+        !dreamed_instinct(instinct) ||
+        instinct_runtime_state_.instincts[0].dream_step_index !=
+            kAfterFirstChemicalStep) {
+        return;
+    }
+    const speech::SpeechSnapshot snapshot = speech::take_speech_snapshot(
+        *this, attended_category(*this, phrase_host));
+    speech::Utterance thought = speech::plan_instinct_thought(instinct, snapshot);
+    if (!thought.empty() && think(*this, thought, snapshot, phrase_host)) {
+        sleep.instinct_thought = true;
+        ++sleep.thoughts;
+    }
 }
 
 }  // namespace creatures1::creatures

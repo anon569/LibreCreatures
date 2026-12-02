@@ -31,6 +31,8 @@ const char* occasion_name(Occasion occasion) {
         return "conversation";
     case Occasion::recall:
         return "recall";
+    case Occasion::dream:
+        return "dream";
     }
     return "?";
 }

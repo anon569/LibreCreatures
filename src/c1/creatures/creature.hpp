@@ -770,6 +770,13 @@ public:
         virtual const MultibyteTextApi* speech_text_api() const {
             return nullptr;
         }
+        // Not native (row 13): shows `phrase` over the creature in the
+        // thought bubble (the one the hand types into), with no voice and
+        // no speech event, so no creature hears it.
+        virtual void think_text(Creature& creature, std::string_view phrase) {
+            (void)creature;
+            (void)phrase;
+        }
     };
 
     // Heard-word dispatch combines four runtime-owned concerns that the
@@ -1024,6 +1031,12 @@ public:
 
     void process_dreaming(bool selected_creature = false,
                           common::DebugLogHost* log_host = nullptr);
+
+    // Not native (row 13): after a dream step, a sleeping creature may
+    // think of the instinct it is dreaming ("push yes"), once a sleep.
+    // Creature updates stop while it dreams, so this is called from the
+    // dreaming phase instead.
+    void think_of_dream(CreatureSpeechPhraseHost& phrase_host);
 
     // Removes this creature from world-owned registries and UI/runtime
     // services while keeping the cleanup order recovered at 0040e0d0.
@@ -1354,6 +1367,9 @@ public:
     // selection's early returns.  It may say a sentence through
     // phrase_host; it never calls rand().
     void update_speech_urge(CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 13): awake, keeps the strong moments of its day;
+    // asleep, now and then thinks of one (or of a memory, row 12).
+    void update_sleep_talk(CreatureSpeechPhraseHost& phrase_host);
     // Not native (row 7): strengthens a learned word by `step` as hearing
     // it does (native's matching branch of update_learned_word_record):
     // pronounced from 0x50, said exactly as heard from 0xa0.
@@ -1400,6 +1416,9 @@ private:
     bool recall_now(const speech::SpeechSnapshot& snapshot,
                     speech::SpeechWorld* world,
                     CreatureSpeechPhraseHost& phrase_host);
+    // Not native (row 13): the instinct it is dreaming now, as words see
+    // it.  False when it is not dreaming one.
+    bool dreamed_instinct(speech::DreamedInstinct& out) const;
     // Not native (rows 5 and 6): reads what was said lately around it,
     // follows requests (row 6) and replies to one sentence (row 5).  True
     // when it replied.

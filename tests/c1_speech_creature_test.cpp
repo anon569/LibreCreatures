@@ -91,6 +91,7 @@ class Hosts final : public creatures::Creature::CreatureSpeechPhraseHost,
 public:
     std::vector<std::string> said;     // with voice (one bubble each)
     std::vector<std::string> plain;    // Speak, without the voice delay
+    std::vector<std::string> thought;  // row 13's thought bubbles
     std::vector<Taught> taught;
     int listeners = 1;
     int attended = -1;                 // the motion link's category
@@ -125,9 +126,13 @@ public:
     void speak(creatures::Creature&, std::string_view phrase) override {
         plain.emplace_back(phrase);
     }
+    void think_text(creatures::Creature&, std::string_view phrase) override {
+        thought.emplace_back(phrase);
+    }
     void clear() {
         said.clear();
         plain.clear();
+        thought.clear();
         taught.clear();
     }
 };
@@ -1374,6 +1379,125 @@ void memories_in_a_creature() {
     store.clear();
 }
 
+void sleep_talk_in_a_creature() {
+    common::set_extension_enabled(9, true);
+    common::set_extension_enabled(11, false);
+    common::set_extension_enabled(12, true);
+    common::set_extension_enabled(13, true);
+    common::set_extension_setting("SpeechTalkativeness", 1);
+    speech::SpeechStore& store = speech::shared_speech_store();
+    store.clear();
+    TalkWorld world;
+    Hosts hosts;
+    hosts.world = &world;
+    creatures::Creature fred;
+    creatures::Creature bob;
+    teach_everything(fred);
+    teach_everything(bob);
+    world.add(fred, 21, 0);
+    world.add(bob, 22, 100);
+    store.record(21).names.push_back({22, 0xc0, "Bob"});
+    fred.skeleton().motion_link = &bob.skeleton();
+    auto run = [&](int updates) {
+        for (int i = 0; i < updates; ++i) {
+            fred.update_sleep_talk(hosts);
+            world.tick += 4;
+        }
+    };
+    const std::uint32_t phrases_before = fred.speech_state().phrases_said;
+
+    // Awake, Bob frightens it: a moment of its day.  A memory (row 12)
+    // too, a little fainter.
+    set_drives(fred, {{9, 0xa0}});
+    run(5);
+    const std::vector<speech::DayMoment>& day =
+        fred.speech_state().sleep_talk.day;
+    CHECK(day.size() == 1);
+    if (!day.empty()) {
+        CHECK(day[0].category == 0x24 && day[0].moniker == 22 &&
+              day[0].feeling == 9 && day[0].strength == 0xa0);
+    }
+    store.record(21).memories.push_back(
+        {speech::MemoryKind::hurt, 0x24, 22, 0, 0x80, 0});
+    CHECK(hosts.thought.empty());
+
+    // Asleep: the first thought after about 20 s, the next later; nothing
+    // spoken, taught or heard, and no more than two.
+    fred.skeleton().sleep_indicator_active = true;
+    set_drives(fred, {{6, 0xc0}});
+    run(59);
+    CHECK(hosts.thought.empty());
+    run(1);
+    CHECK(hosts.thought.size() == 1);
+    if (!hosts.thought.empty()) {
+        CHECK_TEXT(hosts.thought[0], "Bob scared");
+    }
+    run(2000);
+    CHECK(hosts.thought.size() == 2);
+    if (hosts.thought.size() == 2) {
+        CHECK_TEXT(hosts.thought[1], "Bob pain");
+    }
+    CHECK(hosts.said.empty() && hosts.plain.empty() && hosts.taught.empty());
+    CHECK(fred.speech_state().phrases_said == phrases_before);
+    CHECK(world.talk.sentences().empty());
+    // Dreaming of a memory does not spend telling it (row 12).
+    CHECK(store.record(21).memories.size() == 1 &&
+          store.record(21).memories[0].told == 0);
+
+    // Without row 9's name, the creature's word.
+    store.record(21).names.clear();
+    fred.skeleton().sleep_indicator_active = false;
+    set_drives(fred, {{9, 0xa0}});
+    run(2);
+    fred.skeleton().sleep_indicator_active = true;
+    set_drives(fred, {});
+    hosts.clear();
+    run(60);
+    CHECK(hosts.thought.size() == 1);
+    if (!hosts.thought.empty()) {
+        CHECK_TEXT(hosts.thought[0], "Norn scared");
+    }
+
+    // Waking forgets the day.
+    fred.skeleton().sleep_indicator_active = false;
+    run(1);
+    CHECK(day.empty());
+
+    // An instinct dreamed while asleep: thought of once, at its chemical
+    // step (no brain here, so not whether it was rewarded).
+    store.record(21).memories.clear();
+    fred.skeleton().sleep_indicator_active = true;
+    run(1);
+    hosts.clear();
+    auto& dreams = fred.instinct_runtime_state();
+    dreams.dream_countdown = 1;
+    dreams.instinct_count = 2;
+    dreams.instincts[0].decision_lobe_neuron_index = 1;
+    dreams.instincts[0].dream_step_index = 0x23;
+    fred.think_of_dream(hosts);
+    CHECK(hosts.thought.empty());
+    dreams.instincts[0].dream_step_index = 0x24;
+    fred.think_of_dream(hosts);
+    CHECK(hosts.thought.size() == 1);
+    if (!hosts.thought.empty()) {
+        CHECK_TEXT(hosts.thought[0], "push");
+    }
+    dreams.instincts[0].decision_lobe_neuron_index = 2;
+    fred.think_of_dream(hosts);
+    CHECK(hosts.thought.size() == 1);
+    // Not awake (a newborn dreams its first instincts awake).
+    fred.skeleton().sleep_indicator_active = false;
+    run(1);
+    fred.skeleton().sleep_indicator_active = false;
+    fred.think_of_dream(hosts);
+    CHECK(hosts.thought.size() == 1);
+    dreams.dream_countdown = 0;
+    dreams.instinct_count = 0;
+    dreams.instincts[0] = {};
+    CHECK(hosts.said.empty() && hosts.taught.empty());
+    store.clear();
+}
+
 }  // namespace
 
 int main() {
@@ -1389,6 +1513,7 @@ int main() {
     names_and_talkativeness();
     second_page_in_conversation();
     memories_in_a_creature();
+    sleep_talk_in_a_creature();
     if (g_failures != 0) {
         std::printf("speech in a creature: %d check(s) failed\n", g_failures);
         return 1;

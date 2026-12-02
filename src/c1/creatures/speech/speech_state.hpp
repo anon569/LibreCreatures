@@ -3,6 +3,7 @@
 #include "conversation.hpp"
 #include "planner.hpp"
 #include "praise.hpp"
+#include "sleep_talk.hpp"
 #include "speech_random.hpp"
 #include "speech_types.hpp"
 #include "urge.hpp"
@@ -41,6 +42,8 @@ struct SpeechState {
     // Row 12: the update from which it may tell a memory again (0: not
     // set yet).
     std::uint32_t recall_after = 0;
+    // Row 13: its day, and the thoughts of this sleep.
+    SleepTalkState sleep_talk{};
 };
 
 // Marks why a phrase is being said for the duration of a call.

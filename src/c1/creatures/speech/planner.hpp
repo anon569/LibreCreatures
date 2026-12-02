@@ -39,6 +39,7 @@ enum class Frame : std::uint8_t {
     question,  // to another creature (row 5): "what"
     correction,  // a word another creature babbled, said clearly (row 5)
     recall,    // something that happened to it, told later (row 12)
+    dream,     // words thought in its sleep (row 13): "Bob scared"
 };
 
 const char* frame_name(Frame frame);

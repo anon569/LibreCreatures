@@ -439,6 +439,26 @@ void create_speech_bubble(C1WindowsDocument& document,
     }
 }
 
+void create_thought_bubble(C1WindowsDocument& document,
+                           creatures1::objects::Object& thinker,
+                           std::string_view text,
+                           std::uint8_t lifetime_ticks) {
+    const int viewport_center =
+        document.viewport_left() +
+        (document.viewport_right() - document.viewport_left()) / 2;
+    const bool place_on_right = thinker.sound_source_x() <= viewport_center;
+    // Placement mode 1 selects the cloud images (syst.spr 11 and 12) and
+    // places the bubble exactly as a speech bubble.
+    auto bubble = std::unique_ptr<creatures1::objects::Bubble>(
+        new (std::nothrow) creatures1::objects::Bubble(
+            &thinker, lifetime_ticks, text,
+            creatures1::objects::BubblePlacementMode::persistent,
+            place_on_right, document.bubble_construction()));
+    if (bubble != nullptr) {
+        document.adopt_speech_bubble(std::move(bubble));
+    }
+}
+
 creatures1::creatures::Creature*
 WindowsAgeCommandPlatform::selected_creature() {
     return document_.selected_creature();
@@ -776,6 +796,15 @@ void WindowsCreatureSpeechPhraseHost::speak_text_with_voice(
     create_speech_bubble(
         document_, speaker, phrase,
         static_cast<std::uint8_t>(static_cast<std::uint8_t>(accumulated) + 5));
+}
+
+void WindowsCreatureSpeechPhraseHost::think_text(
+    creatures1::creatures::Creature& creature, std::string_view phrase) {
+    // Not native (row 13): no voice and no speech event.  A little longer
+    // than a spoken phrase's bubble, as nothing is heard to go by.
+    constexpr std::uint8_t kThoughtLifetimeTicks = 0x28;
+    create_thought_bubble(document_, document_.object_for_creature(creature),
+                          phrase, kThoughtLifetimeTicks);
 }
 
 void WindowsCreatureSpeechPhraseHost::queue_speech_event(

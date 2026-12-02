@@ -79,6 +79,8 @@ const char* frame_name(Frame frame) {
         return "correction";
     case Frame::recall:
         return "recall";
+    case Frame::dream:
+        return "dream";
     }
     return "?";
 }

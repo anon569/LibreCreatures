@@ -1676,6 +1676,11 @@ void Creature::update_action_selection(
     if (LC_EXT(1)) {
         update_speech_urge(phrase_host);
     }
+    // Not native: row 13, sleep talk in a thought bubble.  It draws no
+    // rand() either.
+    if (LC_EXT(13)) {
+        update_sleep_talk(phrase_host);
+    }
 
     if (brain_ == nullptr || instinct_runtime_state_.dream_countdown != 0 ||
         active_involuntary_action_index_ <= 0x7f) {
