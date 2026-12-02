@@ -5,7 +5,9 @@
 #include "../objects/debug.hpp"
 #include "../common/lab_trace.hpp"
 #include "../common/extensions.hpp"
+#include "../creatures/speech/bubble_time.hpp"
 #include "../creatures/speech/speech_store.hpp"
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <string>
@@ -393,6 +395,21 @@ void WindowsCreatureEnvironmentHost::die(
     creature.die(death_host_);
 }
 
+namespace {
+
+// Not native (row 14): a creature's bubble stays up long enough to read,
+// with creature voices on or muted.
+std::uint8_t creature_bubble_ticks(std::uint8_t native_ticks,
+                                   std::string_view text) {
+    if (!LC_EXT(14)) {
+        return native_ticks;
+    }
+    return creatures1::creatures::speech::readable_bubble_ticks(
+        native_ticks, std::min<std::size_t>(text.size(), 24));
+}
+
+}  // namespace
+
 void WindowsCreatureSpeechHost::speak(
     creatures1::creatures::Creature& creature, std::string_view phrase) {
     creatures1::objects::Object& speaker =
@@ -415,7 +432,8 @@ void WindowsCreatureSpeechHost::speak(
     // directly with the speaker as its anchor instead of through
     // SimpleObject::create_bubble.  The placement decision is the same one
     // that member makes.
-    create_speech_bubble(document_, speaker, phrase, 0x14);
+    create_speech_bubble(document_, speaker, phrase,
+                         creature_bubble_ticks(0x14, phrase));
 }
 
 void create_speech_bubble(C1WindowsDocument& document,
@@ -795,7 +813,9 @@ void WindowsCreatureSpeechPhraseHost::speak_text_with_voice(
     // The native lifetime is a byte: `(char)accumulated_delay + 5`.
     create_speech_bubble(
         document_, speaker, phrase,
-        static_cast<std::uint8_t>(static_cast<std::uint8_t>(accumulated) + 5));
+        creature_bubble_ticks(static_cast<std::uint8_t>(
+                                  static_cast<std::uint8_t>(accumulated) + 5),
+                              phrase));
 }
 
 void WindowsCreatureSpeechPhraseHost::think_text(
@@ -804,7 +824,8 @@ void WindowsCreatureSpeechPhraseHost::think_text(
     // than a spoken phrase's bubble, as nothing is heard to go by.
     constexpr std::uint8_t kThoughtLifetimeTicks = 0x28;
     create_thought_bubble(document_, document_.object_for_creature(creature),
-                          phrase, kThoughtLifetimeTicks);
+                          phrase,
+                          creature_bubble_ticks(kThoughtLifetimeTicks, phrase));
 }
 
 void WindowsCreatureSpeechPhraseHost::queue_speech_event(

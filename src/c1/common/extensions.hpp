@@ -88,6 +88,9 @@
 #ifndef LC_EXT_13
 #define LC_EXT_13 LC_EXT_DEFAULT  // speech: sleep talk in a thought bubble
 #endif
+#ifndef LC_EXT_14
+#define LC_EXT_14 LC_EXT_DEFAULT  // speech: bubbles stay long enough to read
+#endif
 
 namespace creatures1::common {
 
