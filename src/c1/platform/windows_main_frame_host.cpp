@@ -832,10 +832,9 @@ bool C1MainFrame::WindowsToolbarPlatform::uses_system_gui_font() const {
 
 bool C1MainFrame::WindowsToolbarPlatform::set_selector_font(
     const creatures1::ui::ToolbarFontSpec& font) {
-    // The height is in 96 DPI pixels; scale it with the display, as Windows
-    // scales the menu font, so the selector box grows with the text.
+    // The height is in 96 DPI pixels; it grows with the rest of the toolbar.
     frame_.selector_font_.CreateFontA(
-        ::MulDiv(font.height, toolbar_dpi(), 96), 0, 0, 0, font.weight, FALSE, FALSE, 0, ANSI_CHARSET,
+        font.height * toolbar_scale(), 0, 0, 0, font.weight, FALSE, FALSE, 0, ANSI_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         FF_DONTCARE, std::string(font.family).c_str());
     if (frame_.selector_font_.GetSafeHandle() == nullptr) {
@@ -853,8 +852,35 @@ void C1MainFrame::WindowsToolbarPlatform::use_default_selector_font() {
 
 void C1MainFrame::WindowsToolbarPlatform::apply_selector_font() {
     // Both branches above already call SetFont at the point they resolve
-    // their font, matching MyToolBar::Create exactly; there is no separate
-    // native step left to perform here.
+    // their font, matching MyToolBar::Create exactly.  At 96 DPI the box
+    // then reaches the bottom of the toolbar buttons, as in the original.
+    // An enlarged toolbar keeps that: the box's selection field grows (or
+    // shrinks) until the box ends where the buttons do.
+    if (toolbar_scale() <= 1) {
+        return;
+    }
+    CToolBar& bar = frame_.main_toolbar_;
+    CComboBox& selector = frame_.creature_selector_;
+    const int count = bar.GetToolBarCtrl().GetButtonCount();
+    CRect button;
+    bool found = false;
+    for (int index = 0; index < count && !found; ++index) {
+        if ((bar.GetButtonStyle(index) & TBBS_SEPARATOR) == 0) {
+            bar.GetItemRect(index, &button);
+            found = true;
+        }
+    }
+    if (!found || selector.GetSafeHwnd() == nullptr) {
+        return;
+    }
+    CRect box;
+    selector.GetWindowRect(&box);
+    bar.ScreenToClient(&box);
+    const int missing = button.bottom - box.bottom;
+    const int field = selector.GetItemHeight(-1);
+    if (missing != 0 && field != CB_ERR && field + missing > 0) {
+        selector.SetItemHeight(-1, static_cast<UINT>(field + missing));
+    }
 }
 
 bool C1MainFrame::WindowsToolbarPlatform::file_exists(
