@@ -121,6 +121,20 @@ bool WindowsEmbeddedKitHost::launch_via_native_com(std::size_t tool_index) {
         frame_.embedded_kit_definitions()[tool_index].prog_id);
 
     if (!driver.CreateDispatch(prog_id.c_str(), &exception)) {
+        // Not native: when Windows has no text for the failure code, MFC's
+        // report says only "No error message is available", which leaves
+        // the player (and a bug report) with nothing to go on.  Name the
+        // kit and the code instead.
+        char text[256] = {};
+        if (!exception.GetErrorMessage(text, sizeof(text)) || text[0] == '\0') {
+            char line[160];
+            std::snprintf(line, sizeof(line),
+                          "Could not start the kit %s (COM error 0x%08lX).",
+                          prog_id.c_str(),
+                          static_cast<unsigned long>(exception.m_sc));
+            AfxMessageBox(line, MB_OK | MB_ICONEXCLAMATION, 0);
+            return false;
+        }
         if (exception.ReportError(0, 0) == 0) {
             AfxMessageBox("Can not communicate with application", MB_OK, 0);
         }
