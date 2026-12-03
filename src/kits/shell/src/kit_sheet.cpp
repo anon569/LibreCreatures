@@ -334,8 +334,66 @@ void KitSheet::apply_ambience() {
 // Options and Help
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// The display DPI a DPI-aware window would see.  Kits run DPI-unaware, so
+// their own queries all answer 96; this one asks as a system-aware thread.
+int system_aware_dpi() {
+    using SetThreadContext = HANDLE(WINAPI*)(HANDLE);
+    const HMODULE user32 = GetModuleHandleA("user32.dll");
+    const auto set_thread = user32 == nullptr ? nullptr
+        : reinterpret_cast<SetThreadContext>(
+              GetProcAddress(user32, "SetThreadDpiAwarenessContext"));
+    if (set_thread == nullptr) {
+        return 96;
+    }
+    // DPI_AWARENESS_CONTEXT_SYSTEM_AWARE.
+    const HANDLE previous =
+        set_thread(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-2)));
+    if (previous == nullptr) {
+        return 96;
+    }
+    const HDC screen = GetDC(nullptr);
+    const int dpi = screen != nullptr ? GetDeviceCaps(screen, LOGPIXELSY) : 96;
+    if (screen != nullptr) {
+        ReleaseDC(nullptr, screen);
+    }
+    set_thread(previous);
+    return dpi > 96 ? dpi : 96;
+}
+
+// Kits once ran DPI-aware on some systems and saved "Size" and "Location"
+// in physical pixels; they now run DPI-unaware, where a saved size is in
+// 96 DPI pixels and a physical one opens the window too large.  Convert the
+// saved values once, and mark the key so it is never done twice.
+void convert_saved_window_units(c1kit::KitSettings* settings) {
+    constexpr char kMarker[] = "Window Units";
+    constexpr std::uint32_t kUnaware = 96;
+    std::uint32_t units = 0;
+    if (settings == nullptr || !settings->is_open() ||
+        settings->read_dword(c1kit::SettingsScope::user, kMarker, units)) {
+        return;
+    }
+    const int dpi = system_aware_dpi();
+    if (dpi > 96) {
+        for (const char* name : {"Size", "Location"}) {
+            std::int32_t pair[2] = {};
+            if (settings->read_binary(c1kit::SettingsScope::user, name, pair,
+                                      sizeof(pair))) {
+                pair[0] = MulDiv(pair[0], 96, dpi);
+                pair[1] = MulDiv(pair[1], 96, dpi);
+                settings->write_binary(name, pair, sizeof(pair));
+            }
+        }
+    }
+    settings->write_dword(kMarker, kUnaware);
+}
+
+} // namespace
+
 void KitSheet::install_options(c1kit::KitSettings* settings, bool classic,
                                bool on_top_by_default) {
+    convert_saved_window_units(settings);
     option_settings_ = settings;
     classic_look_ = classic;
     KitSound::set_volume_offset(classic ? 0 : KitSound::kLibreVolumeOffset);
