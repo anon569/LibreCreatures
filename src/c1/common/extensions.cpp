@@ -25,7 +25,7 @@ constexpr std::array<ExtensionCatalogEntry, 14> kCatalog{{
     {5, "speech: conversations between creatures", "Creatures: speech",
      ExtensionTier::default_on},
     {6, "speech: requests to other creatures", "Creatures: speech",
-     ExtensionTier::default_off},
+     ExtensionTier::default_on},
     {7, "speech: praise shapes pronunciation", "Creatures: speech",
      ExtensionTier::default_on},
     {8, "speech: parents teach their young", "Creatures: speech",

@@ -67,7 +67,7 @@ below.
 | 3 | Speech: answers to the player | Creatures | on | 2026-12 |
 | 4 | Speech: words addressed to another creature | Creatures | on | 2026-12 |
 | 5 | Speech: conversations between creatures | Creatures | on | 2026-12 |
-| 6 | Speech: requests to other creatures | Creatures | off | 2026-12 |
+| 6 | Speech: requests to other creatures | Creatures | on | 2026-12 |
 | 7 | Speech: praise shapes pronunciation | Creatures | on | 2026-12 |
 | 8 | Speech: parents teach their young | Creatures | on | 2026-12 |
 | 9 | Speech: creatures learn each other's names | Creatures | on | 2026-12 |
@@ -254,8 +254,11 @@ Words it does not know are left out rather than learnt, and "yes" and "no"
 never pass (they would reward or punish the listener).  Each listener
 hears a request once, and following one never makes a request of its own.
 
-This changes how creatures behave, so the row is off until lab runs show
-it does not hurt survival or breeding.  It works on top of rows 1 and 2.
+This changes how creatures behave.  It was off by default until lab runs
+(tended and hands-off worlds, compared with the row off) showed no change
+in survival or breeding beyond the run-to-run spread; it is now on.  An
+existing `libreextensions.ini` keeps its own `Row6` value.  It works on
+top of rows 1 and 2.
 
 ### Row 7: praise shapes pronunciation
 
