@@ -11,7 +11,42 @@ namespace c1kitshell {
 
 KitApp::KitApp() = default;
 
+namespace {
+
+// The kits' pages are 1996 dialogs with pictures drawn to fixed pixel
+// positions inside controls measured in dialog units.  Run DPI-aware, the
+// controls grow with display scaling and the pictures do not, so the pages
+// come apart.  The kits therefore always run DPI-unaware, letting Windows
+// enlarge each page as a whole, with GDI scaling where Windows has it so
+// that text stays sharp.  The thread's context is set too: it wins over a
+// process default already fixed by a compatibility setting.  The functions
+// are looked up because older Windows (and Wine) may lack them.
+void run_dpi_unaware() {
+    using SetContext = BOOL(WINAPI*)(HANDLE);
+    using SetThreadContext = HANDLE(WINAPI*)(HANDLE);
+    const HMODULE user32 = GetModuleHandleA("user32.dll");
+    if (user32 == nullptr) {
+        return;
+    }
+    const auto set_process = reinterpret_cast<SetContext>(
+        GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
+    const auto set_thread = reinterpret_cast<SetThreadContext>(
+        GetProcAddress(user32, "SetThreadDpiAwarenessContext"));
+    // DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED and _UNAWARE.
+    const HANDLE gdi_scaled = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-5));
+    const HANDLE unaware = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-1));
+    if (set_process != nullptr && set_process(gdi_scaled) == FALSE) {
+        set_process(unaware);
+    }
+    if (set_thread != nullptr && set_thread(gdi_scaled) == nullptr) {
+        set_thread(unaware);
+    }
+}
+
+} // namespace
+
 BOOL KitApp::InitInstance() {
+    run_dpi_unaware();
     const KitDefinition& kit = kit_definition();
 
     // A copy started by a crash only shows the report (and sets no crash

@@ -668,6 +668,82 @@ BOOL C1MainToolBar::OnEraseBkgnd(CDC* dc) {
     return TRUE;
 }
 
+namespace {
+
+// The toolbar art is drawn for 96 DPI.  The game's manifest declares it DPI
+// aware, so above 100% display scaling Windows enlarges the menus, the
+// selector and the status bar but leaves the toolbar pictures at their
+// pixel size.  The toolbar enlarges them itself, to the same scale.
+int toolbar_dpi() {
+    const HDC screen = ::GetDC(nullptr);
+    const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
+    if (screen != nullptr) {
+        ::ReleaseDC(nullptr, screen);
+    }
+    return dpi > 96 ? dpi : 96;
+}
+
+int toolbar_scaled(int value, int dpi) {
+    return ::MulDiv(value, dpi, 96);
+}
+
+// A copy of `source` enlarged to dpi/96: whole multiples repeat pixels, so
+// 200% and 300% stay sharp; what remains of a fractional scale (125%,
+// 150%) is smoothed, which keeps every line an even width.
+HBITMAP scale_toolbar_bitmap(HBITMAP source, int dpi) {
+    BITMAP info{};
+    if (source == nullptr ||
+        ::GetObject(source, sizeof(info), &info) != sizeof(info)) {
+        return nullptr;
+    }
+    const int whole = dpi / 96;
+    const int sharp_width = info.bmWidth * whole;
+    const int sharp_height = info.bmHeight * whole;
+    const int width = toolbar_scaled(info.bmWidth, dpi);
+    const int height = toolbar_scaled(info.bmHeight, dpi);
+
+    const HDC screen = ::GetDC(nullptr);
+    const HDC from = ::CreateCompatibleDC(screen);
+    const HDC sharp = ::CreateCompatibleDC(screen);
+    const HDC to = ::CreateCompatibleDC(screen);
+    const HBITMAP sharp_bitmap =
+        ::CreateCompatibleBitmap(screen, sharp_width, sharp_height);
+    HBITMAP result = ::CreateCompatibleBitmap(screen, width, height);
+    if (from != nullptr && sharp != nullptr && to != nullptr &&
+        sharp_bitmap != nullptr && result != nullptr) {
+        const HGDIOBJ old_from = ::SelectObject(from, source);
+        const HGDIOBJ old_sharp = ::SelectObject(sharp, sharp_bitmap);
+        const HGDIOBJ old_to = ::SelectObject(to, result);
+        ::SetStretchBltMode(sharp, COLORONCOLOR);
+        ::StretchBlt(sharp, 0, 0, sharp_width, sharp_height, from, 0, 0,
+                     info.bmWidth, info.bmHeight, SRCCOPY);
+        if (width == sharp_width && height == sharp_height) {
+            ::BitBlt(to, 0, 0, width, height, sharp, 0, 0, SRCCOPY);
+        } else {
+            ::SetStretchBltMode(to, HALFTONE);
+            ::SetBrushOrgEx(to, 0, 0, nullptr);
+            ::StretchBlt(to, 0, 0, width, height, sharp, 0, 0, sharp_width,
+                         sharp_height, SRCCOPY);
+        }
+        ::SelectObject(from, old_from);
+        ::SelectObject(sharp, old_sharp);
+        ::SelectObject(to, old_to);
+    } else if (result != nullptr) {
+        ::DeleteObject(result);
+        result = nullptr;
+    }
+    if (sharp_bitmap != nullptr) {
+        ::DeleteObject(sharp_bitmap);
+    }
+    if (from != nullptr) ::DeleteDC(from);
+    if (sharp != nullptr) ::DeleteDC(sharp);
+    if (to != nullptr) ::DeleteDC(to);
+    ::ReleaseDC(nullptr, screen);
+    return result;
+}
+
+} // namespace
+
 bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
     std::uintptr_t parent_window, std::uint32_t window_style,
     std::uint32_t control_id) {
@@ -677,7 +753,35 @@ bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
 
 bool C1MainFrame::WindowsToolbarPlatform::load_toolbar_bitmap(
     std::uint32_t resource_id) {
-    return frame_.main_toolbar_.LoadBitmap(resource_id) != FALSE;
+    const int dpi = toolbar_dpi();
+    if (dpi <= 96) {
+        return frame_.main_toolbar_.LoadBitmap(resource_id) != FALSE;
+    }
+    // CToolBar::LoadBitmap's own steps, with the picture enlarged and the
+    // button and image sizes (CToolBar's defaults, 23 x 22 and 16 x 15)
+    // scaled to match.
+    const LPCTSTR name = MAKEINTRESOURCE(resource_id);
+    const HINSTANCE instance = AfxFindResourceHandle(name, RT_BITMAP);
+    const HRSRC resource = ::FindResource(instance, name, RT_BITMAP);
+    if (resource == nullptr) {
+        return false;
+    }
+    const HBITMAP plain = AfxLoadSysColorBitmap(instance, resource);
+    const HBITMAP scaled = scale_toolbar_bitmap(plain, dpi);
+    if (plain != nullptr) {
+        ::DeleteObject(plain);
+    }
+    if (scaled == nullptr) {
+        return false;
+    }
+    frame_.main_toolbar_.SetSizes(
+        CSize(toolbar_scaled(23, dpi), toolbar_scaled(22, dpi)),
+        CSize(toolbar_scaled(16, dpi), toolbar_scaled(15, dpi)));
+    if (frame_.main_toolbar_.SetBitmap(scaled) == FALSE) {
+        ::DeleteObject(scaled);
+        return false;
+    }
+    return true;
 }
 
 bool C1MainFrame::WindowsToolbarPlatform::set_button_count(
@@ -689,9 +793,15 @@ bool C1MainFrame::WindowsToolbarPlatform::set_button_count(
 bool C1MainFrame::WindowsToolbarPlatform::set_button(
     std::uint32_t index, std::uint32_t command_id, std::uint32_t style,
     std::uint32_t image_index) {
+    // A separator's "image" is its width (button 0's is the room left for
+    // the creature selector), so it grows with the buttons.
+    int image = static_cast<int>(image_index);
+    if ((style & TBBS_SEPARATOR) != 0) {
+        image = toolbar_scaled(image, toolbar_dpi());
+    }
     frame_.main_toolbar_.SetButtonInfo(
         static_cast<int>(index), static_cast<UINT>(command_id),
-        static_cast<UINT>(style), static_cast<int>(image_index));
+        static_cast<UINT>(style), image);
     return true;
 }
 
@@ -724,7 +834,10 @@ bool C1MainFrame::WindowsToolbarPlatform::create_creature_selector(
     // whatever parent_window the frame passed into create_toolbar -- this
     // adapter already knows that toolbar, so the generic handle argument
     // is unused here.
-    CRect selector_rect(rect.left, rect.top, rect.right, rect.bottom);
+    // The dropped-down list's height is fixed in 96 DPI pixels.
+    CRect selector_rect(rect.left, rect.top, rect.right,
+                        rect.top + toolbar_scaled(rect.bottom - rect.top,
+                                                  toolbar_dpi()));
     return frame_.creature_selector_.Create(
                WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN, selector_rect,
                &frame_.main_toolbar_,
@@ -784,6 +897,14 @@ C1MainFrame::WindowsToolbarPlatform::load_bitmap_file(std::string_view path,
                   // shadow colours, so a kit icon drawn on 1996 silver has
                   // no grey square on a modern toolbar.
                   LR_LOADFROMFILE | LR_LOADMAP3DCOLORS));
+    // A kit's icon joins the toolbar's image list, so it is enlarged the
+    // same way as the toolbar's own pictures.
+    const int dpi = toolbar_dpi();
+    if (bitmap != nullptr && dpi > 96) {
+        const HBITMAP scaled = scale_toolbar_bitmap(bitmap, dpi);
+        DeleteObject(bitmap);
+        return reinterpret_cast<creatures1::ui::BitmapHandle>(scaled);
+    }
     return reinterpret_cast<creatures1::ui::BitmapHandle>(bitmap);
 }
 
