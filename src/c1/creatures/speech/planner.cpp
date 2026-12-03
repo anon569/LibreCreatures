@@ -402,7 +402,7 @@ bool trim_question_mark(char* word) {
 }
 
 Utterance plan_answer(const SpeechSnapshot& snapshot,
-                      const HeardSentence& heard, bool confirm) {
+                      const HeardSentence& heard) {
     constexpr int kVerbWhy = 8;  // "why": the Say Need script answers
     Utterance u;
     u.frame = Frame::answer;
@@ -476,16 +476,14 @@ Utterance plan_answer(const SpeechSnapshot& snapshot,
             }
         }
         const bool all = !any_unknown && understood.size() == command.size();
-        if (all && !confirm) {
-            return u;
+        if (all) {
+            return u;  // understood: the brain's response shows it
         }
         // "what" outlasts the rest when the bubble is short of room.
         for (const int slot : understood) {
             add(u, static_cast<std::size_t>(slot), kNativeObject);
         }
-        if (!all) {
-            add(u, kWhatSlot, kNativeVerb);
-        }
+        add(u, kWhatSlot, kNativeVerb);
         return u;
     }
 

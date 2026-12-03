@@ -303,7 +303,7 @@ void second_page_in_sentences() {
     s.drives[2] = 0xc0;
     speech::HeardSentence hungry;
     hungry.slots = {0x3a};
-    CHECK_TEXT(say(speech::plan_answer(s, hungry, false), world),
+    CHECK_TEXT(say(speech::plan_answer(s, hungry), world),
                "yes very hungry");
     // Babbled while untaught, as the native words are.
     World babbling;
@@ -615,8 +615,8 @@ speech::HeardSentence heard(std::initializer_list<int> slots) {
 void answers_to_the_hand() {
     const World world;
     speech::SpeechSnapshot s = knowing_everything();
-    auto answer = [&](std::initializer_list<int> slots, bool confirm = false) {
-        return say(speech::plan_answer(s, heard(slots), confirm), world);
+    auto answer = [&](std::initializer_list<int> slots) {
+        return say(speech::plan_answer(s, heard(slots)), world);
     };
 
     // How it feels: the truth.
@@ -640,7 +640,7 @@ void answers_to_the_hand() {
             t.drives[static_cast<std::size_t>(drive)] =
                 static_cast<std::uint8_t>(level);
             const speech::Utterance u =
-                speech::plan_answer(t, heard({0x38 + drive}), false);
+                speech::plan_answer(t, heard({0x38 + drive}));
             const bool yes = !u.words.empty() && u.words[0].slot == 0x48;
             CHECK(yes == (level >= speech::kPressingDrive));
             CHECK(u.drive == drive);
@@ -652,7 +652,6 @@ void answers_to_the_hand() {
 
     // Commands.
     CHECK_TEXT(answer({4, 0x11}), "");                 // "come hand": understood
-    CHECK_TEXT(answer({4, 0x11}, true), "come hand");  // now and then confirmed
     s.word_strength[0x11] = 0x30;                      // "hand" hardly known
     CHECK_TEXT(answer({4, 0x11}), "come what");        // the part it understood
     s.word_strength[4] = 0x30;
@@ -660,15 +659,15 @@ void answers_to_the_hand() {
     s.word_strength[4] = 0xff;
     s.word_strength[0x11] = 0xff;
     CHECK_TEXT(answer({4, -1}), "come what");          // an unknown word
-    CHECK_TEXT(answer({0x4a, 0x1d}, true), "look toy");
+    CHECK_TEXT(answer({0x4a, 0x1d}), "");                // "look toy": understood
 
     // No answer: reward and punishment, "what" (native answers it), "why"
     // (the Say Need script speaks), and words with no verb.
     CHECK_TEXT(answer({0x48}), "");
     CHECK_TEXT(answer({0x10, 0x49}), "");
     CHECK_TEXT(answer({0x4b}), "");
-    CHECK_TEXT(answer({8}, true), "");
-    CHECK_TEXT(answer({0x1d}, true), "");
+    CHECK_TEXT(answer({8}), "");
+    CHECK_TEXT(answer({0x1d}), "");
     CHECK_TEXT(answer({-1}), "");
     CHECK_TEXT(answer({}), "");
 }

@@ -173,15 +173,14 @@ answer.
 - **A command** ("push toy", "Fred come hand"): "what" when it understood
   none of the command words (unknown, or hardly known), the words it did
   understand followed by "what" when it understood part ("push what").
-  When it understood all of it, it says the command back now and then (one
-  time in four), as players repeat commands.
+  When it understood all of it, it says nothing: what its brain does with
+  the command shows that.
 - **Only its name:** "yes".
 - "yes", "no", "what" and "why" get no answer: they are rewards and
   punishments, native's own "what" answer, and the Say Need script.
 
-Answers come from the extension's own random numbers (seeded from the
-creature's moniker) and teach listeners only the words the speaker knows
-for sure.  The trace marks them `why=answer` and `frame=answer`.
+Answers draw no random numbers and teach listeners only the words the
+speaker knows for sure.  The trace marks them `why=answer` and `frame=answer`.
 
 ### Row 4: words addressed to another creature
 
@@ -369,7 +368,7 @@ Sentences use the words when the creature has them:
 | hello | the first time in a while it attends a creature or the hand: "hello Norn" |
 | buddy, baby | after "hello" for the creature it has talked with most, or its own child |
 | who | asked of a creature whose name it does not know; the other answers with its name (row 9 learns it) |
-| where | asked when hungry: "where food"; the other answers with the way to the nearest food ("food left") |
+| where | asked when hungry: "where food"; the other answers only when it is looking at food itself, with the way to that food from the one who asked ("food left"); otherwise it says nothing |
 
 The world file holds the first page only, whichever page is shown, so it
 loads in the original game and in stock LibreCreatures unchanged.  The
@@ -433,7 +432,7 @@ does not count it as speech.  Sleep and dreaming run exactly as natively.
 | Thought of | From | Example |
 | --- | --- | --- |
 | an instinct it is dreaming | the instinct's action, and "yes" or "no" when its dream chemical feeds the decision lobe's reward or punishment input (read from the creature's own receptors); a drive it reads when the action has no word | "push yes", "bored no" |
-| a moment of its day | the strongest feeling while it attended something: a drive at 0x60 or more (not tired or sleepy, and not the drives without a real word), or a reward ("happy", a row 11 word) | "food hungry", "Bob scared", "toy happy" |
+| a moment of its day | the strongest feeling that rose while it attended something: a drive at 0x60 or more that rose by 0x20 or more since it began to attend the thing (not tired or sleepy, and not the drives without a real word), or a reward ("happy", a row 11 word); a feeling it already had is not about what it looked at | "food hungry", "Bob scared", "toy happy" |
 | a memory (row 12) | the memory's subject and what happened | "Bob pain", "toy yes" |
 
 While awake, a creature keeps the 4 strongest moments since it last

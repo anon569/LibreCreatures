@@ -64,8 +64,9 @@ Utterance finish(Utterance u) {
 
 }  // namespace
 
-DayMoment notice_day_moment(const SpeechSnapshot& snapshot,
-                            std::uint32_t attended_moniker) {
+DayMoment notice_day_moment(
+    const SpeechSnapshot& snapshot, std::uint32_t attended_moniker,
+    const std::array<std::uint8_t, kDriveCount>& at_attention) {
     DayMoment moment;
     if (snapshot.dead || snapshot.asleep ||
         !has_category(snapshot.attended_category)) {
@@ -75,6 +76,7 @@ DayMoment notice_day_moment(const SpeechSnapshot& snapshot,
     int strength = 0;
     for (std::size_t drive = 0; drive < kDriveCount; ++drive) {
         if (dreamt_drive(drive) && snapshot.drives[drive] >= kDayMomentLevel &&
+            snapshot.drives[drive] >= at_attention[drive] + kDayMomentRise &&
             snapshot.drives[drive] > strength) {
             feeling = static_cast<int>(drive);
             strength = snapshot.drives[drive];

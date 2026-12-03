@@ -986,36 +986,20 @@ void WindowsSpeechWorld::hear_request(
         kSpeechRequestEventFlag | static_cast<std::uint32_t>(slot), 0);
 }
 
-int WindowsSpeechWorld::direction_to(
-    const creatures1::creatures::Creature& from, int category) {
-    // Row 11: the nearest object of the category on about the same level as
-    // `from`, within the native speech range to either side.
-    creatures1::world::WorldRuntime* runtime = document_.world_runtime();
-    if (runtime == nullptr || category < 0) {
+int WindowsSpeechWorld::direction_to_attended(
+    const creatures1::creatures::Creature& from,
+    const creatures1::creatures::Creature& knower) {
+    // Row 11: the object the knower attends to (its motion link), seen
+    // from `from`.
+    const creatures1::objects::Object* target = knower.motion_link();
+    if (target == nullptr) {
         return 0;
     }
     creatures1::objects::Object& self = document_.object_for_creature(
         const_cast<creatures1::creatures::Creature&>(from));
-    const int x = fanout_.source_sound_source_x(self);
-    const int y = fanout_.source_sound_source_y(self);
-    WindowsStimulusSourceHost classifier(document_);
-    int best = 0;
-    int best_distance = 500;
-    for (std::size_t i = 0; i < runtime->object_count(); ++i) {
-        creatures1::objects::Object* object = runtime->object_at(i);
-        if (object == nullptr || object == &self ||
-            static_cast<int>(creatures1::creatures::get_attention_record_index(
-                classifier.classify(*object))) != category) {
-            continue;
-        }
-        const int dx = fanout_.source_sound_source_x(*object) - x;
-        const int dy = fanout_.source_sound_source_y(*object) - y;
-        if (std::abs(dy) < 200 && std::abs(dx) < best_distance && dx != 0) {
-            best_distance = std::abs(dx);
-            best = dx < 0 ? -1 : 1;
-        }
-    }
-    return best;
+    const int dx = fanout_.source_sound_source_x(*target) -
+                   fanout_.source_sound_source_x(self);
+    return dx < 0 ? -1 : dx > 0 ? 1 : 0;
 }
 
 // --- The speech store's files (speech extension rows 9 to 12) --------------
