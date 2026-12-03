@@ -234,6 +234,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A snapshot (`dde: pict`, the Owner's Kit photograph) copies the right
   rows.  (row 66)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
+- A kit that cannot be started is reported with its ProgID and the COM
+  error code when Windows has no text for the error.  CE said only "No
+  error message is available".
 - New DDE queries (LibreCreatures only; CE ignores them): `dde: dcap`
   (which additions the game has), `dde: dend` (a neuron's dendrites) and
   `dde: ecol` (rooms and creatures, for the Ecology Kit).
