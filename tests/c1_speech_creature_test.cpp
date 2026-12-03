@@ -95,6 +95,7 @@ public:
     std::vector<Taught> taught;
     int listeners = 1;
     int attended = -1;                 // the motion link's category
+    const objects::Object* food = nullptr;  // an object classed as food
     speech::SpeechWorld* world = nullptr;  // rows 5 and 6
     const creatures::MultibyteTextApi* text = nullptr;  // row 7
 
@@ -104,7 +105,9 @@ public:
     }
     std::int32_t attention_record_index(
         const objects::Object& object) const override {
-        (void)object;
+        if (food != nullptr && &object == food) {
+            return 6;  // food
+        }
         return 0x24;  // the creature itself: a norn
     }
     void speak_text_with_voice(creatures::Creature&, std::string_view phrase,
@@ -1156,8 +1159,9 @@ public:
     creatures::Creature* creature_by_moniker(std::uint32_t m) override {
         return talk_.creature_by_moniker(m);
     }
-    int direction_to(const creatures::Creature&, int category) override {
-        return category == 6 ? food_side : 0;
+    int direction_to_attended(const creatures::Creature&,
+                              const creatures::Creature& knower) override {
+        return knower.motion_link() != nullptr ? food_side : 0;
     }
 
 private:
@@ -1216,7 +1220,8 @@ void second_page_in_conversation() {
     CHECK(fred_record != nullptr && !fred_record->names.empty() &&
           fred_record->names[0].text == "Bob");
 
-    // Very hungry, Fred asks Bob where food is; Bob tells him which way.
+    // Very hungry, Fred asks Bob where food is.  Bob, looking at nothing,
+    // does not know, and says nothing.
     talk.talk.clear();
     fred_hosts.clear();
     bob_hosts.clear();
@@ -1226,9 +1231,25 @@ void second_page_in_conversation() {
     CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "where food");
     talk.tick += speech::kMinReplyTicks;
     bob.update_speech_urge(bob_hosts);
+    CHECK(bob_hosts.said.empty());
+
+    // Asked again while he looks at a piece of food, Bob tells him which
+    // way it is.
+    objects::Object cheese;
+    bob.skeleton().motion_link = &cheese;
+    bob_hosts.food = &cheese;
+    talk.talk.clear();
+    fred_hosts.clear();
+    fred.speech_state().conversation.has_asked = false;
+    run_until_said(fred, fred_hosts, 1);
+    CHECK_TEXT(fred_hosts.said.empty() ? "" : fred_hosts.said[0], "where food");
+    talk.tick += speech::kMinReplyTicks;
+    bob.update_speech_urge(bob_hosts);
     // (the native default words of the left and right verbs are "west" and
     // "east")
     CHECK_TEXT(bob_hosts.said.empty() ? "" : bob_hosts.said.back(), "food west");
+    bob.skeleton().motion_link = nullptr;
+    bob_hosts.food = nullptr;
 
     // Its sentences say the new words when it has them.
     const AsciiText ascii;
@@ -1406,10 +1427,12 @@ void sleep_talk_in_a_creature() {
     };
     const std::uint32_t phrases_before = fred.speech_state().phrases_said;
 
-    // Awake, Bob frightens it: a moment of its day.  A memory (row 12)
-    // too, a little fainter.
+    // Awake, Bob frightens it: a moment of its day (the fear rose while it
+    // looked at him).  A memory (row 12) too, a little fainter.
+    set_drives(fred, {});
+    run(1);
     set_drives(fred, {{9, 0xa0}});
-    run(5);
+    run(4);
     const std::vector<speech::DayMoment>& day =
         fred.speech_state().sleep_talk.day;
     CHECK(day.size() == 1);

@@ -225,11 +225,12 @@ public:
         (void)speaker;
         (void)words;
     }
-    // Row 11: which way from `from` the nearest object of attention
-    // category `category` is: -1 left, 1 right, 0 none within sight.
-    virtual int direction_to(const Creature& from, int category) {
+    // Row 11: which way from `from` the object `knower` attends to is:
+    // -1 left, 1 right, 0 when it attends to nothing.
+    virtual int direction_to_attended(const Creature& from,
+                                      const Creature& knower) {
         (void)from;
-        (void)category;
+        (void)knower;
         return 0;
     }
 };

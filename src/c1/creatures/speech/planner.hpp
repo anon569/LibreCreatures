@@ -138,15 +138,13 @@ bool trim_question_mark(char* word);
 //   drive is pressing, "no" when not, "what" when the creature hardly knows
 //   the word, so a player can tell whether it was taught.
 // - A command: "what" when it understood none of it (an unknown word or
-//   one it hardly knows), the words it did understand when it understood
-//   part; when it understood all of it, the command back as confirmation
-//   only when `confirm` (the caller makes that rare: players repeat
-//   commands).
+//   one it hardly knows), the words it did understand followed by "what"
+//   when it understood part, nothing when it understood all of it.
 // - Only its name: "yes".
 // "yes", "no" (reward and punishment), "what" (native answers it) and
 // "why" (the Say Need script speaks) get no answer.
 Utterance plan_answer(const SpeechSnapshot& snapshot,
-                      const HeardSentence& heard, bool confirm);
+                      const HeardSentence& heard);
 
 // The text: each word's response word, joined by spaces, words dropped
 // lowest priority first (the later of equals first) until it fits in

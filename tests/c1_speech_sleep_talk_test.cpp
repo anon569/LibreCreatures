@@ -73,61 +73,79 @@ std::string think(const speech::Utterance& planned, const char* bob = "Bob") {
     });
 }
 
+// A moment noticed by a creature whose drives were all 0 when it began to
+// attend the thing.
+speech::DayMoment notice(const speech::SpeechSnapshot& s,
+                         std::uint32_t moniker) {
+    return speech::notice_day_moment(s, moniker, {});
+}
+
 void moments() {
     // Nothing without a strong feeling, nothing attended, or asleep.
     speech::SpeechSnapshot s = awake(kFood);
     s.drives[kHunger] = speech::kDayMomentLevel - 1;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.drives[kHunger] = 0x90;
-    speech::DayMoment m = speech::notice_day_moment(s, 0);
+    speech::DayMoment m = notice(s, 0);
     CHECK(m.category == kFood && m.feeling == static_cast<int>(kHunger) &&
           m.strength == 0x90 && m.moniker == 0);
     s.attended_category = -1;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.attended_category = 0;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.attended_category = kFood;
     s.asleep = true;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.asleep = false;
     s.dead = true;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
 
     // Tired and sleepy are not dreamt of; the strongest other feeling is.
     s = awake(kToy);
     s.drives[kTired] = 0xf0;
     s.drives[kSleepy] = 0xf0;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.drives[kBored] = 0x70;
     s.drives[kPain] = 0x80;
-    m = speech::notice_day_moment(s, 0);
+    m = notice(s, 0);
     CHECK(m.feeling == static_cast<int>(kPain) && m.strength == 0x80);
     // Nor the drives without a real word.
     s = awake(kToy);
     s.drives[13] = 0xf0;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
 
     // A reward is a happy moment, when it beats the feelings.
     s = awake(kToy);
     s.reward = 0x50;
-    m = speech::notice_day_moment(s, 0);
+    m = notice(s, 0);
     CHECK(m.feeling == speech::kHappyFeeling && m.strength == 0x50);
     s.punishment = 0x60;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
     s.punishment = 0;
     s.drives[kBored] = 0x70;
-    CHECK(speech::notice_day_moment(s, 0).feeling ==
+    CHECK(notice(s, 0).feeling ==
           static_cast<int>(kBored));
     s.reinforcement_known = false;
     s.drives[kBored] = 0;
-    CHECK(speech::notice_day_moment(s, 0).strength == 0);
+    CHECK(notice(s, 0).strength == 0);
+
+    // A feeling it already had when it began to attend the thing is not
+    // about the thing: it must have risen by kDayMomentRise since.
+    s = awake(kToy);
+    s.drives[kHunger] = 0xc0;
+    std::array<std::uint8_t, speech::kDriveCount> before{};
+    before[kHunger] = 0xc0 - speech::kDayMomentRise + 1;
+    CHECK(speech::notice_day_moment(s, 0, before).strength == 0);
+    before[kHunger] = 0xc0 - speech::kDayMomentRise;
+    CHECK(speech::notice_day_moment(s, 0, before).feeling ==
+          static_cast<int>(kHunger));
 
     // The creature's moniker only for a creature.
     s = awake(kNorn);
     s.drives[kFear] = 0xa0;
-    CHECK(speech::notice_day_moment(s, 22).moniker == 22);
+    CHECK(notice(s, 22).moniker == 22);
     s.attended_category = kToy;
-    CHECK(speech::notice_day_moment(s, 22).moniker == 0);
+    CHECK(notice(s, 22).moniker == 0);
 }
 
 speech::DayMoment moment(int category, int feeling, std::uint8_t strength,

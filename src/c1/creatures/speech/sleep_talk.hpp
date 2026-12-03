@@ -5,6 +5,7 @@
 #include "snapshot.hpp"
 #include "speech_random.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -31,14 +32,20 @@ constexpr int kHappyFeeling = 16;
 constexpr std::size_t kDayMomentLimit = 4;
 // A drive this strong makes a moment worth dreaming of.
 constexpr std::uint8_t kDayMomentLevel = 0x60;
+// ... when it rose at least this much while the creature attended the
+// thing (a hunger it already had is not about what it looks at).
+constexpr std::uint8_t kDayMomentRise = 0x20;
 // Thoughts in one sleep, at most.
 constexpr std::uint8_t kSleepThoughtLimit = 2;
 
 // The moment of this waking update (strength 0 when there is none): the
-// strongest feeling with a word (pain .. friendly; not tired or sleepy),
-// or a reward, while it attends to something.
-DayMoment notice_day_moment(const SpeechSnapshot& snapshot,
-                            std::uint32_t attended_moniker);
+// strongest feeling with a word (pain .. friendly; not tired or sleepy)
+// that rose by kDayMomentRise or more since it began to attend the thing
+// (`at_attention`: its drives then), or a reward, while it attends to
+// something.
+DayMoment notice_day_moment(
+    const SpeechSnapshot& snapshot, std::uint32_t attended_moniker,
+    const std::array<std::uint8_t, kDriveCount>& at_attention);
 
 // Keeps `moment`: the same one again (same thing, same feeling) keeps the
 // stronger strength; a new one takes a free place, or the place of the
@@ -69,6 +76,8 @@ struct SleepTalkState {
     std::uint8_t thoughts = 0;     // thoughts in this sleep
     bool instinct_thought = false; // it thought of an instinct this sleep
     std::vector<DayMoment> day;    // moments since it last woke
+    const void* attending = nullptr;  // what it attends to (its motion link)
+    std::array<std::uint8_t, kDriveCount> attention_drives{};  // drives then
     std::vector<Memory> dreamt;    // row 12 memories thought this sleep
 };
 

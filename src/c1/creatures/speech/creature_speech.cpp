@@ -567,12 +567,17 @@ bool Creature::listen_to_board(speech::SpeechWorld& world,
             snapshot.extra_words &&
             (speech::is_who_question(sentence) || where >= 0)) {
             // Row 11: asked "who", it says its name; asked "where food",
-            // which way the food is from the one who asked.
+            // which way the food it is looking at is from the one who
+            // asked.  It answers only from what it attends to itself: a
+            // creature that is not looking at such a thing says nothing.
             if (where >= 0) {
-                const Creature* asker = world.creature_by_moniker(sentence.speaker);
-                reply = speech::plan_where_answer(
-                    where, world.direction_to(asker != nullptr ? *asker : *this,
-                                              where));
+                if (snapshot.attended_category == where) {
+                    const Creature* asker =
+                        world.creature_by_moniker(sentence.speaker);
+                    reply = speech::plan_where_answer(
+                        where, world.direction_to_attended(
+                                   asker != nullptr ? *asker : *this, *this));
+                }
             } else {
                 reply = speech::plan_name_answer();
             }
@@ -665,17 +670,10 @@ void Creature::answer_heard_words(const speech::HeardSentence& heard,
         state.phrases_said != phrases_before) {
         return;  // asleep, dead, or it already spoke (echo, "what")
     }
-    if (!state.random_seeded) {
-        state.random.seed(skeleton_.genome_source_filename);
-        state.random_seeded = true;
-    }
-    // Confirming a command it understood: one time in four, as players
-    // repeat commands.
-    const bool confirm = state.random.chance(1, 4);
     const int own = own_category(*this, phrase_host);
     const speech::SpeechSnapshot snapshot = speech::take_speech_snapshot(
         *this, attended_category(*this, phrase_host));
-    speech::Utterance utterance = speech::plan_answer(snapshot, heard, confirm);
+    speech::Utterance utterance = speech::plan_answer(snapshot, heard);
     if (utterance.empty()) {
         return;
     }
@@ -842,8 +840,13 @@ void Creature::update_sleep_talk(CreatureSpeechPhraseHost& phrase_host) {
                 other_moniker = moniker(*other);
             }
         }
+        if (sleep.attending != motion_link()) {
+            sleep.attending = motion_link();
+            sleep.attention_drives = snapshot.drives;
+        }
         speech::keep_day_moment(
-            sleep.day, speech::notice_day_moment(snapshot, other_moniker));
+            sleep.day, speech::notice_day_moment(snapshot, other_moniker,
+                                                 sleep.attention_drives));
     }
     const int pause = speech::urge_cooldown(urge_settings(*this));
     if (!speech::step_sleep_talk(sleep, snapshot.asleep, snapshot.dead, pause,
