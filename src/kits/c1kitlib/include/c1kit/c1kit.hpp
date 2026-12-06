@@ -139,8 +139,9 @@ C1KIT_API bool running_under_wine();
 
 // What COleObjectFactory::UpdateRegistryAll does for a kit run without
 // /Embedding: HKCR\<ProgID>\CLSID, HKCR\CLSID\{clsid}\ProgID and
-// HKCR\CLSID\{clsid}\LocalServer32 = "<exe_path>".  Leaves any existing
-// InprocServer32/InprocHandler32 keys alone.
+// HKCR\CLSID\{clsid}\LocalServer32 = "<exe_path>", quoted because the value
+// is a command line.  Leaves any existing InprocServer32/InprocHandler32 keys
+// alone.
 C1KIT_API bool register_local_server(const KitIdentity& identity,
                                      const char* exe_path);
 

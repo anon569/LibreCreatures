@@ -268,6 +268,12 @@ bool register_local_server(const KitIdentity& identity, const char* exe_path) {
     // and the game then reported "Invalid class string".  Either is enough.
     const std::string prog_id = identity.prog_id;
     const std::string class_key = std::string("CLSID\\") + clsid;
+    // LocalServer32 is a command line, so a path with spaces must be quoted.
+    // Unquoted, Windows tries each space-separated prefix in turn: for
+    // "...\Health Kit.exe" it first runs "...\Health", which in the game
+    // folder is the Health Kit's own shop file, and COM fails with
+    // ERROR_BAD_EXE_FORMAT (0x800700C1).
+    const std::string server_command = std::string("\"") + exe_path + "\"";
     const auto register_under = [&](HKEY root, const std::string& prefix) {
         bool written = set_default_value(root, (prefix + prog_id).c_str(), identity.prog_id);
         written = set_default_value(root, (prefix + prog_id + "\\CLSID").c_str(), clsid) && written;
@@ -275,7 +281,7 @@ bool register_local_server(const KitIdentity& identity, const char* exe_path) {
         written = set_default_value(root, (prefix + class_key + "\\ProgID").c_str(),
                                     identity.prog_id) && written;
         written = set_default_value(root, (prefix + class_key + "\\LocalServer32").c_str(),
-                                    exe_path) && written;
+                                    server_command.c_str()) && written;
         return written;
     };
     const bool per_user = register_under(HKEY_CURRENT_USER, "Software\\Classes\\");
