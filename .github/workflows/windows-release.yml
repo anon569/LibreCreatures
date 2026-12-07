@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         branch: [neorender]
-        arch: [x86, x64]
+        arch: [x86]
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
