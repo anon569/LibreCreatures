@@ -215,6 +215,10 @@ private:
     std::unique_ptr<C1NativeVolumeDialog> dialog_;
 };
 
+// Not native: View > Toolbar size, automatic, normal, double.  Stored as
+// the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
+// change shows from the next start.
+constexpr UINT kToolbarSizeFirst = 32959;
 
 class C1MainFrame final
     : public CFrameWnd,
@@ -352,6 +356,8 @@ protected:
     afx_msg void OnViewToolbar();
 
     afx_msg void OnUpdateViewToolbar(CCmdUI* command_ui);
+    afx_msg void OnToolbarSize(UINT command_id);
+    afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
 
     afx_msg void OnViewStatusBar();
 

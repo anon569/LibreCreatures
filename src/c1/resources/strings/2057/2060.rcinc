@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Make the toolbar twice its size when the display is scaled to 150% or more; from the next start\nAutomatic toolbar size"
+END

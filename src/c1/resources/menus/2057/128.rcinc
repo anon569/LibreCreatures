@@ -58,6 +58,12 @@ BEGIN
     BEGIN
         MENUITEM "&Toolbar", 59392
         MENUITEM "&Status Bar", 59393
+        POPUP "Tool&bar size"
+        BEGIN
+            MENUITEM "&Automatic", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Double", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

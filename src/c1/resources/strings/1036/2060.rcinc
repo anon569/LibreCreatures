@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Doubler la barre d'outils quand l'affichage est mis à l'échelle à 150 % ou plus ; au prochain démarrage\nTaille automatique de la barre d'outils"
+END
