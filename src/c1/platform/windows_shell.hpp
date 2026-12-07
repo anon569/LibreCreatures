@@ -147,6 +147,10 @@ constexpr UINT kWorldSpeedFirst = 32953;
 // View > Developer view > Show rooms, and its tooltip's format string.
 constexpr UINT kShowRooms = 32957;
 constexpr UINT kRoomTipFormat = 32958;
+// Not native: View > Toolbar size, automatic, normal, double.  Stored as
+// the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
+// change shows from the next start.
+constexpr UINT kToolbarSizeFirst = 32959;
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -348,6 +352,8 @@ public:
     afx_msg void OnUpdateShowRooms(CCmdUI* command_ui);
     afx_msg void OnWorldSpeed(UINT command_id);
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
+    afx_msg void OnToolbarSize(UINT command_id);
+    afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();

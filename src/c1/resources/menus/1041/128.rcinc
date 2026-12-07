@@ -75,6 +75,12 @@ BEGIN
             MENUITEM "標準", 32950
             MENUITEM "2倍", 32951
         END
+        POPUP "ツールバーのサイズ"
+        BEGIN
+            MENUITEM "自動", 32959
+            MENUITEM "標準", 32960
+            MENUITEM "2倍", 32961
+        END
         MENUITEM "なめらかな動き", 32952
         POPUP "世界の速さ"
         BEGIN

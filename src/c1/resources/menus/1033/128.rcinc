@@ -76,6 +76,12 @@ BEGIN
             MENUITEM "&Normal", 32950
             MENUITEM "&Double", 32951
         END
+        POPUP "Tool&bar size"
+        BEGIN
+            MENUITEM "&Automatic", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Double", 32961
+        END
         MENUITEM "Smooth &motion", 32952
         POPUP "World &speed"
         BEGIN

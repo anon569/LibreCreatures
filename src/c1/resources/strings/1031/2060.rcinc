@@ -15,4 +15,5 @@ BEGIN
     32956 "Die Welt zehnmal so schnell laufen lassen; Uhr und Alter zählen Weltzeit\nWeltgeschwindigkeit 10x"
     32957 "Jeden Raum der Welt als Umriss zeigen; mit der Maus auf einer Kante erscheint die Nummer des Raums\nRäume zeigen"
     32958 "Raum %d, Typ %u: %d,%d bis %d,%d"
+    32959 "Die Klickleiste ab 150 % Anzeigeskalierung doppelt so groß zeigen; ab dem nächsten Start\nAutomatische Größe der Klickleiste"
 END

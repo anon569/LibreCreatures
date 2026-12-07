@@ -444,6 +444,11 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     // View > Developer view > Show rooms.
     ON_COMMAND(kShowRooms, &C1MainFrame::OnShowRooms)
     ON_UPDATE_COMMAND_UI(kShowRooms, &C1MainFrame::OnUpdateShowRooms)
+    // Not native: View > Toolbar size, 32959-32961.
+    ON_COMMAND_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
+                     &C1MainFrame::OnToolbarSize)
+    ON_UPDATE_COMMAND_UI_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
+                               &C1MainFrame::OnUpdateToolbarSize)
     ON_COMMAND(32804, &C1MainFrame::OnCreateMaleNorn)
     ON_COMMAND(32805, &C1MainFrame::OnCreateFemaleNorn)
     ON_COMMAND(32897, &C1MainFrame::OnMuteCreatureVoices)
@@ -673,7 +678,8 @@ namespace {
 // Windows enlarges the menus and the status bar but leaves the toolbar at
 // its pixel size.  The toolbar enlarges itself instead, by the whole
 // multiple nearest the display scale (125% stays 1x, 150% to 200% are 2x),
-// so every picture pixel stays a sharp square.
+// so every picture pixel stays a sharp square.  View > Toolbar size can
+// fix it at normal or double instead.
 int toolbar_dpi() {
     const HDC screen = ::GetDC(nullptr);
     const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
@@ -683,9 +689,33 @@ int toolbar_dpi() {
     return dpi > 96 ? dpi : 96;
 }
 
-int toolbar_scale() {
+// The ToolbarSize setting: 0 automatic, 1 normal, 2 double.
+std::uint32_t toolbar_size_setting() {
+    std::uint32_t value = 0;
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_READ)) {
+        if (!read_registry_dword(key, "ToolbarSize", value)) {
+            value = 0;
+        }
+        RegCloseKey(key);
+    }
+    return value <= 2 ? value : 0;
+}
+
+int automatic_toolbar_scale() {
     const int scale = (toolbar_dpi() + 48) / 96;
     return scale > 1 ? scale : 1;
+}
+
+// Worked out once: every picture added to the toolbar during the session,
+// kit icons included, has to be the size its image list was made for.
+int toolbar_scale() {
+    static const int scale = [] {
+        const std::uint32_t setting = toolbar_size_setting();
+        return setting == 0 ? automatic_toolbar_scale()
+                            : static_cast<int>(setting);
+    }();
+    return scale;
 }
 
 // A copy of `source` with every pixel repeated `scale` times each way.
@@ -1794,6 +1824,24 @@ void C1MainFrame::OnWorldSpeed(UINT command_id) {
     if (document != nullptr) {
         document->set_world_speed(kWorldSpeeds[command_id - kWorldSpeedFirst]);
     }
+}
+
+void C1MainFrame::OnToolbarSize(UINT command_id) {
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
+        write_registry_dword(key, "ToolbarSize",
+                             static_cast<std::uint32_t>(command_id -
+                                                        kToolbarSizeFirst));
+        RegCloseKey(key);
+    }
+}
+
+void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
+    // Shows the stored choice, which the toolbar takes at the next start.
+    command_ui->SetRadio(command_ui->m_nID - kToolbarSizeFirst ==
+                                 toolbar_size_setting()
+                             ? TRUE
+                             : FALSE);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {

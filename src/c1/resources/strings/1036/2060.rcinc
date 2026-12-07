@@ -15,4 +15,5 @@ BEGIN
     32956 "Faire tourner le monde dix fois plus vite ; l'horloge et les âges comptent le temps du monde\nVitesse du monde 10x"
     32957 "Montrer le contour de chaque pièce du monde ; la souris sur un bord affiche le numéro de la pièce\nAfficher les pièces"
     32958 "Pièce %d, type %u : %d,%d à %d,%d"
+    32959 "Doubler la barre d'outils quand l'affichage est mis à l'échelle à 150 % ou plus ; au prochain démarrage\nTaille automatique de la barre d'outils"
 END

@@ -15,4 +15,5 @@ BEGIN
     32956 "Run the world ten times as fast; its clock and ages count world time\nWorld speed 10x"
     32957 "Outline each room in the world; hold the mouse over an edge to see the room's number\nShow rooms"
     32958 "Room %d, type %u: %d,%d to %d,%d"
+    32959 "Make the toolbar twice its size when the display is scaled to 150% or more; from the next start\nAutomatic toolbar size"
 END

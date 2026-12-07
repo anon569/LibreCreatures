@@ -1,0 +1,5 @@
+STRINGTABLE
+BEGIN
+    32960 "Mostrar la barra de herramientas a su tamaño original; desde el próximo inicio\nBarra normal"
+    32961 "Mostrar la barra de herramientas al doble de tamaño; desde el próximo inicio\nBarra doble"
+END
