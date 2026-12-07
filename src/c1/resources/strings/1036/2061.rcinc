@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32962 "Afficher la vue de la créature deux fois plus grande quand l'affichage est mis à l'échelle à 150 % ou plus\nTaille automatique"
+END

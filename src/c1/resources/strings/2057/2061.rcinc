@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32962 "Show the Creature's view at twice its size when the display is scaled to 150% or more\nAutomatic size"
+END

@@ -72,6 +72,7 @@ BEGIN
         END
         POPUP "ビューウィンドウの大きさ"
         BEGIN
+            MENUITEM "自動", 32962
             MENUITEM "標準", 32950
             MENUITEM "2倍", 32951
         END

@@ -435,6 +435,10 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     // 32947-32949, Creature's view size 32950-32951.
     ON_COMMAND_RANGE(32944, 32951, &C1MainFrame::OnViewScale)
     ON_UPDATE_COMMAND_UI_RANGE(32944, 32951, &C1MainFrame::OnUpdateViewScale)
+    // Creature's view size > Automatic.
+    ON_COMMAND_RANGE(kViewEyeZoomAuto, kViewEyeZoomAuto, &C1MainFrame::OnViewScale)
+    ON_UPDATE_COMMAND_UI_RANGE(kViewEyeZoomAuto, kViewEyeZoomAuto,
+                               &C1MainFrame::OnUpdateViewScale)
     // View > Smooth motion.
     ON_COMMAND(32952, &C1MainFrame::OnSmoothMotion)
     ON_UPDATE_COMMAND_UI(32952, &C1MainFrame::OnUpdateSmoothMotion)
@@ -1609,6 +1613,8 @@ void C1MainFrame::OnViewScale(UINT command_id) {
     } else if (command_id >= kViewEyeZoomFirst &&
                command_id <= kViewEyeZoomFirst + 1) {
         document->set_eye_view_zoom(static_cast<int>(command_id - kViewEyeZoomFirst) + 1);
+    } else if (command_id == kViewEyeZoomAuto) {
+        document->set_eye_view_zoom(0);
     }
 }
 
@@ -1629,8 +1635,10 @@ void C1MainFrame::OnUpdateViewScale(CCmdUI* command_ui) {
         selected = static_cast<UINT>(document->max_image_detail()) ==
                    id - kViewDetailFirst;
     } else if (id >= kViewEyeZoomFirst && id <= kViewEyeZoomFirst + 1) {
-        selected = static_cast<UINT>(document->eye_view_zoom()) ==
+        selected = static_cast<UINT>(document->eye_view_zoom_setting()) ==
                    id - kViewEyeZoomFirst + 1;
+    } else if (id == kViewEyeZoomAuto) {
+        selected = document->eye_view_zoom_setting() == 0;
     }
     command_ui->SetRadio(selected ? TRUE : FALSE);
 }

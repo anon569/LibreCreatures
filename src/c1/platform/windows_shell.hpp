@@ -140,6 +140,9 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
+// Creature's view size > Automatic: double when the display is scaled to
+// 150% or more, normal below.
+constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
 // world clock, ages and timers all run that much faster with it.
@@ -1495,7 +1498,9 @@ public:
     }
     void set_max_image_detail(creatures1::display::ImageTier tier);
     int eye_view_zoom() const { return sdl_view_ != nullptr ? eye_view_zoom_ : 1; }
-    void set_eye_view_zoom(int zoom);
+    // The EyeViewZoom setting: 0 automatic, 1 normal, 2 double.
+    int eye_view_zoom_setting() const { return eye_view_zoom_setting_; }
+    void set_eye_view_zoom(int setting);
     // View > Smooth motion: SDL frames between ticks glide the view and
     // every sprite from where the last tick found them to where it left
     // them, so the world is drawn one tick behind.  Setting SmoothMotion.
@@ -1730,6 +1735,7 @@ private:
     bool sdl_frame_posted_ = false;
     WorldZoom world_zoom_ = WorldZoom::one;
     int eye_view_zoom_ = 1;
+    int eye_view_zoom_setting_ = 1;
     std::array<creatures1::display::FrameColour, 256> frame_palette_{};
     bool frame_palette_valid_ = false;
     creatures1::display::ImageTier max_image_detail_ =

@@ -308,7 +308,8 @@ are fixed.
   `Renderer` setting (or `C1_RENDERER=gdi`) goes back to the 8-bit GDI
   drawing.
 - **View menu:** Zoom (1x, 2x, scale world height to window), Maximum
-  detail (SPR, S32, @2x S32) and Creature's view size (normal, double).
+  detail (SPR, S32, @2x S32) and Creature's view size (automatic, normal,
+  double; automatic is double from 150% display scaling).
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.
@@ -327,7 +328,7 @@ In `HKCU\Software\Gameware Development\Creatures 1\1.0`.  CE ignores them.
 | `Maximised` | both | The game window was maximised when it closed. |
 | `ExtendedBrainGrid` | both | 1: lobes may use the 208 x 208 grid.  Off by default. |
 | `Zoom` | neorender | View > Zoom. |
-| `EyeViewZoom` | neorender | View > Creature's view size. |
+| `EyeViewZoom` | neorender | View > Creature's view size: 0 automatic, 1 normal, 2 double. |
 | `MaxImageDetail` | neorender | View > Maximum detail. |
 | `SmoothMotion` | neorender | View > Smooth motion. |
 | `WorldSpeed` | neorender | View > World speed. |
