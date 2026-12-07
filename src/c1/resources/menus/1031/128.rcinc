@@ -75,6 +75,12 @@ BEGIN
             MENUITEM "&Normal", 32950
             MENUITEM "&Doppelt", 32951
         END
+        POPUP "Größe der &Klickleiste"
+        BEGIN
+            MENUITEM "&Automatisch", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Doppelt", 32961
+        END
         MENUITEM "&Flüssige Bewegung", 32952
         POPUP "&Weltgeschwindigkeit"
         BEGIN

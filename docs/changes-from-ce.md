@@ -225,7 +225,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   enlarged by the whole multiple nearest the display scale (150% to 200%
   double them), with every pixel kept sharp, and the creature selector's
   text and box grow with them.  CE left the toolbar at its 96 DPI size
-  while the menus and status bar grew.
+  while the menus and status bar grew.  View > Toolbar size (automatic,
+  normal, double) chooses the size instead; it applies from the next start.
 
 ### Kit protocol (in the game)
 
@@ -334,6 +335,7 @@ In `HKCU\Software\Gameware Development\Creatures 1\1.0`.  CE ignores them.
 | --- | --- | --- |
 | `Maximised` | both | The game window was maximised when it closed. |
 | `ExtendedBrainGrid` | both | 1: lobes may use the 208 x 208 grid.  Off by default. |
+| `ToolbarSize` | both | View > Toolbar size: 0 automatic, 1 normal, 2 double. |
 | `Zoom` | neorender | View > Zoom. |
 | `EyeViewZoom` | neorender | View > Creature's view size. |
 | `MaxImageDetail` | neorender | View > Maximum detail. |
