@@ -1,5 +1,6 @@
 #include "skeleton.hpp"
 #include "../common/compat.hpp"
+#include "../common/fix_catalog.hpp"
 
 #include <algorithm>
 #include <array>
@@ -990,8 +991,9 @@ bool Skeleton::motion_target_is_within_reach() const {
     // margin the food and drink the stock world sets on the tables, the
     // stove, the shelves and the lemon tree stay within reach of a creature
     // of any life stage; only the hootch on top of the pianola, over an
-    // adult's head, is left to adolescents and adults.
-    constexpr int kReachAboveSprite = 0x12;
+    // adult's head, is left to adolescents and adults.  LibreFixes offers
+    // two other margins: none (strict; then even an adult misses that
+    // hootch) and two rows (generous; then every life stage reaches it).
     if (motion_link == nullptr ||
         motion_link->bounds_reference_object() == this) {
         return true;
@@ -1000,7 +1002,18 @@ bool Skeleton::motion_target_is_within_reach() const {
     if (!motion_link->get_bounds(&target_bounds)) {
         return true;
     }
-    return target_bounds.max_y >= sprite_bounds.min_y - kReachAboveSprite;
+    int reach_above_sprite = 0x12;
+    switch (common::compat_choice(93)) {
+    case common::kReachStrict:
+        reach_above_sprite = 0;
+        break;
+    case common::kReachGenerous:
+        reach_above_sprite = 0x24;
+        break;
+    default:
+        break;
+    }
+    return target_bounds.max_y >= sprite_bounds.min_y - reach_above_sprite;
 }
 
 bool Skeleton::body_sprites_are_stale(std::string_view image_directory,

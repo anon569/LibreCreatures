@@ -103,7 +103,14 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   pushes or eats only what it can reach.  It still walks under an object
   above it and reaches up, but gives up when the object is more than 18
   pixels above its stretched hands, as Creatures 2 does; CE let it take
-  the object from any height.  (row 93)
+  the object from any height.  The same goes for toys, other creatures
+  and anything else it reaches for; a toy flying or bouncing high above it
+  is out of reach until it comes down, and food held in the hand is taken
+  out of it only when held low enough.  The reach is measured from the
+  creature's own body, so a baby reaches less high than an adult: in the
+  stock world only the hootch on top of the pianola is out of reach for
+  babies and children.  Options > LibreFixes can make the margin none
+  (strict) or 36 pixels (generous) instead.  (row 93)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
