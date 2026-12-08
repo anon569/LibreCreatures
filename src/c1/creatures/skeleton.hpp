@@ -239,6 +239,9 @@ public:
     std::uint32_t select_target_pose_for_motion(bool force_interaction_pose);
     std::uint32_t select_target_pose_for_motion_guarded(
         bool force_interaction_pose);
+    // True when the creature, as it stands now, reaches up to the object it
+    // is aiming at (original-bugs.md row 93).
+    bool motion_target_is_within_reach() const;
     // True when the creature's generated <moniker>.spr disagrees with the
     // gallery built from its genome, which is native's cue to write the file
     // again (ValidateBodySprites @00408080).  A file that cannot be opened at

@@ -134,6 +134,9 @@
 #ifndef LC_FIX_88
 #define LC_FIX_88 LC_FIX_DEFAULT  // angry face when Anger is the strongest drive, past its upper threshold
 #endif
+#ifndef LC_FIX_93
+#define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
