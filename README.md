@@ -55,6 +55,8 @@ every fix can be switched off to get the original behaviour back:
 - **Options > LibreFixes** in the game lists the switchable fixes, with
   `librefixes.ini` beside `Creatures.exe` keeping the choices. Some are on
   by default, some off, and some (crash guards, data repairs) always on.
+  A fix that can run more than one way shows its choices under the list
+  when selected (row 93: how far above themselves creatures reach).
 - The environment variable `C1_NATIVE_ROWS` overrides the file for one run
   (`all`, or a comma list of row numbers), which the test tooling uses.
 - A build with `-DLC_NATIVE_MODE=ON` compiles every switchable fix out.
