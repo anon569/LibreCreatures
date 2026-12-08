@@ -28,12 +28,36 @@ enum class FixTier {
     default_on,   // a good idea by default; still a player's call
 };
 
+// One way a row's fix can run, for a row that offers more than one
+// (compat_choice()).  `value` is what librefixes.ini stores for the row
+// while it is on: 1 is always the recommended way, the one a row starts
+// with, so a plain "Row<N>=1" keeps meaning "the fix".  The LibreFixes
+// window lists a row's choices in catalog order, each as one line:
+// `name` (marked recommended for value 1), then `description`.
+struct FixChoice {
+    int value;
+    const char* name;
+    const char* description;
+};
+
 struct FixCatalogEntry {
     int row;
     const char* label;     // one line, from compat.hpp's own comment
     const char* category;  // compat.hpp's section grouping
     FixTier tier;
+    // Only for a row with choices: the question the choices answer, and
+    // the choices themselves.  Most rows are plain on/off and leave these
+    // empty.
+    const char* choice_caption = nullptr;
+    const FixChoice* choices = nullptr;
+    std::size_t choice_count = 0;
 };
+
+// Row 93's choices (FixChoice::value): how far above its raised hands a
+// creature still reaches an object.
+constexpr int kReachNormal = 1;
+constexpr int kReachStrict = 2;
+constexpr int kReachGenerous = 3;
 
 // Whether `tier`'s row starts fixed (on) in a fresh librefixes.ini, or after
 // Reset to recommended.
@@ -47,5 +71,8 @@ extern const std::size_t kFixCatalogSize;
 
 // nullptr if `row` is not a catalog entry (a guard row, or not a row at all).
 const FixCatalogEntry* find_fix_catalog_entry(int row);
+
+// The choice of `entry` stored as `value`; nullptr if it has none such.
+const FixChoice* find_fix_choice(const FixCatalogEntry& entry, int value);
 
 }  // namespace creatures1::common

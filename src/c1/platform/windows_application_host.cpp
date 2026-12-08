@@ -458,7 +458,10 @@ void write_fix_config(const std::string& path) {
     }
     file << "; librefixes.ini -- LibreCreatures' switchable fixes for "
             "defects in the original game.\n"
-            "; 1 runs the fix, 0 runs the original (native) behaviour.\n"
+            "; 1 runs the fix, 0 runs the original (native) behaviour.  A "
+            "row whose fix can\n"
+            "; run more than one way lists the numbers it takes; 1 is the "
+            "recommended way.\n"
             "; Options > LibreFixes in the game changes these and rewrites "
             "this file; so does\n"
             "; hand-editing it and restarting.  docs/original-bugs.md has "
@@ -472,15 +475,29 @@ void write_fix_config(const std::string& path) {
             creatures1::common::kFixCatalog[i];
         file << "; " << entry.row << ": " << entry.label << " ("
              << entry.category << ")\n";
+        // A row with choices stores the one in use instead of 1, and says
+        // what each number means.
+        for (std::size_t c = 0; c < entry.choice_count; ++c) {
+            file << ";   " << entry.choices[c].value << " = "
+                 << entry.choices[c].name << ": "
+                 << entry.choices[c].description << "\n";
+        }
+        const bool fixed = creatures1::common::compat_fixed(entry.row);
         file << "Row" << entry.row << "="
-             << (creatures1::common::compat_fixed(entry.row) ? 1 : 0) << "\n";
+             << (!fixed ? 0
+                 : entry.choice_count > 0
+                     ? creatures1::common::compat_choice(entry.row)
+                     : 1)
+             << "\n";
     }
 }
 
 namespace {
 
-// "Row<N>=<0|1>"; everything else (comments, the section header, a row this
-// build's catalog does not have) is ignored.
+// "Row<N>=<0|1>", or for a row with choices "Row<N>=<0|choice>" (a number
+// that is not one of its choices runs the recommended one); everything else
+// (comments, the section header, a row this build's catalog does not have)
+// is ignored.
 void read_fix_config(const std::string& path, std::vector<bool>& seen) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -501,8 +518,13 @@ void read_fix_config(const std::string& path, std::vector<bool>& seen) {
         if (entry == nullptr) {
             continue;
         }
-        const bool fixed = std::atoi(line.c_str() + equals + 1) != 0;
-        creatures1::common::set_compat_fixed(row, fixed);
+        const int value = std::atoi(line.c_str() + equals + 1);
+        creatures1::common::set_compat_fixed(row, value != 0);
+        if (entry->choice_count > 0) {
+            const bool known =
+                creatures1::common::find_fix_choice(*entry, value) != nullptr;
+            creatures1::common::set_compat_choice(row, known ? value : 1);
+        }
         seen[static_cast<std::size_t>(row)] = true;
     }
 }
