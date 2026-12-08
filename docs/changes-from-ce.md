@@ -99,6 +99,11 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   drive is Anger, past its upper threshold, shows the head's angry face,
   which CE never shows.  The world saves the face as sad, so CE loads it
   unchanged.  (row 88)
+- With LibreFixes row 93 on (it is off by default), a creature gets,
+  pushes or eats only what it can reach.  It still walks under an object
+  above it and reaches up, but gives up when the object is more than 18
+  pixels above its stretched hands, as Creatures 2 does; CE let it take
+  the object from any height.  (row 93)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
