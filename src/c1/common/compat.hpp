@@ -265,6 +265,12 @@ namespace creatures1::common {
 // this; LC_FIX(row) is LC_FIX_##row's compile-time value there instead.
 bool compat_fixed(int row);
 
+// For a row whose fix can run more than one way (fix_catalog.hpp's
+// FixChoice): which way, as the choice's value.  1, the recommended way,
+// unless the player picked another; always 1 outside the runtime build.
+// Only meaningful while LC_FIX(row) is on.
+int compat_choice(int row);
+
 // The rows running native, for logs: "none", or "all" / a row list.
 std::string compat_summary();
 
@@ -283,6 +289,10 @@ std::string compat_summary();
 // the dialog can read starting values from it too.
 #if defined(LC_COMPAT_RUNTIME)
 void set_compat_fixed(int row, bool fixed);
+
+// The way `row`'s fix runs from now on (compat_choice()); a value outside
+// 1..255 is ignored.  Like set_compat_fixed, live, no restart.
+void set_compat_choice(int row, int value);
 
 // C1_NATIVE_ROWS again, over whatever librefixes.ini set: the lab's per-game
 // switch wins over the player's file, locked rows included.  Call it after

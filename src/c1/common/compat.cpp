@@ -1,5 +1,6 @@
 #include "compat.hpp"
 
+#include <array>
 #include <bitset>
 #include <cstdlib>
 #include <cstring>
@@ -55,7 +56,22 @@ NativeRows& native_rows() {
     return value;
 }
 
+// A row's choice (fix_catalog.hpp's FixChoice::value); 0 means never set,
+// which reads as 1, the recommended one.
+std::array<unsigned char, kRowLimit>& row_choices() {
+    static std::array<unsigned char, kRowLimit> value{};
+    return value;
+}
+
 } // namespace
+
+int compat_choice(int row) {
+    if (row <= 0 || row >= kRowLimit) {
+        return 1;
+    }
+    const int value = row_choices()[static_cast<std::size_t>(row)];
+    return value == 0 ? 1 : value;
+}
 
 bool compat_fixed(int row) {
     return row <= 0 || row >= kRowLimit ||
@@ -68,6 +84,14 @@ void set_compat_fixed(int row, bool fixed) {
         return;
     }
     native_rows().rows.set(static_cast<std::size_t>(row), !fixed);
+}
+
+void set_compat_choice(int row, int value) {
+    if (row <= 0 || row >= kRowLimit || value < 1 || value > 255) {
+        return;
+    }
+    row_choices()[static_cast<std::size_t>(row)] =
+        static_cast<unsigned char>(value);
 }
 
 void apply_native_rows_override() {

@@ -9,7 +9,10 @@
 
 #include <afxcmn.h>
 
+#include <algorithm>
+#include <array>
 #include <chrono>
+#include <map>
 #include <vector>
 
 namespace creatures1::platform {
@@ -18,13 +21,20 @@ namespace {
 constexpr UINT kControlList = 1001;
 constexpr UINT kControlReset = 1002;
 constexpr UINT kControlNote = 1003;
+constexpr UINT kControlChoiceCaption = 1004;
+// kControlChoiceFirst + i is the i-th choice's radio button.
+constexpr UINT kControlChoiceFirst = 1010;
+constexpr std::size_t kMaxChoices = 4;
 
-constexpr int kWidth = 340;
-constexpr int kHeight = 240;
+constexpr int kWidth = 400;
+constexpr int kHeight = 290;
 constexpr int kMargin = 7;
 constexpr int kButtonWidth = 60;
 constexpr int kButtonHeight = 14;
 constexpr int kResetButtonWidth = 110;
+constexpr int kChoiceLineHeight = 11;
+constexpr int kChoiceIndent = 8;
+constexpr int kChoiceGap = 4;
 
 // Checked/unchecked through CListCtrl's own item-state API (no listview
 // macro header needed beyond afxcmn.h, which the whole project already
@@ -36,6 +46,34 @@ void set_row_checked(CListCtrl& list, int index, bool checked) {
 
 bool row_checked(CListCtrl& list, int index) {
     return ((list.GetItemState(index, LVIS_STATEIMAGEMASK) >> 12) - 1) == 1;
+}
+
+// "Category: label", "(always on)" after a locked row and, while a row with
+// choices is checked, the name of the choice it runs.
+CString row_text(const creatures1::common::FixCatalogEntry& entry,
+                 bool checked, int choice) {
+    CString text;
+    text.Format(_T("%hs: %hs"), entry.category, entry.label);
+    if (entry.tier == creatures1::common::FixTier::locked) {
+        text += _T(" (always on)");
+    } else if (checked) {
+        if (const creatures1::common::FixChoice* found =
+                creatures1::common::find_fix_choice(entry, choice)) {
+            CString name;
+            name.Format(_T(" (%hs)"), found->name);
+            text += name;
+        }
+    }
+    return text;
+}
+
+// One radio button's text: "Name (recommended): description".
+CString choice_text(const creatures1::common::FixChoice& choice) {
+    CString text;
+    text.Format(_T("%hs%s: %hs"), choice.name,
+                choice.value == 1 ? _T(" (recommended)") : _T(""),
+                choice.description);
+    return text;
 }
 
 // An empty frame; OnInitDialog makes the controls, as windows_error_dialog
@@ -137,26 +175,53 @@ protected:
         // repaints on every single InsertItem, turning 62 rows into tens of
         // milliseconds (measured: ~80ms) every time this dialog opens.
         list_.SetRedraw(FALSE);
+        populating_ = true;
         for (std::size_t i = 0; i < creatures1::common::kFixCatalogSize; ++i) {
             const creatures1::common::FixCatalogEntry& entry =
                 creatures1::common::kFixCatalog[i];
-            CString text;
-            if (entry.tier == creatures1::common::FixTier::locked) {
-                text.Format(_T("%hs: %hs (always on)"), entry.category,
-                           entry.label);
-            } else {
-                text.Format(_T("%hs: %hs"), entry.category, entry.label);
+            const bool fixed = creatures1::common::compat_fixed(entry.row);
+            if (entry.choice_count > 0) {
+                choices_[entry.row] =
+                    creatures1::common::compat_choice(entry.row);
+                max_choices_ = (std::max)(max_choices_, entry.choice_count);
             }
             const int index = list_.InsertItem(
-                static_cast<int>(i), text);
+                static_cast<int>(i),
+                row_text(entry, fixed, pending_choice(entry.row)));
             list_.SetItemData(index, static_cast<DWORD_PTR>(entry.row));
-            set_row_checked(list_, index,
-                            creatures1::common::compat_fixed(entry.row));
+            set_row_checked(list_, index, fixed);
         }
+        populating_ = false;
         list_.SetRedraw(TRUE);
+        if (max_choices_ > kMaxChoices) {
+            max_choices_ = kMaxChoices;
+        }
+
+        // Under the list: the selected row's choices, if it has any.  The
+        // space is kept whichever row is selected, so the list does not
+        // jump under the mouse.  The buttons are one radio group (WS_GROUP
+        // on the first, and on Reset after the last), so the arrow keys move
+        // the choice; refresh_choices makes the checked one the tab stop.
+        choice_caption_.Create(_T(""), WS_CHILD | SS_LEFT | SS_ENDELLIPSIS,
+                               CRect(), this, kControlChoiceCaption);
+        choice_caption_.SetFont(font);
+        for (std::size_t i = 0; i < max_choices_; ++i) {
+            choice_buttons_[i].Create(
+                _T(""), WS_CHILD | BS_AUTORADIOBUTTON | (i == 0 ? WS_GROUP : 0),
+                CRect(), this, kControlChoiceFirst + static_cast<UINT>(i));
+            choice_buttons_[i].SetFont(font);
+        }
+        CRect choice_rect(0, 0, kChoiceIndent, kChoiceLineHeight);
+        MapDialogRect(&choice_rect);
+        choice_indent_px_ = choice_rect.Width();
+        choice_line_px_ = choice_rect.Height();
+        CRect gap_rect(0, 0, 0, kChoiceGap);
+        MapDialogRect(&gap_rect);
+        choice_gap_px_ = gap_rect.Height();
 
         reset_.Create(_T("Reset to recommended"),
-                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                      WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_GROUP |
+                          BS_PUSHBUTTON,
                       CRect(), this, kControlReset);
         reset_.SetFont(font);
 
@@ -169,6 +234,8 @@ protected:
                                  BS_DEFPUSHBUTTON,
                    CRect(), this, IDOK);
         ok_.SetFont(font);
+
+        widen_for_choices(font);
 
         CRect client;
         GetClientRect(&client);
@@ -196,8 +263,28 @@ protected:
         note_.MoveWindow(margin_px_, margin_px_, width - margin_px_ * 2,
                          note_height_px_);
         const int list_top = margin_px_ + note_height_px_ + margin_px_ / 2;
+        // The caption line and one line per choice, when any row has them.
+        const int choices_height =
+            max_choices_ == 0
+                ? 0
+                : choice_line_px_ * static_cast<int>(max_choices_ + 1) +
+                      choice_gap_px_ * 2;
+        const int list_bottom = buttons_top - margin_px_ - choices_height;
         list_.MoveWindow(margin_px_, list_top, width - margin_px_ * 2,
-                         buttons_top - margin_px_ - list_top);
+                         list_bottom - list_top);
+        if (max_choices_ > 0) {
+            int top = list_bottom + choice_gap_px_;
+            choice_caption_.MoveWindow(margin_px_, top,
+                                       width - margin_px_ * 2,
+                                       choice_line_px_);
+            for (std::size_t i = 0; i < max_choices_; ++i) {
+                top += choice_line_px_;
+                choice_buttons_[i].MoveWindow(
+                    margin_px_ + choice_indent_px_, top,
+                    width - margin_px_ * 2 - choice_indent_px_,
+                    choice_line_px_);
+            }
+        }
         CRect list_client;
         list_.GetClientRect(&list_client);
         list_.SetColumnWidth(0, list_client.Width());
@@ -230,11 +317,48 @@ protected:
             const creatures1::common::FixCatalogEntry* entry =
                 creatures1::common::find_fix_catalog_entry(row);
             if (entry != nullptr) {
+                if (entry->choice_count > 0) {
+                    choices_[row] = 1;
+                }
                 set_row_checked(
                     list_, index,
                     creatures1::common::fix_tier_default_fixed(entry->tier));
+                refresh_row(index);
             }
         }
+        refresh_choices();
+    }
+
+    // A checkbox ticked or cleared, or another row selected: the row's own
+    // text and the choices under the list follow.
+    afx_msg void OnListItemChanged(NMHDR* header, LRESULT* result) {
+        *result = 0;
+        const auto* view = reinterpret_cast<NMLISTVIEW*>(header);
+        if (populating_ || (view->uChanged & LVIF_STATE) == 0 ||
+            view->iItem < 0) {
+            return;
+        }
+        if (((view->uNewState ^ view->uOldState) & LVIS_STATEIMAGEMASK) != 0) {
+            refresh_row(view->iItem);
+        }
+        refresh_choices();
+    }
+
+    afx_msg void OnChoiceClicked(UINT id) {
+        const int index = selected_index();
+        if (index < 0) {
+            return;
+        }
+        const int row = static_cast<int>(list_.GetItemData(index));
+        const creatures1::common::FixCatalogEntry* entry =
+            creatures1::common::find_fix_catalog_entry(row);
+        const std::size_t choice = id - kControlChoiceFirst;
+        if (entry == nullptr || choice >= entry->choice_count) {
+            return;
+        }
+        choices_[row] = entry->choices[choice].value;
+        refresh_row(index);
+        refresh_choices();
     }
 
     // A locked row's checkbox cannot be unchecked: veto any state-image
@@ -305,6 +429,12 @@ protected:
                 creatures1::common::set_compat_fixed(row, checked);
                 changed = true;
             }
+            if (entry != nullptr && entry->choice_count > 0 &&
+                pending_choice(row) !=
+                    creatures1::common::compat_choice(row)) {
+                creatures1::common::set_compat_choice(row, pending_choice(row));
+                changed = true;
+            }
         }
         if (changed) {
             write_fix_config(fix_config_path());
@@ -315,9 +445,111 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // The choice the window shows for `row`, applied on OK.
+    int pending_choice(int row) const {
+        const auto found = choices_.find(row);
+        return found == choices_.end() ? 1 : found->second;
+    }
+
+    int selected_index() {
+        POSITION position = list_.GetFirstSelectedItemPosition();
+        return position == nullptr ? -1 : list_.GetNextSelectedItem(position);
+    }
+
+    void refresh_row(int index) {
+        const int row = static_cast<int>(list_.GetItemData(index));
+        const creatures1::common::FixCatalogEntry* entry =
+            creatures1::common::find_fix_catalog_entry(row);
+        if (entry != nullptr) {
+            list_.SetItemText(index, 0,
+                              row_text(*entry, row_checked(list_, index),
+                                       pending_choice(row)));
+        }
+    }
+
+    // Wider than the template if the longest choice line would not fit:
+    // each choice is one line, so it is never cut short.
+    void widen_for_choices(CFont* font) {
+        if (max_choices_ == 0) {
+            return;
+        }
+        CClientDC dc(this);
+        CFont* old_font = dc.SelectObject(font);
+        int widest = 0;
+        for (std::size_t i = 0; i < creatures1::common::kFixCatalogSize; ++i) {
+            const creatures1::common::FixCatalogEntry& entry =
+                creatures1::common::kFixCatalog[i];
+            for (std::size_t c = 0; c < entry.choice_count; ++c) {
+                const CSize size =
+                    dc.GetTextExtent(choice_text(entry.choices[c]));
+                widest = (std::max)(widest, static_cast<int>(size.cx));
+            }
+        }
+        dc.SelectObject(old_font);
+        // The radio circle and the gap after it, with room to spare.
+        const int needed = margin_px_ * 2 + choice_indent_px_ + widest +
+                           ::GetSystemMetrics(SM_CXMENUCHECK) * 2;
+        CRect client;
+        GetClientRect(&client);
+        if (needed <= client.Width()) {
+            return;
+        }
+        CRect window;
+        GetWindowRect(&window);
+        SetWindowPos(nullptr, 0, 0,
+                     window.Width() + needed - client.Width(),
+                     window.Height(),
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        CenterWindow();
+    }
+
+    // Shows the selected row's choices, the one it runs marked; greyed while
+    // the row is off, since its choice only matters once it is on.  A row
+    // without choices leaves the space empty.
+    void refresh_choices() {
+        if (max_choices_ == 0 ||
+            !::IsWindow(choice_caption_.GetSafeHwnd())) {
+            return;
+        }
+        const int index = selected_index();
+        const creatures1::common::FixCatalogEntry* entry =
+            index < 0 ? nullptr
+                      : creatures1::common::find_fix_catalog_entry(
+                            static_cast<int>(list_.GetItemData(index)));
+        const bool has_choices = entry != nullptr && entry->choice_count > 0;
+        const bool enabled = has_choices && row_checked(list_, index);
+        if (has_choices) {
+            choice_caption_.SetWindowText(CString(entry->choice_caption));
+        }
+        choice_caption_.ShowWindow(has_choices ? SW_SHOW : SW_HIDE);
+        choice_caption_.EnableWindow(enabled);
+        for (std::size_t i = 0; i < max_choices_; ++i) {
+            CButton& button = choice_buttons_[i];
+            const bool used = has_choices && i < entry->choice_count;
+            const bool checked =
+                used && entry->choices[i].value == pending_choice(entry->row);
+            if (used) {
+                button.SetWindowText(choice_text(entry->choices[i]));
+                button.SetCheck(checked ? BST_CHECKED : BST_UNCHECKED);
+            }
+            button.ModifyStyle(checked ? 0 : WS_TABSTOP,
+                               checked ? WS_TABSTOP : 0);
+            button.ShowWindow(used ? SW_SHOW : SW_HIDE);
+            button.EnableWindow(used && enabled);
+        }
+    }
+
     CWnd* parent_;
     CStatic note_;
     CListCtrl list_;
+    CStatic choice_caption_;
+    std::array<CButton, kMaxChoices> choice_buttons_;
+    std::map<int, int> choices_;  // row -> choice, for rows with choices
+    std::size_t max_choices_ = 0;
+    int choice_indent_px_ = 0;
+    int choice_line_px_ = 0;
+    int choice_gap_px_ = 0;
+    bool populating_ = false;
     CButton reset_;
     CButton cancel_;
     CButton ok_;
@@ -333,6 +565,10 @@ BEGIN_MESSAGE_MAP(FixesDialog, CDialog)
     ON_BN_CLICKED(kControlReset, &FixesDialog::OnReset)
     ON_NOTIFY(LVN_ITEMCHANGING, kControlList, &FixesDialog::OnListItemChanging)
     ON_NOTIFY(NM_CUSTOMDRAW, kControlList, &FixesDialog::OnListCustomDraw)
+    ON_NOTIFY(LVN_ITEMCHANGED, kControlList, &FixesDialog::OnListItemChanged)
+    ON_CONTROL_RANGE(BN_CLICKED, kControlChoiceFirst,
+                     kControlChoiceFirst + kMaxChoices - 1,
+                     &FixesDialog::OnChoiceClicked)
     ON_WM_SIZE()
     ON_WM_GETMINMAXINFO()
 END_MESSAGE_MAP()
