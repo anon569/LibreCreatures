@@ -41,6 +41,14 @@ namespace {
 // moving, sets the timer and ends; the timer docks the boat at x 7170
 // (paddling right) or x 6395 (paddling left) with the trip's old arrival
 // steps, then after 300 ticks sends it back, as the trips did.
+//
+// Shower (2 12 1 9): the timer's touch stimulus gives chemical 21, Hotness
+// Increase, beside Coldness, Tiredness and Need for Pleasure Decrease.  The
+// game's other temperature remedy, Gentian (2 4 13), gives 37, Hotness
+// Decrease, with Coldness Decrease.  In the stock genomes Hotness Increase
+// becomes Hotness and Punishment, so a creature under the running shower
+// heats to the top of the drive and is punished for it.  The fix gives 37;
+// the rest of the stimulus is unchanged.
 constexpr StockScriptFix kStockScriptFixes[] = {
     {69, 4, 0, 0, 21,
      "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
@@ -123,6 +131,9 @@ constexpr StockScriptFix kStockScriptFixes[] = {
      "part 1 pose 0,setv xvec 0,setv yvec 0,setv actv 0,dpas,"
      "setv obv0 0,tick 300,endi,stop,endi,tick 0,doif obv0 lt 2,"
      "mesg writ targ obv0,endi,endm"},
+    {92, 2, 12, 1, 9,
+     "stim tact 0 255 0 0 21 10 36 10 38 10 34 10,endm",
+     "stim tact 0 255 0 0 37 10 36 10 38 10 34 10,endm"},
 };
 
 } // namespace
@@ -143,6 +154,8 @@ bool stock_script_row_fixed(int row) {
         return LC_FIX(71);
     case 72:
         return LC_FIX(72);
+    case 92:
+        return LC_FIX(92);
     default:
         return false;
     }
