@@ -76,8 +76,9 @@ CXXFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=0 \
     scripts/run-portable-tests.sh
 ```
 
-The script compiles the engine sources (skipping platform sources that need
-Win32), links each test in `tests/` against them, builds the header-only kit
+The script compiles the engine sources outside `src/c1/platform/` plus the
+platform sources it lists as portable (add a new portable platform source
+to that list), links each test in `tests/` against them, builds the header-only kit
 tests, runs everything and exits non-zero if any test fails.
 
 ## Supplying game data
