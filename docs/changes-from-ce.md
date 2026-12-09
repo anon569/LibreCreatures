@@ -222,8 +222,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   refused with the reason, instead of the two saving over each other.
 - A maximised window is restored maximised.
 - Above 100% display scaling, the toolbar's pictures and buttons are
-  enlarged by the whole multiple nearest the display scale (150% to 200%
-  double them), with every pixel kept sharp, and the creature selector's
+  enlarged by the whole multiple nearest the display scale (doubled from
+  150%, tripled from 250%), with every pixel kept sharp, and the creature selector's
   text and box grow with them.  CE left the toolbar at its 96 DPI size
   while the menus and status bar grew.  View > Toolbar size (automatic,
   normal, double) chooses the size instead; it applies from the next start.
