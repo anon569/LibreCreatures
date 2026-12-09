@@ -15,4 +15,5 @@ BEGIN
     32956 "Hacer funcionar el mundo diez veces más rápido; el reloj y las edades cuentan el tiempo del mundo\nVelocidad del mundo 10x"
     32957 "Mostrar el contorno de cada habitación del mundo; con el ratón sobre un borde aparece el número de la habitación\nMostrar habitaciones"
     32958 "Habitación %d, tipo %u: de %d,%d a %d,%d"
+    32959 "Ampliar la barra de herramientas al múltiplo entero más cercano a la escala de la pantalla (doble desde el 150 %, triple desde el 250 %); desde el próximo inicio\nTamaño automático de la barra"
 END
