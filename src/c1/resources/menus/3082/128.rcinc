@@ -75,6 +75,12 @@ BEGIN
             MENUITEM "&Normal", 32950
             MENUITEM "&Doble", 32951
         END
+        POPUP "Tamaño de la &barra de herramientas"
+        BEGIN
+            MENUITEM "&Automático", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Doble", 32961
+        END
         MENUITEM "&Movimiento suave", 32952
         POPUP "Ve&locidad del mundo"
         BEGIN

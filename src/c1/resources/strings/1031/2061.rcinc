@@ -1,0 +1,5 @@
+STRINGTABLE
+BEGIN
+    32960 "Die Klickleiste in Originalgröße zeigen; ab dem nächsten Start\nNormale Größe der Klickleiste"
+    32961 "Die Klickleiste in doppelter Größe zeigen; ab dem nächsten Start\nDoppelte Größe der Klickleiste"
+END
