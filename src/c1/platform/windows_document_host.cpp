@@ -802,10 +802,10 @@ void C1WindowsDocument::repair_world_data() {
     }
 
     // LibreCreatures deviation: scripts of the stock world with CAOS mistakes
-    // (original-bugs.md rows 69 to 72), replaced only while their text is
-    // exactly the shipped one: scripting/stock_script_fixes.cpp.  The drum
-    // (row 71) is saved active, and its script never cleared that; once the
-    // script is patched, the drum's active state is cleared too.
+    // (original-bugs.md rows 69 to 72 and 92), replaced only while their
+    // text is exactly the shipped one: scripting/stock_script_fixes.cpp.
+    // The drum (row 71) is saved active, and its script never cleared that;
+    // once the script is patched, the drum's active state is cleared too.
     for (const creatures1::scripting::StockScriptFix* fix :
          creatures1::scripting::repair_stock_scripts()) {
         if (fix->row != 71) {
