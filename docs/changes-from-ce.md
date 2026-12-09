@@ -255,6 +255,10 @@ are fixed.
 - The modern look has no cover pages and no continuous sound.
 - A kit that crashes shows a report and saves it, with a minidump, in
   `%LOCALAPPDATA%\LibreCreatures\Crash Reports`.
+- Kits always run DPI-unaware, GDI-scaled where Windows offers it, as
+  the 1996 kits did.  Above 100% display scaling Windows enlarges each page
+  as a whole, so the pictures stay on their printed spots; DPI-aware, the
+  controls grew and the pictures did not.
 - Settings and files are saved as they change, not only when the kit
   closes.  Under Wine the game ends a kit's process when it closes it, so
   the 1996 kits lost them there.
