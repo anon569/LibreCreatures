@@ -67,7 +67,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {83, "body sprite file without two stray bytes", "Creatures", FixTier::locked},
     {88, "angry face when Anger is the strongest drive, past its upper threshold", "Creatures", FixTier::default_off},
     {90, "creature dropped in a room's upper half", "World, objects and vehicles", FixTier::default_off},
-    {91, "held object centred in the hand's grip", "The hand and the interface", FixTier::default_on},};
+    {91, "held object centred in the hand's grip", "The hand and the interface", FixTier::default_on},
+    {92, "the shower cools", "World data (repaired on load)", FixTier::default_off},};
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
 
