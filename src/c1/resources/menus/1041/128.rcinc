@@ -57,6 +57,12 @@ BEGIN
     BEGIN
         MENUITEM "ツールバー", 59392
         MENUITEM "ステータスバー", 59393
+        POPUP "ツールバーのサイズ"
+        BEGIN
+            MENUITEM "自動", 32959
+            MENUITEM "標準", 32960
+            MENUITEM "2倍", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Die Klickleiste um das ganzzahlige Vielfache vergrößern, das der Anzeigeskalierung am nächsten liegt (ab 150 % doppelt, ab 250 % dreifach); ab dem nächsten Start\nAutomatische Größe der Klickleiste"
+END

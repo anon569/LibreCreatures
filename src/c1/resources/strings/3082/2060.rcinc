@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Ampliar la barra de herramientas al múltiplo entero más cercano a la escala de la pantalla (doble desde el 150 %, triple desde el 250 %); desde el próximo inicio\nTamaño automático de la barra"
+END

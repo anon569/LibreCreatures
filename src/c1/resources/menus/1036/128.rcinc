@@ -57,6 +57,12 @@ BEGIN
     BEGIN
         MENUITEM "Barre d'&outils", 59392
         MENUITEM "Barre de &statut", 59393
+        POPUP "Taille de la &barre d'outils"
+        BEGIN
+            MENUITEM "&Automatique", 32959
+            MENUITEM "&Normale", 32960
+            MENUITEM "&Double", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END
