@@ -1,5 +1,6 @@
 #include "skeleton.hpp"
 #include "../common/compat.hpp"
+#include "../common/fix_catalog.hpp"
 
 #include <algorithm>
 #include <array>
@@ -965,7 +966,54 @@ std::uint32_t Skeleton::select_target_pose_for_motion_guarded(
     if (std::abs(horizontal_delta) > 0x36) {
         return 0xffffffffU;
     }
-    return select_target_pose_for_motion(force_interaction_pose);
+    const std::uint32_t result =
+        select_target_pose_for_motion(force_interaction_pose);
+    // LibreCreatures deviation.  SelectTargetPoseForMotion @0043bf40 gives
+    // up on a target below the creature's foot, but takes any target above
+    // it, however high, as reached: the pose row only clamps to the highest
+    // reaching pose.  A creature could therefore get, push or eat an object
+    // far over its head ("telekinetic creatures").  `touc` (the only caller
+    // without the forced interaction pose; `poin` only points) now gives up
+    // the same way once the creature has stretched up and still does not
+    // reach the object.  (original-bugs.md row 93)
+    if (LC_FIX(93) && !force_interaction_pose && result == 1 &&
+        !motion_target_is_within_reach()) {
+        return 0xffffffffU;
+    }
+    return result;
+}
+
+bool Skeleton::motion_target_is_within_reach() const {
+    // Called once the reaching pose is reached, so the sprite bounds are the
+    // stretched creature, hands up.  The object must come down to within one
+    // row of the reaching pose table (the 0x12-pixel height steps of
+    // select_target_pose_for_motion) of the top of those bounds.  With that
+    // margin the food and drink the stock world sets on the tables, the
+    // stove, the shelves and the lemon tree stay within reach of a creature
+    // of any life stage; only the hootch on top of the pianola, over an
+    // adult's head, is left to adolescents and adults.  LibreFixes offers
+    // two other margins: none (strict; then even an adult misses that
+    // hootch) and two rows (generous; then every life stage reaches it).
+    if (motion_link == nullptr ||
+        motion_link->bounds_reference_object() == this) {
+        return true;
+    }
+    world::WorldRect target_bounds{};
+    if (!motion_link->get_bounds(&target_bounds)) {
+        return true;
+    }
+    int reach_above_sprite = 0x12;
+    switch (common::compat_choice(93)) {
+    case common::kReachStrict:
+        reach_above_sprite = 0;
+        break;
+    case common::kReachGenerous:
+        reach_above_sprite = 0x24;
+        break;
+    default:
+        break;
+    }
+    return target_bounds.max_y >= sprite_bounds.min_y - reach_above_sprite;
 }
 
 bool Skeleton::body_sprites_are_stale(std::string_view image_directory,
