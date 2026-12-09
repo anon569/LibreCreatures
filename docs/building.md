@@ -64,6 +64,23 @@ one command. `-Arch x64` makes the 64-bit package
 (`dist/LibreCreatures-windows-x64.zip`). Continuous integration calls that
 script rather than maintaining a second build recipe.
 
+## Portable tests
+
+The unit tests in `tests/` and `src/kits/*/tests/` do not need Windows. They
+cover code outside the platform layer, which builds with any C++20 compiler:
+
+```sh
+scripts/run-portable-tests.sh            # build/portable-tests by default
+CXX=clang++ scripts/run-portable-tests.sh
+CXXFLAGS="-fsanitize=address,undefined" ASAN_OPTIONS=detect_leaks=0 \
+    scripts/run-portable-tests.sh
+```
+
+The script compiles the engine sources outside `src/c1/platform/` plus the
+platform sources it lists as portable (add a new portable platform source
+to that list), links each test in `tests/` against them, builds the header-only kit
+tests, runs everything and exits non-zero if any test fails.
+
 ## Supplying game data
 
 The package contains the engine, not the original game's content or the
@@ -115,6 +132,11 @@ installation, registry settings, and game data remain the user's responsibility.
   `LibreCreatures-neorender-windows-x64.zip`. A tag also creates a GitHub
   Release with the four zips attached.
 
-The workflow is deliberately ordinary: checkout, configure with CMake, build
-with MSVC, stage with `cmake --install`, and upload the archives. A fork can
-reuse it without access to the research workspace or any original game files.
+`.github/workflows/portable-tests.yml` runs `scripts/run-portable-tests.sh`
+on Linux for every push and pull request, with GCC, Clang, and GCC with the
+address and undefined-behaviour sanitizers.
+
+The Windows workflow is deliberately ordinary: checkout, configure with
+CMake, build with MSVC, stage with `cmake --install`, and upload the
+archives. A fork can reuse it without access to the research workspace or
+any original game files.
