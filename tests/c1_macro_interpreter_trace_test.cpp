@@ -434,6 +434,9 @@ void run_scheduler_adapter_start_probe() {
                 trace.fetches, trace.results, trace.finalizations,
                 trace.exceptions, trace.scheduler_actions,
                 started ? 1u : 0u);
+    // A finished script that was not marked destroy-when-finished is taken
+    // off the scheduler and retained, so the caller still owns it.
+    delete macro;
 }
 
 // A runtime whose one target object is a live Creature, counting how many
@@ -569,11 +572,20 @@ bool drop_disappoints(const char* text, bool started_as_object_script,
         delete started;
     }
 
+    // Outside the scheduler nothing else owns the macro.  Marked
+    // destroy-when-finished, a script that ends deletes its Macro; one that
+    // is still suspended (a `wait`, or an `appr` still walking) returns to
+    // its caller alive, and the test deletes it.
+    running->destroy_when_finished = true;
+
     c1::scripting::MacroInterpreterBindings bindings;
     bindings.runtime = &runtime;
     bindings.diagnostics = &diagnostics;
     bindings.trace = &trace;
-    running->execute_interpreter(bindings);
+    if (running->execute_interpreter(bindings) ==
+        MacroControlFlowResult::interpreter_returned) {
+        delete running;
+    }
     assert(runtime.disappointments.size() == 1);
     return runtime.disappointments[0];
 }
