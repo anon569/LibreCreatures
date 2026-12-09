@@ -145,7 +145,7 @@ protected:
         // template rect.
         CRect margin_rect(0, 0, kMargin, kButtonHeight);
         MapDialogRect(&margin_rect);
-        margin_px_ = margin_rect.left;
+        margin_px_ = margin_rect.Width();
         button_height_px_ = margin_rect.Height();
         CRect width_rect(0, 0, kButtonWidth, 18);
         MapDialogRect(&width_rect);
