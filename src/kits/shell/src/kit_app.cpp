@@ -18,9 +18,13 @@ namespace {
 // controls grow with display scaling and the pictures do not, so the pages
 // come apart.  The kits therefore always run DPI-unaware, letting Windows
 // enlarge each page as a whole, with GDI scaling where Windows has it so
-// that text stays sharp.  The thread's context is set too: it wins over a
-// process default already fixed by a compatibility setting.  The functions
-// are looked up because older Windows (and Wine) may lack them.
+// that text stays sharp.  When the process default is already fixed (by a
+// compatibility setting), the thread's context is set instead, which wins
+// over it.  It is set only then: under Wine, a window made under a
+// DPI-unaware thread context in a process that is not DPI-unaware is drawn
+// unscaled while the mouse coordinates it receives are scaled, so above
+// 96 DPI every click would land off its target.  The functions are looked up because older Windows (and Wine)
+// may lack them.
 void run_dpi_unaware() {
     using SetContext = BOOL(WINAPI*)(HANDLE);
     using SetThreadContext = HANDLE(WINAPI*)(HANDLE);
@@ -35,10 +39,11 @@ void run_dpi_unaware() {
     // DPI_AWARENESS_CONTEXT_UNAWARE_GDISCALED and _UNAWARE.
     const HANDLE gdi_scaled = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-5));
     const HANDLE unaware = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-1));
-    if (set_process != nullptr && set_process(gdi_scaled) == FALSE) {
-        set_process(unaware);
-    }
-    if (set_thread != nullptr && set_thread(gdi_scaled) == nullptr) {
+    const bool process_set =
+        set_process != nullptr &&
+        (set_process(gdi_scaled) != FALSE || set_process(unaware) != FALSE);
+    if (!process_set && set_thread != nullptr &&
+        set_thread(gdi_scaled) == nullptr) {
         set_thread(unaware);
     }
 }
