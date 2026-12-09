@@ -1,0 +1,176 @@
+#include "stock_script_fixes.hpp"
+
+#include "../common/compat.hpp"
+#include "tables.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+
+namespace creatures1::scripting {
+namespace {
+
+// LibreCreatures deviation: scripts of the stock world with CAOS mistakes.
+// A script is replaced only while its text is exactly the shipped one, so a
+// world whose scripts were changed keeps its own.
+//
+// Retreat (4 0 0 21): the pain branch ends with a stray "endi" after
+// "wait 30", which closes it early.  The following "pose 12 ... stop" then
+// runs for every retreat, and the plain retreat at the end ("anim
+// [49505152R]") can never run.  The fix removes that "endi"; the branch
+// then matches the fear branch above it.
+//
+// Say Need (4 0 0 24, and 4 0 0 40 without "aim: 0"): the drive-to-pose
+// table tests "var0 eq 5" twice, so sleepiness (drive 6) never gets the
+// tired pose that tiredness (5) gets.  The second test becomes "eq 6".
+//
+// Drum (2 9 2 1): Activate 1 never clears actv, as the Harp's does, and
+// the stock world saves the drum with actv 1.  A creature's Activate 1 is
+// refused while the object is already in that state
+// (SimpleObject::handle_queued_event), so norns cannot play the drum
+// until something deactivates it.  The script now ends with
+// "setv actv 0", and a drum whose script is patched has actv cleared
+// (C1WindowsDocument::repair_world_data).
+//
+// Island Boat (3 1 7): its timer (event 9) is left from an older boat.  It
+// stops at x 892 and 2650 with the two directions swapped, poses a part 4
+// the boat does not have, prints "dbug posl", and nothing starts it.  It
+// could not work as written anyway: a timer is skipped while its object
+// runs another script, and the boat's trips looped until they docked.
+// The boat now works as the rafts and the cart do: a trip starts the boat
+// moving, sets the timer and ends; the timer docks the boat at x 7170
+// (paddling right) or x 6395 (paddling left) with the trip's old arrival
+// steps, then after 300 ticks sends it back, as the trips did.
+constexpr StockScriptFix kStockScriptFixes[] = {
+    {69, 4, 0, 0, 21,
+     "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
+     "pose 12,stm# writ targ 17,wait 20,done,stop,endi,doif driv 0 gt 40,"
+     "impt 4,pose 39,wait 7,anim [20191817R],wait 30,endi,pose 12,"
+     "stm# writ targ 17,wait 20,done,stop,endi,impt 4,aim: 0,"
+     "anim [49505152R],stm# writ targ 17,done,endm",
+     "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
+     "pose 12,stm# writ targ 17,wait 20,done,stop,endi,doif driv 0 gt 40,"
+     "impt 4,pose 39,wait 7,anim [20191817R],wait 30,pose 12,"
+     "stm# writ targ 17,wait 20,done,stop,endi,impt 4,aim: 0,"
+     "anim [49505152R],stm# writ targ 17,done,endm"},
+    {70, 4, 0, 0, 24,
+     "impt 2,aim: 0,setv var0 drv!,doif driv var0 lt 64,pose 33,else,"
+     "pose 34,doif var0 eq 0,pose 35,endi,doif var0 eq 2,pose 36,endi,"
+     "doif var0 eq 3,pose 36,endi,doif var0 eq 5,pose 37,endi,"
+     "doif var0 eq 5,pose 37,endi,doif var0 eq 7,pose 38,endi,"
+     "doif var0 eq 12,pose 38,endi,doif var0 eq 9,pose 39,endi,"
+     "doif var0 eq 10,anim [40404141R],endi,doif var0 eq 11,"
+     "anim [4243R],endi,endi,sayn,stm# writ targ 20,wait 50,done,endm",
+     "impt 2,aim: 0,setv var0 drv!,doif driv var0 lt 64,pose 33,else,"
+     "pose 34,doif var0 eq 0,pose 35,endi,doif var0 eq 2,pose 36,endi,"
+     "doif var0 eq 3,pose 36,endi,doif var0 eq 5,pose 37,endi,"
+     "doif var0 eq 6,pose 37,endi,doif var0 eq 7,pose 38,endi,"
+     "doif var0 eq 12,pose 38,endi,doif var0 eq 9,pose 39,endi,"
+     "doif var0 eq 10,anim [40404141R],endi,doif var0 eq 11,"
+     "anim [4243R],endi,endi,sayn,stm# writ targ 20,wait 50,done,endm"},
+    {70, 4, 0, 0, 40,
+     "impt 2,setv var0 drv!,doif driv var0 lt 64,pose 33,else,"
+     "pose 34,doif var0 eq 0,pose 35,endi,doif var0 eq 2,pose 36,endi,"
+     "doif var0 eq 3,pose 36,endi,doif var0 eq 5,pose 37,endi,"
+     "doif var0 eq 5,pose 37,endi,doif var0 eq 7,pose 38,endi,"
+     "doif var0 eq 12,pose 38,endi,doif var0 eq 9,pose 39,endi,"
+     "doif var0 eq 10,anim [40404141R],endi,doif var0 eq 11,"
+     "anim [4243R],endi,endi,sayn,stm# writ targ 20,wait 50,done,endm",
+     "impt 2,setv var0 drv!,doif driv var0 lt 64,pose 33,else,"
+     "pose 34,doif var0 eq 0,pose 35,endi,doif var0 eq 2,pose 36,endi,"
+     "doif var0 eq 3,pose 36,endi,doif var0 eq 5,pose 37,endi,"
+     "doif var0 eq 6,pose 37,endi,doif var0 eq 7,pose 38,endi,"
+     "doif var0 eq 12,pose 38,endi,doif var0 eq 9,pose 39,endi,"
+     "doif var0 eq 10,anim [40404141R],endi,doif var0 eq 11,"
+     "anim [4243R],endi,endi,sayn,stm# writ targ 20,wait 50,done,endm"},
+    {71, 2, 9, 2, 1,
+     "snde drm1,stim writ from 10 255 0 0 43 5 34 5 22 5 0 0,"
+     "stim shou 10 255 0 4 43 5 34 5 0 0 0 0,endm",
+     "snde drm1,stim writ from 10 255 0 0 43 5 34 5 22 5 0 0,"
+     "stim shou 10 255 0 4 43 5 34 5 0 0 0 0,setv actv 0,endm"},
+    {72, 3, 1, 7, 1,
+     "doif posl ge 7170,inst,setv xvec 0,setv yvec 0,setv actv 0,stop,"
+     "endi,gpas,stim writ from 0 -1 0 0 43 30 0 0 0 0 0 0,part 2 pose 1,"
+     "part 1 pose 0,part 3 anim [012345R],sndl padl,setv xvec 900,"
+     "setv yvec 0,loop,wait 1,untl posl ge 7170,fade,snde pade,"
+     "part 3 pose 0,part 2 pose 0,setv xvec 0,setv yvec 0,setv actv 0,"
+     "dpas,wait 300,mesg writ targ 1,endm",
+     "doif posl ge 7170,inst,setv xvec 0,setv yvec 0,setv actv 0,stop,"
+     "endi,gpas,stim writ from 0 -1 0 0 43 30 0 0 0 0 0 0,"
+     "part 2 pose 1,part 1 pose 0,part 3 anim [012345R],sndl padl,"
+     "setv xvec 900,setv yvec 0,setv obv0 2,tick 1,endm"},
+    {72, 3, 1, 7, 2,
+     "doif posl le 6395,inst,setv xvec 0,setv yvec 0,setv actv 0,stop,"
+     "endi,gpas,stim writ from 0 -1 0 0 43 30 0 0 0 0 0 0,part 1 pose 1,"
+     "part 2 pose 0,part 3,anim [543210R],sndl padl,setv xvec -900,"
+     "setv yvec 0,loop,wait 1,untl posl le 6395,fade,snde pade,"
+     "part 3 pose 0,part 1 pose 0,setv xvec 0,setv yvec 0,setv actv 0,"
+     "dpas,wait 300,mesg writ targ 0,endm",
+     "doif posl le 6395,inst,setv xvec 0,setv yvec 0,setv actv 0,stop,"
+     "endi,gpas,stim writ from 0 -1 0 0 43 30 0 0 0 0 0 0,"
+     "part 1 pose 1,part 2 pose 0,part 3,anim [543210R],sndl padl,"
+     "setv xvec -900,setv yvec 0,setv obv0 2,tick 1,endm"},
+    {72, 3, 1, 7, 9,
+     "doif actv gt 0,dbug posl,setv var0 0,doif actv eq 2,"
+     "doif posl ge 2650,setv var0 1,endi,endi,doif actv eq 1,"
+     "doif posl le 892,setv var0 1,endi,endi,doif var0 eq 1,setv xvec 0,"
+     "part 1,pose 0,part 2,pose 0,part 3,pose 0,part 4,pose 0,tick 0,"
+     "setv actv 0,endi,endi,endm",
+     "doif xvec gt 0,doif posl ge 7170,inst,fade,snde pade,"
+     "part 3 pose 0,part 2 pose 0,setv xvec 0,setv yvec 0,setv actv 0,"
+     "dpas,setv obv0 1,tick 300,endi,stop,endi,doif xvec lt 0,"
+     "doif posl le 6395,inst,fade,snde pade,part 3 pose 0,"
+     "part 1 pose 0,setv xvec 0,setv yvec 0,setv actv 0,dpas,"
+     "setv obv0 0,tick 300,endi,stop,endi,tick 0,doif obv0 lt 2,"
+     "mesg writ targ obv0,endi,endm"},
+};
+
+} // namespace
+
+const std::vector<StockScriptFix>& stock_script_fixes() {
+    static const std::vector<StockScriptFix> fixes(
+        std::begin(kStockScriptFixes), std::end(kStockScriptFixes));
+    return fixes;
+}
+
+bool stock_script_row_fixed(int row) {
+    switch (row) {
+    case 69:
+        return LC_FIX(69);
+    case 70:
+        return LC_FIX(70);
+    case 71:
+        return LC_FIX(71);
+    case 72:
+        return LC_FIX(72);
+    default:
+        return false;
+    }
+}
+
+std::vector<const StockScriptFix*> repair_stock_scripts(
+    bool (*row_fixed)(int row)) {
+    std::vector<const StockScriptFix*> applied;
+    const std::size_t script_count =
+        (std::min)(g_script_definition_count, kScriptDefinitionCapacity);
+    for (const StockScriptFix& fix : stock_script_fixes()) {
+        if (!row_fixed(fix.row)) {
+            continue;
+        }
+        for (std::size_t index = 0; index < script_count; ++index) {
+            ScriptDefinitionEntry& entry = g_script_definition_entries[index];
+            const ScriptClassifier& classifier = entry.classifier_event;
+            if (classifier.family == fix.family &&
+                classifier.genus == fix.genus &&
+                classifier.species == fix.species &&
+                static_cast<std::uint8_t>(classifier.event) == fix.event &&
+                entry.script_text == fix.stock) {
+                entry.script_text.assign(fix.fixed);
+                applied.push_back(&fix);
+            }
+        }
+    }
+    return applied;
+}
+
+} // namespace creatures1::scripting
