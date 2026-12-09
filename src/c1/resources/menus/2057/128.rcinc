@@ -73,6 +73,7 @@ BEGIN
         END
         POPUP "&Creature's view size"
         BEGIN
+            MENUITEM "&Automatic", 32962
             MENUITEM "&Normal", 32950
             MENUITEM "&Double", 32951
         END

@@ -2,4 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Mostra la barra degli strumenti nelle dimensioni originali; dal prossimo avvio\nBarra normale"
     32961 "Mostra la barra degli strumenti al doppio delle dimensioni; dal prossimo avvio\nBarra doppia"
+    32962 "Mostra la visuale della creatura al doppio delle dimensioni quando lo schermo è ridimensionato al 150% o più\nDimensione automatica"
 END
