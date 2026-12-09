@@ -264,7 +264,10 @@ the kit tools' range):
 - **Maximum detail**: SPR, S32 or @2x S32. Drawing takes the best tier at or
   under this; @2x is used only while magnified.
 - **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
-  Automatic is Double when the display is scaled to 150% or more.
+  Automatic is Double when the display is scaled to 150% or more. It is
+  worked out from the system display DPI when the setting is read, not
+  from the monitor the window is on, and does not change when the window
+  moves to a monitor with another scale.
 
 Settings `Zoom`, `MaxImageDetail` and `EyeViewZoom` sit beside the game's
 other view settings in the registry. All three need SDL; with the GDI
