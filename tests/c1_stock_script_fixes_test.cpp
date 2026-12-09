@@ -18,7 +18,7 @@
 // - Every genome in Genetics (*.gen) is given the shower's touch stimulus
 //   as shipped, as fixed (row 92), and not at all: as shipped it heats a
 //   creature to the top of the drive and punishes it; as fixed it cools a
-//   hot one and never punishes.
+//   hot one and never punishes.  docs/shower.md has the results.
 
 #include "biochemistry/biochemistry.hpp"
 #include "creatures/genome.hpp"
