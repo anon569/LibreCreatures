@@ -712,22 +712,35 @@ HBITMAP scale_toolbar_bitmap(HBITMAP source, int scale) {
     const HDC screen = ::GetDC(nullptr);
     const HDC from = ::CreateCompatibleDC(screen);
     const HDC to = ::CreateCompatibleDC(screen);
-    HBITMAP result = ::CreateCompatibleBitmap(screen, width, height);
+    HBITMAP result = screen != nullptr
+                         ? ::CreateCompatibleBitmap(screen, width, height)
+                         : nullptr;
+    bool copied = false;
     if (from != nullptr && to != nullptr && result != nullptr) {
         const HGDIOBJ old_from = ::SelectObject(from, source);
         const HGDIOBJ old_to = ::SelectObject(to, result);
-        ::SetStretchBltMode(to, COLORONCOLOR);
-        ::StretchBlt(to, 0, 0, width, height, from, 0, 0, info.bmWidth,
-                     info.bmHeight, SRCCOPY);
-        ::SelectObject(from, old_from);
-        ::SelectObject(to, old_to);
-    } else if (result != nullptr) {
+        if (old_from != nullptr && old_from != HGDI_ERROR &&
+            old_to != nullptr && old_to != HGDI_ERROR) {
+            ::SetStretchBltMode(to, COLORONCOLOR);
+            copied = ::StretchBlt(to, 0, 0, width, height, from, 0, 0,
+                                  info.bmWidth, info.bmHeight,
+                                  SRCCOPY) != FALSE;
+        }
+        if (old_from != nullptr && old_from != HGDI_ERROR) {
+            ::SelectObject(from, old_from);
+        }
+        if (old_to != nullptr && old_to != HGDI_ERROR) {
+            ::SelectObject(to, old_to);
+        }
+    }
+    // A bitmap whose copy failed holds no valid picture: return none.
+    if (!copied && result != nullptr) {
         ::DeleteObject(result);
         result = nullptr;
     }
     if (from != nullptr) ::DeleteDC(from);
     if (to != nullptr) ::DeleteDC(to);
-    ::ReleaseDC(nullptr, screen);
+    if (screen != nullptr) ::ReleaseDC(nullptr, screen);
     return result;
 }
 
