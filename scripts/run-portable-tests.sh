@@ -17,31 +17,43 @@ cxx="${CXX:-c++}"
 read -r -a extra <<< "${CXXFLAGS:-}"
 jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 
+# Resolve the build directory before changing into the repository root, so
+# a relative argument means the caller's directory.  Objects are rebuilt
+# every run; clearing the script's object directory keeps a renamed or
+# removed source from leaving a stale object in the archive.
+mkdir -p "$build"
+build="$(cd "$build" && pwd)"
+rm -rf "$build/obj"
 mkdir -p "$build/obj"
 cd "$root"
 
 # Engine sources: everything outside the platform layer, plus the platform
-# sources that are themselves portable.  A platform source that does not
-# compile on this host is skipped; any other source must compile.
+# sources that are themselves portable.  Every one of them must compile.
+portable_platform_sources=(
+    src/c1/platform/com.cpp
+    src/c1/platform/creature_resource_hosts.cpp
+    src/c1/platform/environment.cpp
+    src/c1/platform/mfc_adapters.cpp
+    src/c1/platform/security.cpp
+    src/c1/platform/windows_app_state.cpp
+)
 compile() {
     local src="$1" obj
     obj="$build/obj/$(echo "$src" | tr '/' '_').o"
-    if "$cxx" -std=c++20 -O1 "${extra[@]}" -I src/c1 -I include \
+    if ! "$cxx" -std=c++20 -O1 "${extra[@]}" -I src/c1 -I include \
             -c "$src" -o "$obj" 2>"$obj.log"; then
-        rm -f "$obj.log"
-    elif [[ "$src" == src/c1/platform/* ]]; then
-        rm -f "$obj" "$obj.log"
-    else
         cat "$obj.log" >&2
         return 1
     fi
+    rm -f "$obj.log"
 }
 export -f compile
 export cxx build
 export CXXFLAGS="${CXXFLAGS:-}"
 
 echo "Compiling engine sources with $cxx ($jobs jobs)"
-find src/c1 -name '*.cpp' -print0 | sort -z |
+{ find src/c1 -path src/c1/platform -prune -o -name '*.cpp' -print0
+  printf '%s\0' "${portable_platform_sources[@]}"; } | sort -z |
     xargs -0 -P "$jobs" -I{} bash -c \
         'read -r -a extra <<< "$CXXFLAGS"; compile "$1"' _ {}
 
