@@ -209,6 +209,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   and playing it clears that state again.  (row 71)
 - The island boat runs on a working timer, as the rafts and the cart do:
   the timer docks it at each end and sends it back.  (row 72)
+- The shower can cool a creature: its touch stimulus gives Hotness
+  Decrease in place of Hotness Increase, if the script is still the
+  shipped text.  Off by default; it takes effect when a world loads, and
+  a world saved with it on keeps the changed script.  (row 92)
 
 ### Files and windows
 

@@ -845,6 +845,13 @@ void C1WindowsDocument::repair_world_data() {
     // moving, sets the timer and ends; the timer docks the boat at x 7170
     // (paddling right) or x 6395 (paddling left) with the trip's old arrival
     // steps, then after 300 ticks sends it back, as the trips did.
+    //
+    // Shower (2 12 1 9): the timer's touch stimulus gives chemical 21, Hotness
+    // Increase, where the other temperature remedy (Gentian, 2 4 13) gives 37,
+    // Hotness Decrease, beside Coldness Decrease.  In the stock genome Hotness
+    // Increase becomes Hotness and Punishment, so a creature under the shower
+    // heats to the top of the drive within about a minute and is punished
+    // for it.  The fix gives 37; the rest of the stimulus is unchanged.
     const auto clear_active_state = [this](std::uint8_t family,
                                            std::uint8_t genus,
                                            std::uint8_t species) {
@@ -950,17 +957,23 @@ void C1WindowsDocument::repair_world_data() {
          "part 1 pose 0,setv xvec 0,setv yvec 0,setv actv 0,dpas,"
          "setv obv0 0,tick 300,endi,stop,endi,tick 0,doif obv0 lt 2,"
          "mesg writ targ obv0,endi,endm"},
+        {2, 12, 1, 9,
+         "stim tact 0 255 0 0 21 10 36 10 38 10 34 10,endm",
+         "stim tact 0 255 0 0 37 10 36 10 38 10 34 10,endm"},
     };
     const std::size_t script_count = (std::min)(
         creatures1::scripting::g_script_definition_count,
         creatures1::scripting::kScriptDefinitionCapacity);
     // Each fix's row of original-bugs.md: Retreat 69, Say Need 70, the
-    // drum 71, the island boat 72.
+    // drum 71, the island boat 72, the shower 92.
     const auto fix_enabled = [](const StockScriptFix& fix) {
         if (fix.family == 4) {
             return fix.event == 21 ? LC_FIX(69) : LC_FIX(70);
         }
-        return fix.family == 2 ? LC_FIX(71) : LC_FIX(72);
+        if (fix.family == 2) {
+            return fix.genus == 9 ? LC_FIX(71) : LC_FIX(92);
+        }
+        return LC_FIX(72);
     };
     for (const StockScriptFix& fix : kStockScriptFixes) {
         if (!fix_enabled(fix)) {
@@ -977,7 +990,7 @@ void C1WindowsDocument::repair_world_data() {
                 static_cast<std::uint8_t>(classifier.event) == fix.event &&
                 entry.script_text == fix.stock) {
                 entry.script_text = fix.fixed;
-                if (fix.family == 2) {
+                if (fix.family == 2 && fix.genus == 9) {
                     clear_active_state(fix.family, fix.genus, fix.species);
                 }
             }
