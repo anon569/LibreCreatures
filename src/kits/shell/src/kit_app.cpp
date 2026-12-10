@@ -21,7 +21,15 @@ namespace {
 // that text stays sharp.  The thread's context is set too: it wins over a
 // process default already fixed by a compatibility setting.  The functions
 // are looked up because older Windows (and Wine) may lack them.
+//
+// Wine before 10.0 does not scale DPI-unaware windows: it draws them at
+// their 96 DPI size while scaling mouse coordinates, so above 96 DPI every
+// click lands off target.  There the kits leave their DPI awareness
+// alone, as they did before this policy.
 void run_dpi_unaware() {
+    if (c1kit::running_under_wine() && c1kit::wine_major_version() < 10) {
+        return;
+    }
     using SetContext = BOOL(WINAPI*)(HANDLE);
     using SetThreadContext = HANDLE(WINAPI*)(HANDLE);
     const HMODULE user32 = GetModuleHandleA("user32.dll");
