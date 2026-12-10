@@ -209,6 +209,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   and playing it clears that state again.  (row 71)
 - The island boat runs on a working timer, as the rafts and the cart do:
   the timer docks it at each end and sends it back.  (row 72)
+- With LibreFixes row 92 on (it is off by default), the shower can cool a
+  creature: its touch stimulus gives Hotness Decrease in place of Hotness
+  Increase, if the script is still the shipped text.  It takes effect when
+  a world loads, and a world saved with the row on keeps the changed
+  script after the row is switched off.  See [shower.md](shower.md).
+  (row 92)
 
 ### Files and windows
 
