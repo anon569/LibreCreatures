@@ -256,14 +256,18 @@ and the tip dialog behave as under GDI.
 
 ## Zoom and detail (phase 3)
 
-View menu, all seven languages, command IDs 32944-32951 (clear of the kit
-tools' range):
+View menu, all seven languages, command IDs 32944-32951 and 32962 (clear of
+the kit tools' range):
 
 - **Zoom**: 1x, 2x, or *Scale world height to window* (window height / 1200,
   so the whole world height fits, smaller or larger than 1x).
 - **Maximum detail**: SPR, S32 or @2x S32. Drawing takes the best tier at or
   under this; @2x is used only while magnified.
-- **Creature's view size**: Normal (128x96) or Double (256x192).
+- **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
+  Automatic is Double when the display is scaled to 150% or more. It is
+  worked out from the system display DPI when the setting is read, not
+  from the monitor the window is on, and does not change when the window
+  moves to a monitor with another scale.
 
 Settings `Zoom`, `MaxImageDetail` and `EyeViewZoom` sit beside the game's
 other view settings in the registry. All three need SDL; with the GDI

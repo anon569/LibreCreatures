@@ -72,6 +72,7 @@ BEGIN
         END
         POPUP "Dimensione della &visuale della creatura"
         BEGIN
+            MENUITEM "&Automatica", 32962
             MENUITEM "&Normale", 32950
             MENUITEM "&Doppia", 32951
         END

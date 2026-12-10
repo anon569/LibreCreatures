@@ -2,4 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Montrer la barre d'outils à sa taille d'origine ; au prochain démarrage\nBarre d'outils normale"
     32961 "Montrer la barre d'outils au double de sa taille ; au prochain démarrage\nBarre d'outils double"
+    32962 "Afficher la vue de la créature deux fois plus grande quand l'affichage est mis à l'échelle à 150 % ou plus\nTaille automatique"
 END
