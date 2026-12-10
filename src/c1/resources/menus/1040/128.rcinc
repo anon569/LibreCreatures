@@ -75,6 +75,12 @@ BEGIN
             MENUITEM "&Normale", 32950
             MENUITEM "&Doppia", 32951
         END
+        POPUP "Dimensione della &barra degli strumenti"
+        BEGIN
+            MENUITEM "&Automatica", 32959
+            MENUITEM "&Normale", 32960
+            MENUITEM "&Doppia", 32961
+        END
         MENUITEM "&Movimento fluido", 32952
         POPUP "Ve&locità del mondo"
         BEGIN
