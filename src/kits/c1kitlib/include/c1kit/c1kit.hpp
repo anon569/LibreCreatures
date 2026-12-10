@@ -137,6 +137,26 @@ C1KIT_API KitServer* create_kit_server_pipe(int tool_id, KitEvents& events);
 // create_kit_server_pipe.
 C1KIT_API bool running_under_wine();
 
+// The major number of the Wine version this process runs under (9 for
+// "9.0", 10 for "10.0-rc1"), or 0 on Windows or when ntdll's
+// wine_get_version gives nothing that starts with a number.
+C1KIT_API int wine_major_version();
+
+// The leading whole number of a Wine version string, 0 when there is none.
+inline int parse_wine_major_version(const char* version) {
+    int major = 0;
+    if (version == nullptr) {
+        return 0;
+    }
+    for (; *version >= '0' && *version <= '9'; ++version) {
+        if (major > 9999) {
+            return 0;
+        }
+        major = major * 10 + (*version - '0');
+    }
+    return major;
+}
+
 // What COleObjectFactory::UpdateRegistryAll does for a kit run without
 // /Embedding: HKCR\<ProgID>\CLSID, HKCR\CLSID\{clsid}\ProgID and
 // HKCR\CLSID\{clsid}\LocalServer32 = "<exe_path>", quoted because the value
