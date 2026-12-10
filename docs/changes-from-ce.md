@@ -258,7 +258,12 @@ are fixed.
 - Kits always run DPI-unaware, GDI-scaled where Windows offers it, as
   the 1996 kits did.  Above 100% display scaling Windows enlarges each page
   as a whole, so the pictures stay on their printed spots; DPI-aware, the
-  controls grew and the pictures did not.
+  controls grew and the pictures did not.  Under Wine before 10.0, which
+  draws DPI-unaware windows unscaled while scaling the mouse, the kits
+  leave their DPI awareness as it was; Wine 10.0 and later scale them
+  like Windows.  A kit whose window size was saved while it ran DPI-aware
+  (for example under the GOG install's compatibility setting) opens
+  larger once; resizing it saves the new size.
 - Settings and files are saved as they change, not only when the kit
   closes.  Under Wine the game ends a kit's process when it closes it, so
   the 1996 kits lost them there.

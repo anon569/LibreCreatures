@@ -3,6 +3,7 @@
 // transport.  Builds with any C++17 compiler:
 //   g++ -std=c++17 -D'__declspec(x)=' -I../include c1kit_core_test.cpp
 
+#include "c1kit/c1kit.hpp"
 #include "c1kit/conversation.hpp"
 #include "c1kit/protocol.hpp"
 
@@ -274,6 +275,16 @@ int main() {
     test_reused_holder();
     test_create_failure();
     test_overview_sort_order();
+    // Wine version strings: the leading number decides the kits' DPI policy.
+    assert(parse_wine_major_version("9.0") == 9);
+    assert(parse_wine_major_version("9.22") == 9);
+    assert(parse_wine_major_version("10.0-rc1") == 10);
+    assert(parse_wine_major_version("11.0") == 11);
+    assert(parse_wine_major_version("") == 0);
+    assert(parse_wine_major_version("wine-9.0") == 0);
+    assert(parse_wine_major_version(nullptr) == 0);
+    assert(parse_wine_major_version("99999999999") == 0);
+
     std::puts("c1kit core tests passed");
     return 0;
 }
