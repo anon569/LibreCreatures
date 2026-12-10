@@ -2,6 +2,25 @@
 
 namespace creatures1::common {
 
+namespace {
+
+// Strict, normal, generous: in the window's order, the recommended one in
+// the middle.  The pixel margins are in
+// Skeleton::motion_target_is_within_reach.
+const FixChoice kReachChoices[] = {
+    {kReachStrict, "Strict",
+     "just what its raised hands touch; babies miss the higher lemons and "
+     "hootch, nobody reaches the hootch on the pianola"},
+    {kReachNormal, "Normal",
+     "a little higher (18 pixels); only babies and children miss the hootch "
+     "on the pianola"},
+    {kReachGenerous, "Generous",
+     "higher still (36 pixels); everyone reaches everything in the stock "
+     "world"},
+};
+
+}  // namespace
+
 const FixCatalogEntry kFixCatalog[] = {
     {1, "creature cohorts: four, stepped by four", "Brain, genetics, biochemistry", FixTier::locked},
     {2, "rule registers reset per neuron", "Brain, genetics, biochemistry", FixTier::locked},
@@ -68,7 +87,10 @@ const FixCatalogEntry kFixCatalog[] = {
     {88, "angry face when Anger is the strongest drive, past its upper threshold", "Creatures", FixTier::default_off},
     {90, "creature dropped in a room's upper half", "World, objects and vehicles", FixTier::default_off},
     {91, "held object centred in the hand's grip", "The hand and the interface", FixTier::default_on},
-    {92, "the shower cools", "World data (repaired on load)", FixTier::default_off},};
+    {92, "the shower cools", "World data (repaired on load)", FixTier::default_off},
+    {93, "creatures reach only what is within reach", "Creatures", FixTier::default_off,
+     "How far above its raised hands a creature reaches:", kReachChoices,
+     sizeof(kReachChoices) / sizeof(kReachChoices[0])},};
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
 
@@ -76,6 +98,15 @@ const FixCatalogEntry* find_fix_catalog_entry(int row) {
     for (std::size_t i = 0; i < kFixCatalogSize; ++i) {
         if (kFixCatalog[i].row == row) {
             return &kFixCatalog[i];
+        }
+    }
+    return nullptr;
+}
+
+const FixChoice* find_fix_choice(const FixCatalogEntry& entry, int value) {
+    for (std::size_t i = 0; i < entry.choice_count; ++i) {
+        if (entry.choices[i].value == value) {
+            return &entry.choices[i];
         }
     }
     return nullptr;
