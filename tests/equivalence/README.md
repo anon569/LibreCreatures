@@ -452,6 +452,7 @@ First run (2026-10-18): 100,000 cases, 600,000 calls, 123,503 events and
 | `IsPoseAtTarget` | 0043be70 | `is_pose_at_target` |
 | `SetTargetPoseFromTableIndex` | 0043bf10 | `set_target_pose_from_table_index` |
 | `SelectTargetPoseForMotion` | 0043bf40 | `select_target_pose_for_motion` |
+| `SelectTargetPoseForMotionGuarded` | 00406dc0 | `select_target_pose_for_motion_guarded` |
 | `SetDownFootPositionAndRecomputeLayout` | 0043c070 | `set_down_foot_position_and_recompute_layout` |
 | `TranslateBy` | 0043c0b0 | `translate_by` |
 | `SetDownFootPositionAndInvalidateBounds` | 0043c2f0 | `set_down_foot_position_and_invalidate_bounds` |
@@ -468,8 +469,9 @@ Creature, Body and Limb blocks with the same state. These are random:
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
 - the current and target poses and the 100-entry pose table;
-- the motion link (none, an object, or an object the creature carries)
-  and its target point;
+- the motion link (none, an object, or an object the creature carries),
+  its target point and its bounds (the bottom at or up to 40 below the
+  target);
 - a room table.
 
 Then 16 random operations run on both sides. After each operation the whole
@@ -488,6 +490,12 @@ down foot.
 Set `EQUIVALENCE_CASE=<n>` to print the poses after each operation of
 case n.
 
+Before half of the guarded selections, both sides select the target pose
+for the motion and then take it as the current pose. The guarded call then
+finds the pose reached and returns 1, or with row 93 -1 when the link is
+out of reach. Without this step the current pose almost never equals the
+target pose, and row 93's test does not run.
+
 First run (2026-10-18): 200,000 cases, 3,200,000 operations, 235,065 steps,
 1,402,030 operations after a wall correction.
 - The test found two translation defects in LC, now fixed:
@@ -502,6 +510,13 @@ First run (2026-10-18): 200,000 cases, 3,200,000 operations, 235,065 steps,
 - LC as shipped: 16,358 differing cases, the same cases as the build with
   only row 22 fixed. Row 22 (the nearest room, through the down-foot
   setter) is the only switch the code under test reaches.
+
+Run of 2026-12-13 (row 93 added, the guarded selection added): 20,000
+cases, 320,000 operations, 22,459 steps.
+- LC native: 0 differing cases.
+- LC as shipped: 1,849 differing cases, the same cases as the build with
+  only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
+  in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
 ## Tables copied from the original
 
