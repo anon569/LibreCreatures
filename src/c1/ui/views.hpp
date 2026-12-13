@@ -44,12 +44,13 @@ struct SfcViewState {
     bool show_coordinates = false;
     bool show_classifiers = false;
     std::uint32_t manual_navigation_safe_frame_count = 0;
-    int drag_start_x = 0;
-    int drag_start_y = 0;
     int keyboard_scroll_velocity_x = 0;
     int keyboard_scroll_velocity_y = 0;
     int mouse_client_x = 0;
     int mouse_client_y = 0;
+    // One native pair (SFCView +0x15c/+0x160): the middle-button press
+    // point stored by OnBeginDragResize, then the mouse position of the last
+    // OnMouseMove of the drag.  Each move scrolls by the distance from it.
     int viewport_navigation_target_client_x = 0;
     int viewport_navigation_target_client_y = 0;
 };
