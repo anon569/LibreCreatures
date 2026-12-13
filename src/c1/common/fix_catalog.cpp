@@ -90,7 +90,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {92, "the shower cools", "World data (repaired on load)", FixTier::default_off},
     {93, "creatures reach only what is within reach", "Creatures", FixTier::default_off,
      "How far above its raised hands a creature reaches:", kReachChoices,
-     sizeof(kReachChoices) / sizeof(kReachChoices[0])},};
+     sizeof(kReachChoices) / sizeof(kReachChoices[0])},
+    {94, "middle-button drag ends with the button", "The hand and the interface", FixTier::locked},};
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
 

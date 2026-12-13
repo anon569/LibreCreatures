@@ -3,8 +3,11 @@
 // the WM_MBUTTONUP handler @ 00436b10): the press point is the reference of
 // the first move, each move scrolls by the distance from the previous one,
 // the small world stops at its edges, the infinite world wraps, and the
-// release ends the drag.
+// release ends the drag.  With row 94, a move without the middle button
+// ends the drag too; the runtime build (-DLC_COMPAT_RUNTIME) checks the row
+// both ways, the native build (-DLC_NATIVE_MODE) the original's way.
 
+#include "common/compat.hpp"
 #include "ui/views.hpp"
 
 #include <cassert>
@@ -328,6 +331,52 @@ void test_navigation_mode() {
     }
 }
 
+// Row 94: the view lost the capture during the drag, so the release went
+// elsewhere and the next move comes without the middle button.  The
+// original goes on dragging until the next middle click.
+void test_move_without_the_button() {
+    const ui::WorldViewSettings settings = small_world();
+    Host host;
+    host.position[0] = 400;
+    host.position[1] = 250;
+    ui::SfcViewState state;
+    press(state, host, 300, 200);
+    move(state, settings, host, 290, 200);
+    assert(host.scrolls.size() == 1);
+    host.calls.clear();
+
+    // Other buttons held, but not the middle one.
+    move(state, settings, host, 280, 190, 0x1 | 0x2 | 0x4 | 0x8);
+    if (LC_FIX(94)) {
+        assert(!state.viewport_navigation_active);
+        assert((host.calls == std::vector<std::string>{"release"}));
+        assert(host.scrolls.size() == 1);
+        assert(host.pointer_updates == 1);
+        assert(host.position[0] == 410 && host.position[1] == 250);
+        move(state, settings, host, 200, 100, 0);
+        assert(host.scrolls.size() == 1);
+        assert((host.calls == std::vector<std::string>{"release"}));
+    } else {
+        assert(state.viewport_navigation_active);
+        assert(host.calls.empty());
+        assert(host.scrolls.size() == 2);
+        assert(host.position[0] == 420 && host.position[1] == 260);
+        move(state, settings, host, 200, 100, 0);
+        assert(host.scrolls.size() == 3);
+    }
+
+    // The middle button held by itself or with others keeps the drag.
+    Host held;
+    held.position[0] = 400;
+    ui::SfcViewState dragging;
+    press(dragging, held, 300, 200);
+    move(dragging, settings, held, 290, 200, kMiddleButton | 0x1 | 0x4);
+    move(dragging, settings, held, 280, 200, kMiddleButton | 0x8);
+    assert(dragging.viewport_navigation_active);
+    assert(held.scrolls.size() == 2);
+    assert(held.position[0] == 420);
+}
+
 }  // namespace
 
 int main() {
@@ -337,6 +386,12 @@ int main() {
     test_small_world_edges();
     test_infinite_world_wraps();
     test_navigation_mode();
+#if defined(LC_COMPAT_RUNTIME)
+    creatures1::common::set_compat_fixed(94, false);
+    test_move_without_the_button();
+    creatures1::common::set_compat_fixed(94, true);
+#endif
+    test_move_without_the_button();
     std::puts("c1_view_navigation_test: ok");
     return 0;
 }
