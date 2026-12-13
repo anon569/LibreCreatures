@@ -1,0 +1,44 @@
+name: Portable tests
+
+# Builds and runs the portable unit tests (tests/ and src/kits/*/tests/) on
+# Linux. The game itself needs MSVC and is covered by the Windows workflow;
+# these tests cover the simulation, archive and kit-protocol code, which has
+# no Win32/MFC dependency.
+
+on:
+  pull_request:
+  push:
+    branches: [main, neorender]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc
+            cxx: g++
+            cxxflags: ""
+          - name: clang
+            cxx: clang++
+            cxxflags: ""
+          - name: gcc, address and undefined-behaviour sanitizers
+            cxx: g++
+            cxxflags: -fsanitize=address,undefined -fno-sanitize-recover=undefined
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build and run the tests
+        env:
+          CXX: ${{ matrix.cxx }}
+          CXXFLAGS: ${{ matrix.cxxflags }}
+          # Several tests leave scheduler-owned objects alive at exit.
+          ASAN_OPTIONS: detect_leaks=0
+        run: scripts/run-portable-tests.sh
