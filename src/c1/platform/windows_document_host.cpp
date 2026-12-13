@@ -4497,6 +4497,26 @@ void C1WindowsDocument::request_sdl_frame_for(void* device_context) {
     }
 }
 
+namespace {
+
+// Creature's view size > Automatic: the view is 1996 pixel art, so it
+// takes the whole multiple nearest the display scale, capped at double
+// (125% stays 1x, 150% and up are 2x).  Older builds read the stored 0 as
+// normal.
+int eye_view_zoom_for_setting(int setting) {
+    if (setting == 1 || setting == 2) {
+        return setting;
+    }
+    const HDC screen = ::GetDC(nullptr);
+    const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
+    if (screen != nullptr) {
+        ::ReleaseDC(nullptr, screen);
+    }
+    return dpi >= 144 ? 2 : 1;
+}
+
+} // namespace
+
 void C1WindowsDocument::load_view_scale_settings() {
     std::uint32_t value = 0;
     read_view_setting("Zoom", value, 0);
@@ -4512,7 +4532,8 @@ void C1WindowsDocument::load_view_scale_settings() {
             ? static_cast<creatures1::display::ImageTier>(value)
             : creatures1::display::ImageTier::s32_2x;
     read_view_setting("EyeViewZoom", value, 1);
-    eye_view_zoom_ = value == 2 ? 2 : 1;
+    eye_view_zoom_setting_ = value <= 2 ? static_cast<int>(value) : 1;
+    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
     read_view_setting("SmoothMotion", value, 1);
     smooth_motion_ = value != 0;
     read_view_setting("ShowRooms", value, 0);
@@ -4664,12 +4685,14 @@ RoomOutlines C1WindowsDocument::room_outlines() const {
     return {room_table(), &hovered_rooms_};
 }
 
-void C1WindowsDocument::set_eye_view_zoom(int zoom) {
+void C1WindowsDocument::set_eye_view_zoom(int setting) {
     if (sdl_view_ == nullptr) {
         return;
     }
-    eye_view_zoom_ = zoom == 2 ? 2 : 1;
-    write_view_setting("EyeViewZoom", static_cast<std::uint32_t>(eye_view_zoom_));
+    eye_view_zoom_setting_ = setting >= 0 && setting <= 2 ? setting : 1;
+    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
+    write_view_setting("EyeViewZoom",
+                       static_cast<std::uint32_t>(eye_view_zoom_setting_));
     if (eye_view_ != nullptr) {
         // Closed and opened again at the new size: resizing the open window
         // left it a caption's height short under Wine (Xvfb, no window

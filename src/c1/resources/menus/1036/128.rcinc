@@ -72,6 +72,7 @@ BEGIN
         END
         POPUP "Taille de la &vue de la créature"
         BEGIN
+            MENUITEM "&Automatique", 32962
             MENUITEM "&Normale", 32950
             MENUITEM "&Double", 32951
         END

@@ -72,6 +72,7 @@ BEGIN
         END
         POPUP "&Größe des Betrachtungsfensters"
         BEGIN
+            MENUITEM "&Automatisch", 32962
             MENUITEM "&Normal", 32950
             MENUITEM "&Doppelt", 32951
         END
