@@ -238,6 +238,9 @@
 #ifndef LC_FIX_68
 #define LC_FIX_68 LC_FIX_DEFAULT  // event bar smooth scroll
 #endif
+#ifndef LC_FIX_94
+#define LC_FIX_94 LC_FIX_DEFAULT  // middle-button drag ends with the button
+#endif
 
 // Kit protocol and sound.
 #ifndef LC_FIX_35
