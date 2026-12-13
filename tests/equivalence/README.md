@@ -778,6 +778,42 @@ the pending input flags must match.
 - Controls: the hotspot at 0x58 or 0x64 on the original's side makes 1,772
   and 1,777 of 3,000 cases differ.
 
+## The world view's middle-button drag (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| `SFCView::OnBeginDragResize` (WM_MBUTTONDOWN) | 00436ad0 | `begin_drag_resize` |
+| `SFCView::OnMouseButtonRelease` (WM_MBUTTONUP) | 00436b10 | `on_mouse_button_release` |
+| `SFCView::OnMouseMove` (WM_MOUSEMOVE) | 00436b30 | `on_mouse_move` |
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_view.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The original's view is a byte block (window, mouse position, coordinate
+and classifier display off, navigation mode and safe frame count,
+renderer, drag flag and reference). The renderer's scroll (00412f30) and
+the pointer tool's position update (00427fd0) are recorders, and so are
+SetCapture, ReleaseCapture, InvalidateRect, LoadCursorA, SetCursor and
+the MFC imports CWnd::FromHandle, Default, GetScrollPos and SetScrollPos.
+The renderer's scroll may shorten the deltas (a random limit in a third of
+the cases). Each case picks the small or the infinite world, the world
+timer running or stopped, a navigation mode, scroll positions near and
+past the edges, and sometimes a drag already active, then runs 12 random
+middle presses, middle releases and mouse moves with random button flags.
+After each, the calls, the view's fields and the scroll positions must
+match.
+
+First run (2026-12-13): 20,000 cases, 240,000 operations (77,752 moves
+during a drag, 15,566 of them without the middle button; 77,265 scrolls,
+5,958 switches to manual navigation).
+- LC native: 0 differing cases.
+- LC as shipped: 10,038 differing cases, each first at a move without the
+  middle button during a drag (row 94); the rows build differs on the same
+  cases.
+- Controls: with the press point not stored as the first move's reference
+  (L42's second half), 1,864 of 2,000 cases differ; with the reference read
+  at 0x164 on the original's side, 1,894 of 2,000.
+
 ## Genome loci: `Creature::ResolveGenomeLocus` @00408d30 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_locus.sh \

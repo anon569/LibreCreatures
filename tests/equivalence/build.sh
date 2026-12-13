@@ -465,6 +465,23 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/rvalue_equivalence.cpp" "$here/native_image.cpp" \
         "$out/rvalue_traps_$mode.cpp" $rvalue
 done
+# The world view's middle-button drag: views.cpp; the object code it can
+# reach (the classifier tip, off here) is trap stubs.
+view="$src/ui/views.cpp $src/common/compat.cpp $src/common/lab_trace.cpp \
+      $src/common/static_data.cpp $src/common/logging.cpp"
+for mode in fixed native rows; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_94=1" ;;
+    esac
+    exe="$out/view_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/view_equivalence.cpp" \
+        "$here/native_image.cpp" $view > "$out/view_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/view_$mode.link" "$out/view_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/view_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/view_traps_$mode.cpp" $view
+done
 # The world test's native side: the original's own load and save, through
 # the real MFC; no LC code (LC's side is the game, see run_world.sh).
 $cxx $flags -o "$out/world_roundtrip_native.exe" "$here/world_roundtrip_native.cpp" \
