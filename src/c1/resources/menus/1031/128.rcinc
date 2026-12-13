@@ -57,6 +57,12 @@ BEGIN
     BEGIN
         MENUITEM "&Klickleiste", 59392
         MENUITEM "Status-Leist&e", 59393
+        POPUP "Größe der &Klickleiste"
+        BEGIN
+            MENUITEM "&Automatisch", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Doppelt", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

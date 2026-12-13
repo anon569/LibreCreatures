@@ -57,6 +57,12 @@ BEGIN
     BEGIN
         MENUITEM "&Barra de herramientas", 59392
         MENUITEM " Barra de &Situación", 59393
+        POPUP "Tamaño de la &barra de herramientas"
+        BEGIN
+            MENUITEM "&Automático", 32959
+            MENUITEM "&Normal", 32960
+            MENUITEM "&Doble", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

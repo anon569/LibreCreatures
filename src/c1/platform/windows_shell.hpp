@@ -216,6 +216,11 @@ private:
 };
 
 
+// Not native: View > Toolbar size, automatic, normal, double.  Stored as
+// the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
+// change shows from the next start.
+constexpr UINT kToolbarSizeFirst = 32959;
+
 class C1MainFrame final
     : public CFrameWnd,
       public creatures1::application::MainFrameWindowCreationPlatform,
@@ -303,6 +308,8 @@ public:
     afx_msg void OnExportHeldEgg();
     afx_msg void OnUpdateExportHeldEgg(CCmdUI* command_ui);
     afx_msg void OnImportEgg();
+    afx_msg void OnToolbarSize(UINT command_id);
+    afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();

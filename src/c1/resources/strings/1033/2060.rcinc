@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Enlarge the toolbar by the whole multiple nearest the display scale (double from 150%, triple from 250%); from the next start\nAutomatic toolbar size"
+END

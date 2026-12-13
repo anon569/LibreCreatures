@@ -57,6 +57,12 @@ BEGIN
     BEGIN
         MENUITEM "&Barra degli strumenti", 59392
         MENUITEM "&Barra di stato", 59393
+        POPUP "Dimensione della &barra degli strumenti"
+        BEGIN
+            MENUITEM "&Automatica", 32959
+            MENUITEM "&Normale", 32960
+            MENUITEM "&Doppia", 32961
+        END
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

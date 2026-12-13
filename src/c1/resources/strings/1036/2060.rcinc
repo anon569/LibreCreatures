@@ -1,0 +1,4 @@
+STRINGTABLE
+BEGIN
+    32959 "Agrandir la barre d'outils du multiple entier le plus proche de l'échelle d'affichage (double à partir de 150 %, triple à partir de 250 %) ; au prochain démarrage\nTaille automatique de la barre d'outils"
+END
