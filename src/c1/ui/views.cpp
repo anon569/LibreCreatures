@@ -609,12 +609,17 @@ void on_size(SfcViewHost& host, unsigned resize_type, int client_width,
     host.resize_renderer_for_viewport(client_width, client_height);
 }
 
+// SFCView::OnBeginDragResize @ 00436ad0 is the view's WM_MBUTTONDOWN
+// handler: the middle button drags the world (on_mouse_move scrolls by each
+// move), and its WM_MBUTTONUP handler @ 00436b10 is on_mouse_button_release.
+// The press point is the first move's reference, so the drag starts without
+// a jump.
 void begin_drag_resize(SfcViewState& state, SfcViewHost& host,
                        std::uint32_t message_flags, int client_x,
                        int client_y) {
     state.viewport_navigation_active = true;
-    state.drag_start_x = client_x;
-    state.drag_start_y = client_y;
+    state.viewport_navigation_target_client_x = client_x;
+    state.viewport_navigation_target_client_y = client_y;
     host.capture_mouse_for_drag();
     host.materialize_previous_capture_window();
     host.forward_default_mouse_message(message_flags, client_x, client_y);

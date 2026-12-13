@@ -1094,15 +1094,16 @@ afx_msg void C1WindowsView::OnRButtonDown(UINT flags, CPoint point) {
                                          point.x, point.y);
 }
 
-afx_msg void C1WindowsView::OnLButtonUp(UINT flags, CPoint point) {
-    CView::OnLButtonUp(flags, point);
+// The original's message map sends WM_MBUTTONDOWN to OnBeginDragResize
+// @ 00436ad0 and WM_MBUTTONUP to @ 00436b10, and has no handler for the
+// left and right button releases.  Both call Default() themselves.
+afx_msg void C1WindowsView::OnMButtonDown(UINT flags, CPoint point) {
     point = world_pixel_point(point);
-    creatures1::ui::on_mouse_button_release(view_state_, *this, flags,
-                                            point.x, point.y);
+    creatures1::ui::begin_drag_resize(view_state_, *this, flags, point.x,
+                                      point.y);
 }
 
-afx_msg void C1WindowsView::OnRButtonUp(UINT flags, CPoint point) {
-    CView::OnRButtonUp(flags, point);
+afx_msg void C1WindowsView::OnMButtonUp(UINT flags, CPoint point) {
     point = world_pixel_point(point);
     creatures1::ui::on_mouse_button_release(view_state_, *this, flags,
                                             point.x, point.y);
@@ -1188,8 +1189,8 @@ BEGIN_MESSAGE_MAP(C1WindowsView, CView)
     ON_WM_MOUSEMOVE()
     ON_WM_LBUTTONDOWN()
     ON_WM_RBUTTONDOWN()
-    ON_WM_LBUTTONUP()
-    ON_WM_RBUTTONUP()
+    ON_WM_MBUTTONDOWN()
+    ON_WM_MBUTTONUP()
     ON_WM_HSCROLL()
     ON_WM_VSCROLL()
     ON_WM_KEYDOWN()
