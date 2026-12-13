@@ -11,6 +11,8 @@
 //   IsPoseAtTarget @0043be70                 is_pose_at_target
 //   SetTargetPoseFromTableIndex @0043bf10    set_target_pose_from_table_index
 //   SelectTargetPoseForMotion @0043bf40      select_target_pose_for_motion
+//   SelectTargetPoseForMotionGuarded @00406dc0
+//                                            select_target_pose_for_motion_guarded
 //   SetDownFootPositionAndRecomputeLayout @0043c070
 //                                            set_down_foot_position_and_recompute_layout
 //   TranslateBy @0043c0b0                    translate_by
@@ -69,6 +71,7 @@ constexpr std::uint32_t kRecompute = 0x0043b5a0, kLimbFrames = 0x0043b8f0, kAnch
                         kSelectForMotion = 0x0043bf40, kSetFootRecompute = 0x0043c070,
                         kTranslate = 0x0043c0b0, kSetFootInvalidate = 0x0043c2f0,
                         kUpdateInvalidate = 0x0043c380;
+constexpr std::uint32_t kSelectForMotionGuarded = 0x00406dc0;
 constexpr std::uint32_t kCopySpriteBounds = 0x00406d40, kBodyPlane = 0x00406d60,
                         kSpriteMinX = 0x00406d70, kSpriteMinY = 0x00406d80;
 constexpr std::uint32_t kDirtyQueue = 0x00412610, kPlaySound = 0x0042ce20;
@@ -150,7 +153,14 @@ void* g_link_vtable[64];
 class PlainObject final : public objects::Object {
 public:
     int plane = 0;
+    // Only LC's row 93 reads the motion link's bounds (whether the creature
+    // reaches up to it); the original's code does not.
+    world::WorldRect bounds{};
     int render_plane() const override { return plane; }
+    bool get_bounds(world::WorldRect* out) const override {
+        *out = bounds;
+        return true;
+    }
 };
 
 class Hosts final : public creatures::CreaturePoseAnimationHost,
@@ -268,7 +278,7 @@ int main(int argc, char** argv) {
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
-                           "set foot and invalidate", "update and invalidate"};
+                           "set foot and invalidate", "update and invalidate", "select for motion, guarded"};
     for (long index = 0; index < cases; ++index) {
         // ---- galleries: 256 images of random size ----
         display::Gallery lc_gallery;
@@ -441,6 +451,10 @@ int main(int argc, char** argv) {
         const int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
         lc.motion_target_x = motion_x;
         lc.motion_target_y = motion_y;
+        // The link's picture: its bottom at or a little below the target,
+        // so a high target is out of reach and a low one is not (row 93).
+        const int link_bottom = motion_y + random.range(0, 40);
+        link.bounds = {motion_x - 20, link_bottom - 40, motion_x + 20, link_bottom};
         field<std::int32_t>(native, kMotionX) = motion_x;
         field<std::int32_t>(native, kMotionY) = motion_y;
         lc.pose_transition_component_count = 0;
@@ -454,7 +468,7 @@ int main(int argc, char** argv) {
         for (int op = 0; op < 16 && first.empty(); ++op, ++operations) {
             g_native_dirty.clear();
             g_lc_dirty.clear();
-            const int which = static_cast<int>(random.below(13));
+            const int which = static_cast<int>(random.below(14));
             const auto foot_before = lc.down_foot;
             int lc_result = 0, native_result = 0;
             const int dx = random.range(-40, 40), dy = random.range(-40, 40);
@@ -483,6 +497,24 @@ int main(int argc, char** argv) {
             case 8:
                 lc_result = static_cast<int>(lc.select_target_pose_for_motion(force));
                 native_result = call1(kSelectForMotion, native, force ? 1 : 0);
+                break;
+            case 13:
+                if (random.chance(2)) {
+                    // The creature already stands in the pose it would pick,
+                    // so the guarded call reports the pose reached (1) and,
+                    // with row 93, checks the reach.
+                    lc.select_target_pose_for_motion(force);
+                    call1(kSelectForMotion, native, force ? 1 : 0);
+                    // A target character that is not a digit matches any
+                    // current one; '?' and '!' are never applied as poses.
+                    char reached[16] = {};
+                    std::memcpy(reached, lc.target_pose.characters.data(), 15);
+                    for (int i = 0; i < 15; ++i) if (reached[i] < '0' || reached[i] > '9') reached[i] = '1';
+                    std::memcpy(lc.current_pose.characters.data(), reached, 15);
+                    std::memcpy(native + kCurrentPose, reached, 16);
+                }
+                lc_result = static_cast<int>(lc.select_target_pose_for_motion_guarded(force));
+                native_result = call1(kSelectForMotionGuarded, native, force ? 1 : 0);
                 break;
             case 9:
                 lc.set_down_foot_position_and_recompute_layout(new_x, new_y, hosts, hosts);
