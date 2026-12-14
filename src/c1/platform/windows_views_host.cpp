@@ -1,5 +1,7 @@
 #include "windows_shell.hpp"
 
+#include "windows_object_event_host.hpp"
+
 #include "../common/compat.hpp"
 #include "../scripting/macro.hpp"
 
@@ -448,8 +450,13 @@ void C1WindowsView::clear_classifier_tip_text() {
 
 
 void C1WindowsView::update_pointer_tool_unbounded_position_and_redraw() {
+    // The drag's scroll has already presented the moved view; the original
+    // only moves the hand here.  Invalidating the whole view instead made
+    // every drag step repaint from a black client area, which flickers dark
+    // in the GDI renderer.
     if (document() != nullptr) {
-        document()->invalidate_renderer_view();
+        creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
+            *document());
     }
 }
 

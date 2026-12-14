@@ -345,6 +345,13 @@ private:
     WindowsPointerToolRuntimeHost pointer_;
 };
 
+// SimpleObject::UpdateUnboundedPositionAndRedraw @ 00427fd0 on the pointer
+// tool: the hand's own unbounded step, which moves it to the mouse and redraws
+// only what it covers.  Creature::UpdateUnboundedWorldPosition @ 00409ce0 and
+// the view's middle-button drag in OnMouseMove @ 00436b30 both end with it.
+void update_pointer_tool_unbounded_position_and_redraw(
+    C1WindowsDocument& document);
+
 // CreaturePickupHost and CreatureDropHost serve queued events 4 and 5 on a
 // Creature.  Both compose the same renderer/bounds/sound trio the Skeleton
 // needs, so they share one implementation surface.
