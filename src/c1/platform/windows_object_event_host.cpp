@@ -796,6 +796,34 @@ void update_pointer_tool_unbounded_position_and_redraw(
     pointer->update_unbounded_position_and_redraw(host);
 }
 
+bool update_held_object_unbounded_position_and_redraw(
+    C1WindowsDocument& document) {
+    const creatures1::world::WorldRuntime* runtime = document.world_runtime();
+    if (runtime == nullptr) {
+        return false;
+    }
+    // The empty hand follows the mouse itself; holding something, it does not.
+    const creatures1::objects::Object* pointer = document.pointer_tool();
+    if (pointer == nullptr || pointer->uses_unbounded_world_position()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < runtime->renderable_count(); ++index) {
+        creatures1::objects::Object* object = runtime->renderable_at(index);
+        if (object == nullptr || object == pointer ||
+            !object->uses_unbounded_world_position()) {
+            continue;
+        }
+        auto* held = dynamic_cast<creatures1::objects::SimpleObject*>(object);
+        if (held == nullptr) {
+            return false;
+        }
+        WindowsSimpleObjectInteractionHost host(document);
+        held->update_unbounded_position_and_redraw(host);
+        return true;
+    }
+    return false;
+}
+
 void WindowsCreaturePickupDropHost::
     update_pointer_tool_unbounded_position_and_redraw() {
     creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(

@@ -487,10 +487,22 @@ void C1WindowsView::update_pointer_tool_unbounded_position_and_redraw() {
     // only moves the hand here.  Invalidating the whole view instead made
     // every drag step repaint from a black client area, which flickers dark
     // in the GDI renderer.
-    if (document() != nullptr) {
-        creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
-            *document());
+    C1WindowsDocument* current_document = document();
+    if (current_document == nullptr) {
+        return;
     }
+    // LibreCreatures deviation (row 95): OnMouseMove @ 00436b30 runs the
+    // hand's own step even when it holds an object, which puts the hand at
+    // the mouse instead of 16 pixels above the object, until the object's
+    // next tick lifts it back: the hand jumps up and down while the view is
+    // dragged.  The held object's step moves both where its tick does.
+    if (LC_FIX(95) &&
+        creatures1::platform::update_held_object_unbounded_position_and_redraw(
+            *current_document)) {
+        return;
+    }
+    creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
+        *current_document);
 }
 
 void C1WindowsView::fill_client_background_black(void* device_context) {

@@ -352,6 +352,16 @@ private:
 void update_pointer_tool_unbounded_position_and_redraw(
     C1WindowsDocument& document);
 
+// Runs that same unbounded step on the object the hand holds, which moves
+// the object to the mouse and the hand 16 pixels above it, the way the held
+// object's own tick does.  The held object is the one UpdateViewAnchoredObjects
+// @ 00413950 anchors: the first renderable object other than the hand that
+// follows the mouse.  Returns false, doing nothing, when the hand holds no
+// such SimpleObject (an empty hand, which follows the mouse itself, or a
+// creature).
+bool update_held_object_unbounded_position_and_redraw(
+    C1WindowsDocument& document);
+
 // CreaturePickupHost and CreatureDropHost serve queued events 4 and 5 on a
 // Creature.  Both compose the same renderer/bounds/sound trio the Skeleton
 // needs, so they share one implementation surface.
