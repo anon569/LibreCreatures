@@ -77,10 +77,11 @@ CXXFLAGS="-fsanitize=address,undefined" scripts/run-portable-tests.sh
 
 The script compiles the engine sources outside `src/c1/platform/` plus the
 platform sources it lists as portable (add a new portable platform source
-to that list), links each test in `tests/` against them, builds the header-only kit
-tests, runs everything and exits non-zero if any test fails. On Linux,
-AddressSanitizer's leak checker is on by default and stays on: a test frees
-what it creates, so a leak fails it.
+to that list), links each test in `tests/` against them, builds the kit
+tests (a kit test that needs sources of its kit is listed with them in the
+script's `kit_test_sources`), runs everything and exits non-zero if any
+test fails. On Linux, AddressSanitizer's leak checker is on by default and
+stays on: a test frees what it creates, so a leak fails it.
 
 ## Supplying game data
 
