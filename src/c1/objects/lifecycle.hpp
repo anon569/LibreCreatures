@@ -41,6 +41,7 @@ public:
     virtual bool is_view_unbounded() const = 0;
     virtual bool is_creature() const = 0;
     virtual int current_visual_height() const = 0;
+    virtual int current_visual_width() const = 0;
     virtual void move_to(int world_x, int world_y) = 0;
 };
 
