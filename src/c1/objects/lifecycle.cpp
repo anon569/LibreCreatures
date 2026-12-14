@@ -3,6 +3,7 @@
 
 #include "events.hpp"
 #include "object.hpp"
+#include "simple_object.hpp"
 #include "../scripting/macro.hpp"
 
 namespace creatures1::objects {
@@ -35,7 +36,16 @@ void update_view_anchored_objects(
             object->move_to(anchored_x,
                             mouse_world_y + object->current_visual_height());
         } else {
-            object->move_to(anchored_x, mouse_world_y);
+            // Row 91: the held object stays centred in the hand's grip when
+            // the view scrolls, where SimpleObject's unbounded step puts it.
+            // UpdateViewAnchoredObjects @ 00413950 puts its top-left corner
+            // at the mouse, so with the row on it jumped sideways at every
+            // scroll and back at the next tick.
+            const int held_x =
+                LC_FIX(91) ? SimpleObject::centred_held_object_x(
+                                 anchored_x, object->current_visual_width())
+                           : anchored_x;
+            object->move_to(held_x, mouse_world_y);
             pointer_tool_y = mouse_world_y - 0x10;
         }
         break;

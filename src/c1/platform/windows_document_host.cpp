@@ -4989,6 +4989,9 @@ public:
     int current_visual_height() const override {
         return object_.current_visual_height();
     }
+    int current_visual_width() const override {
+        return object_.current_visual_width();
+    }
     void move_to(int world_x, int world_y) override {
         if (auto* compound =
                 dynamic_cast<creatures1::objects::CompoundObject*>(&object_)) {

@@ -201,13 +201,12 @@ void SimpleObject::update_unbounded_position_and_redraw(
     // under the palm, as native.  This moves the object itself, so it drops
     // where it is drawn.  From LibreC2e (Jeff Dehut), which grips held
     // objects the same way.
-    constexpr int kHandGripX = 22;
     const auto held_x = [&]() {
         if (!LC_FIX(91) || entity_ == nullptr) {
             return world_x;
         }
-        return wrap_world_x_once(
-            world_x + kHandGripX - entity_->current_image_width() / 2);
+        return centred_held_object_x(world_x,
+                                     entity_->current_image_width());
     };
 
     if (LC_FIX(29) && host.pointer_input_pending()) {
@@ -908,6 +907,11 @@ int SimpleObject::current_visual_width() const {
 
 int SimpleObject::current_visual_height() const {
     return entity_ == nullptr ? 0 : entity_->current_image_height();
+}
+
+int SimpleObject::centred_held_object_x(int mouse_world_x, int image_width) {
+    constexpr int kHandGripX = 22;
+    return wrap_world_x_once(mouse_world_x + kHandGripX - image_width / 2);
 }
 
 int SimpleObject::wrap_world_x_once(int x) {

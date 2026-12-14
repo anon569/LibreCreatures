@@ -277,6 +277,10 @@ public:
     void end_interaction_with_source(
         Object* source_object, SimpleObjectInteractionHost& host);
 
+    // Row 91: where a held object of the given width goes for a mouse at
+    // world x, centred under the grip of the hand's grabbing frame.
+    static int centred_held_object_x(int mouse_world_x, int image_width);
+
 private:
     void handle_queued_event(
         const QueuedObjectEvent& event,
