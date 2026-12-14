@@ -350,12 +350,14 @@ for mode in fixed native; do
         "$out/object_traps_$mode.cpp" $object
 done
 # The blackboard: its words, values and display, drawn through each side's
-# own image code.
+# own image code.  Row 96 is the switch in the code under test; the rows
+# build is native with that row fixed.
 board="$src/brain/blackboard.cpp $vehicle"
-for mode in fixed native; do
+for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_96=1" ;;
     esac
     exe="$out/blackboard_equivalence_$mode.exe"
     $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/blackboard_equivalence.cpp" \

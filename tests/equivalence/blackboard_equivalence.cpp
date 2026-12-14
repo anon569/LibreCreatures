@@ -20,6 +20,12 @@
 // and the text input configuration (target, maximum length, allowed
 // characters) must match.
 //
+// Row 96 is the switch in the code under test: with it, a board that is
+// not in edit mode and is told to leave it keeps the text input as it was
+// (no clear, no new target), where the original empties the typed buffer
+// and gives the typing to the hand.  The count of those operations is
+// printed; the rows build fixes row 96 alone.
+//
 // The same results prove the offsets the load test's table uses for the
 // board's words (+0x144, 11 bytes each), values (+0x1f4), display bytes
 // (+0x234..+0x238) and edit flag (+0x239).
@@ -185,7 +191,7 @@ int main(int argc, char** argv) {
     using Call0 = void(__attribute__((thiscall)) *)(void*);
     using Call1 = void(__attribute__((thiscall)) *)(void*, std::uintptr_t);
     const char* names[] = {"initialize", "redraw", "edit mode", "set word"};
-    long counts[4] = {}, differing_by[4] = {}, differing = 0;
+    long counts[4] = {}, differing_by[4] = {}, differing = 0, off_while_not_editing = 0;
     for (long index = 0; index < cases; ++index) {
         std::vector<std::uint8_t> native(kBlockSize, 0);
         field<std::uint32_t>(native.data(), 0) = kBlackboardVtable;
@@ -256,6 +262,7 @@ int main(int argc, char** argv) {
             }
             case 2: {
                 const bool on = random.below(2) == 0;
+                if (!on && !lc.edit_mode_enabled()) ++off_while_not_editing;
                 lc.set_edit_mode(on, runtime, display);
                 reinterpret_cast<Call1>(image.at<void*>(kSetEditMode))(native.data(), on ? 1 : 0);
                 break;
@@ -316,12 +323,14 @@ int main(int argc, char** argv) {
         }
         if (!mismatch.empty()) {
             ++differing_by[which];
-            if (++differing <= 10) std::printf("case %ld %s: %s\n", index, names[which], mismatch.c_str());
+            ++differing;
+            std::printf("case %ld %s: %s\n", index, names[which], mismatch.c_str());
         }
     }
     for (int k = 0; k < 4; ++k) {
         std::printf("%s: %ld operations, %ld cases first differ here\n", names[k], counts[k], differing_by[k]);
     }
+    std::printf("edit mode off on a board not in edit mode: %ld operations\n", off_while_not_editing);
     std::printf("%ld cases: %ld differ -> %s\n", cases, differing, differing == 0 ? "OK" : "FAILED");
     return differing == 0 ? 0 : 1;
 }
