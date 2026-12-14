@@ -39,6 +39,7 @@ jobs:
         env:
           CXX: ${{ matrix.cxx }}
           CXXFLAGS: ${{ matrix.cxxflags }}
-          # Several tests leave scheduler-owned objects alive at exit.
-          ASAN_OPTIONS: detect_leaks=0
+          # Fail the sanitizer job on a leak at exit.  LeakSanitizer is on
+          # by default on Linux; this keeps it on explicitly.
+          ASAN_OPTIONS: detect_leaks=1
         run: scripts/run-portable-tests.sh
