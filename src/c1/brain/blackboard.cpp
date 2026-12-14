@@ -1,5 +1,7 @@
 #include "blackboard.hpp"
 
+#include "../common/compat.hpp"
+
 #include <algorithm>
 #include <memory>
 
@@ -151,6 +153,19 @@ void Blackboard::redraw_display(bool draw_word_text,
 void Blackboard::set_edit_mode(bool enable_edit_mode,
                                 BlackboardRuntimeHost& runtime,
                                 BlackboardDisplayHost& display) {
+    // LibreCreatures deviation (row 96).  Blackboard::SetEditMode @0042ca90
+    // empties the typed buffer and gives the typing to the hand whether or
+    // not the board was in edit mode.  The learning computer's scripts
+    // (3 3 1, events 1 and 2) start with `bbd: edit 0`, so every push of the
+    // computer, by a creature too, wipes what the player is typing to the
+    // creatures, while the hand's bubble still shows it; Return then says
+    // nothing (row 32) or only what was typed after the push.  The fix
+    // leaves the typing alone when a board that is not in edit mode is told
+    // to leave it.
+    if (LC_FIX(96) && !enable_edit_mode && !edit_mode_enabled_) {
+        redraw_display(true, display);
+        return;
+    }
     runtime.clear_text_input();
     if (!enable_edit_mode) {
         runtime.configure_text_input(runtime.pointer_tool(),

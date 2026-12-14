@@ -737,6 +737,21 @@ First run (2026-11-09): 20,000 cases.
   values are proven only by InitializeState, which clears them: nothing
   else in LC's core reads them.
 
+Row 96 is the one switch in the code under test. With it, a board that is
+not in edit mode and is told to leave it keeps the text input as it was,
+where the original empties the typed buffer and gives the typing to the
+hand. The test counts those operations; a rows build (native with only
+row 96 fixed) shows which cases the row changes.
+
+Run of 2026-12-14 (row 96 added): 20,000 cases.
+- LC native: 0 differing cases (22,070 edit-mode-off operations on a
+  board not in edit mode among 240,000 operations).
+- LC as shipped: 13,281 differing cases, the same cases as the rows build.
+  Each first differs at an edit-mode-off operation on a board not in edit
+  mode (13,281 such operations ran up to the first difference), in the
+  text input only: the original clears it and gives it to the hand, LC
+  leaves it as it was.
+
 ## The pointer tool's bubbles and shift-click (CE 10.3)
 
 | Function | Address | LC |

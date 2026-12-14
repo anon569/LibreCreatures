@@ -123,6 +123,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A double or trailing space in speech no longer makes an empty word that
   erases the attended object's name.  (row 39)
 - Pressing Enter with nothing typed says nothing.  (row 32)
+- What the player is typing to the creatures is kept when the learning
+  computer is pushed.  CE emptied the typed text on every push, by a
+  creature too, while the hand's bubble still showed it, so Enter said
+  nothing or only what was typed after the push.  (row 96)
 
 ### Scripts (CAOS)
 
