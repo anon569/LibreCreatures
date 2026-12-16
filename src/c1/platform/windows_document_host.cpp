@@ -5969,6 +5969,9 @@ public:
     int current_visual_height() const override {
         return object_.current_visual_height();
     }
+    int current_visual_width() const override {
+        return object_.current_visual_width();
+    }
     void move_to(int world_x, int world_y) override {
         if (auto* compound =
                 dynamic_cast<creatures1::objects::CompoundObject*>(&object_)) {
@@ -6012,22 +6015,6 @@ void C1WindowsDocument::update_view_anchored_objects() {
         mouse_client_x(), mouse_client_y(), renderer_viewport_left(),
         renderer_viewport_top()};
 
-    std::vector<ObjectViewAnchor> anchors;
-    std::vector<creatures1::objects::ViewAnchorObject*> anchor_pointers;
-    anchors.reserve(world_runtime_->renderable_count());
-    anchor_pointers.reserve(world_runtime_->renderable_count());
-    for (std::size_t index = 0; index < world_runtime_->renderable_count();
-         ++index) {
-        creatures1::objects::Object* object =
-            world_runtime_->renderable_at(index);
-        if (object != nullptr) {
-            anchors.emplace_back(*object, *this);
-        }
-    }
-    for (ObjectViewAnchor& anchor : anchors) {
-        anchor_pointers.push_back(&anchor);
-    }
-
     creatures1::objects::Object* pointer = pointer_tool();
     creatures1::objects::Object* edit = edit_object();
     std::optional<ObjectViewAnchor> pointer_anchor;
@@ -6037,6 +6024,30 @@ void C1WindowsDocument::update_view_anchored_objects() {
     }
     if (edit != nullptr) {
         edit_anchor.emplace(*edit, *this);
+    }
+
+    // The anchoring skips the pointer tool in the renderable list by
+    // identity, as the native compares object pointers, so the hand's entry
+    // must be the same anchor that is passed as the pointer tool.  A separate
+    // wrapper made the empty hand the first unbounded object: it was moved to
+    // the mouse and then 16 pixels above it, as if it held itself.
+    std::vector<ObjectViewAnchor> anchors;
+    std::vector<creatures1::objects::ViewAnchorObject*> anchor_pointers;
+    anchors.reserve(world_runtime_->renderable_count());
+    anchor_pointers.reserve(world_runtime_->renderable_count());
+    for (std::size_t index = 0; index < world_runtime_->renderable_count();
+         ++index) {
+        creatures1::objects::Object* object =
+            world_runtime_->renderable_at(index);
+        if (object == nullptr) {
+            continue;
+        }
+        if (object == pointer) {
+            anchor_pointers.push_back(&*pointer_anchor);
+            continue;
+        }
+        anchors.emplace_back(*object, *this);
+        anchor_pointers.push_back(&anchors.back());
     }
     creatures1::objects::update_view_anchored_objects(
         &view, {anchor_pointers.data(), anchor_pointers.size()},
