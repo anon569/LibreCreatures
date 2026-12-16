@@ -518,6 +518,26 @@ cases, 320,000 operations, 22,459 steps.
   only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
   in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
+## Message maps: what each window handles
+
+    tests/equivalence/message_maps.py <CE 10.3 Creatures.exe> [<repository root>]
+
+Reads the original's 14 MFC message maps from the exe (each an array of
+AFX_MSGMAP_ENTRY, 24 bytes, ending in an empty entry) and LC's
+BEGIN_MESSAGE_MAP tables from `src/c1`, and compares them: window
+messages, commands and button clicks, command updates and control
+notifications.  The frame, view, document and application share their
+commands (MFC routes a command through all four), so those are compared as
+one pool.  A difference not in the script's EXPLAINED table fails the check
+(exit status 1); each explained one has its reason there.  run_all.sh runs it
+as `msgmaps`.
+
+First run (2026-12-16) found L45 to L49 (the debug console's Next, Keep on
+top, flash timer and filter, and the favourite-place menu items), now fixed.
+On the tree before #24 it also reports L42 (the middle-button drag).  Open
+question, listed as explained until decided: the original's event bar acts
+on a double-click (WM_LBUTTONDBLCLK), LC's on a single click.
+
 ## Tables copied from the original
 
     tests/equivalence/check_tables.py <CE 10.3 Creatures.exe>

@@ -131,6 +131,12 @@ case $only in ""|*",tables,"*)
 ;;
 esac
 
+case $only in ""|*",msgmaps,"*)
+    if python3 "$here/message_maps.py" "$exe" "$here/../.." > "$out/run_all.msgmaps.log" 2>&1; then result=PASS; else result=FAIL; failed=1; fi
+    printf '%-14s %s  %s\n' msgmaps "$result" "$(tail -1 "$out/run_all.msgmaps.log")" | tee -a "$summary"
+;;
+esac
+
 if [ $coverage = 1 ]; then
     python3 "$here/function_coverage.py" "$here/function_inventory.tsv" "$out/function-hits.txt" \
         "$out/function-coverage.md"
