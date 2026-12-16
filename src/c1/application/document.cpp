@@ -74,20 +74,18 @@ constexpr std::uint32_t kDefaultWorldUpdateIntervalMs = 90;
 constexpr std::uint32_t kMaximumWorldUpdateIntervalMs = 300;
 constexpr std::uint32_t kDefaultMaxNorns = 10;
 constexpr std::uint32_t kWorldTickPhaseCount = 16;
-// SFCDoc::UpdateWorld @ 0x004324e0 cycles this counter through five values
-// (0..4) while the cohort walk below steps by four, so residue class 0 mod 4
-// gets a second, redundant brain/biochemistry/action-selection pass every
-// fifth tick that classes 1-3 never get -- a real update-frequency bias, not
-// a deliberate design choice. Confirmed against Creatures 2/3/Docking
-// Station, which all use four cohorts matching their own stride-4 walk: C1's
-// five is the outlier, a genuine off-by-one that shipped in 1996 and was
-// quietly fixed in every later game in the series. This port corrects it
-// rather than preserving it -- LibreCreatures targets correct gameplay, not
-// byte-for-byte native fidelity (that's byte_match's job, and this constant
-// has no equivalent there since it isn't part of the fidelity contract).
-// original-bugs.md row 1; native mode keeps the five.
-constexpr std::uint32_t kCreatureUpdateCohortCount = 4;
-constexpr std::uint32_t kNativeCreatureUpdateCohortCount = 5;
+// SFCDoc::UpdateWorld @ 0x004324e0 cycles its cohort counter through five
+// values (0..4) while the cohort walk steps by four, so a creature at registry
+// index 4, 8, 12... is in cohort 0 and in cohort 4 and gets a second brain,
+// biochemistry and action pass every five ticks; the others get one.  The
+// fix keeps the five-tick pace that the stock genomes and world are tuned to
+// and steps by five, so every creature updates once every five ticks.
+// (C2, C3 and DS use four cohorts stepped by four, but that is a 25% faster
+// creature pace against the world's timers, food regrowth and ageing.)
+// original-bugs.md row 1; native mode keeps five cohorts stepped by four.
+constexpr std::uint32_t kCreatureUpdateCohortCount = 5;
+constexpr std::uint32_t kCreatureUpdateStride = 5;
+constexpr std::uint32_t kNativeCreatureUpdateStride = 4;
 constexpr std::uint32_t kAmbientSoundCount = 0x1c;
 constexpr std::uint32_t kAmbientSoundCooldownMinimum = 0x32;
 constexpr std::uint32_t kAmbientSoundCooldownRange = 0x32;
@@ -332,6 +330,11 @@ bool Document::on_new_document(DocumentNewWorldHost& host) {
     return true;
 }
 
+CreatureUpdateSchedule creature_update_schedule() {
+    return {kCreatureUpdateCohortCount,
+            LC_FIX(1) ? kCreatureUpdateStride : kNativeCreatureUpdateStride};
+}
+
 void Document::update_world(DocumentWorldUpdateHost& host) {
     if (host.world_update_in_progress()) {
         return;
@@ -428,12 +431,13 @@ void Document::update_world(DocumentWorldUpdateHost& host) {
     }
 
     {
+        const CreatureUpdateSchedule schedule = creature_update_schedule();
         const std::uint32_t cohort = host.creature_update_cohort();
         // Creature updates can change the registry.  The native index walk
         // re-read its current size after each update, so keep the bound
         // live instead of freezing the count at the start of the cohort.
         for (std::size_t index = cohort; index < host.creature_count();
-             index += 4) {
+             index += schedule.stride) {
             if (!host.creature_tick_enabled(index) ||
                 host.creature_is_dreaming(index)) {
                 continue;
@@ -457,10 +461,7 @@ void Document::update_world(DocumentWorldUpdateHost& host) {
         }
 
         host.set_creature_update_cohort(
-            cohort + 1 < (LC_FIX(1) ? kCreatureUpdateCohortCount
-                                    : kNativeCreatureUpdateCohortCount)
-                ? cohort + 1
-                : 0);
+            cohort + 1 < schedule.cohorts ? cohort + 1 : 0);
     }
 
     {

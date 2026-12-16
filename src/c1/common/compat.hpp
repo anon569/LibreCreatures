@@ -49,7 +49,7 @@
 
 // Brain, genetics, biochemistry.
 #ifndef LC_FIX_1
-#define LC_FIX_1 LC_FIX_DEFAULT   // creature cohorts: four, stepped by four
+#define LC_FIX_1 LC_FIX_DEFAULT   // creature cohorts: five, stepped by five
 #endif
 #ifndef LC_FIX_2
 #define LC_FIX_2 LC_FIX_DEFAULT   // rule registers reset per neuron
