@@ -6,8 +6,10 @@
 #include "funeral_ids.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <iterator>
+#include <vector>
 
 namespace funeral {
 namespace {
@@ -61,6 +63,53 @@ bool prepare_canvas(CWnd& page, c1kitshell::Canvas& canvas) {
         return false;
     }
     canvas.fill(GetSysColor(COLOR_BTNFACE) & 0xffffff);
+    return true;
+}
+
+// The modern look shows three 1996 pages inside its own pages: the memorial
+// (dialog 137) and "No Record" (183) on the Deaths page, the headstone
+// (182) on the Graveyard page.  They were property pages, and a property
+// sheet makes a page a child window, enables it and lets the keyboard into
+// it.  These templates are pop-ups with a caption, and 137 is also
+// WS_DISABLED, so made as they are outside a sheet the memorial took no
+// clicks, and turning a made pop-up into a child left its frame and caption
+// behind on Windows (issue #22).  So the page is made from a copy of its
+// template, in the kit's language, styled as the sheet would have it: a
+// child, enabled, a control parent, with no frame, caption or system menu.
+// It is made hidden, with its own Close hidden too, since the host page has
+// one; the caller places and shows it.
+bool create_embedded_page(CDialog& page, unsigned template_id, CWnd& parent) {
+    LPCTSTR name = MAKEINTRESOURCE(template_id);
+    HINSTANCE module = AfxFindResourceHandle(name, RT_DIALOG);
+    HRSRC found = ::FindResource(module, name, RT_DIALOG);
+    HGLOBAL loaded = found != nullptr ? ::LoadResource(module, found) : nullptr;
+    const auto* bytes = loaded != nullptr ? static_cast<const BYTE*>(::LockResource(loaded)) : nullptr;
+    const DWORD size = found != nullptr ? ::SizeofResource(module, found) : 0;
+    if (bytes == nullptr || size < sizeof(DLGTEMPLATE)) {
+        return false;
+    }
+    // DWORD-aligned storage, as a dialog template must be.
+    std::vector<DWORD> copy((size + sizeof(DWORD) - 1) / sizeof(DWORD), 0);
+    std::memcpy(copy.data(), bytes, size);
+    auto* raw = reinterpret_cast<BYTE*>(copy.data());
+    // DIALOGEX begins dlgVer 1, signature 0xffff, helpID, exStyle, style;
+    // DIALOG begins style, exStyle.
+    const bool extended = size >= 16 && raw[0] == 1 && raw[1] == 0 && raw[2] == 0xff && raw[3] == 0xff;
+    DWORD* style = reinterpret_cast<DWORD*>(raw + (extended ? 12 : 0));
+    DWORD* ex_style = reinterpret_cast<DWORD*>(raw + (extended ? 8 : 4));
+    *style = (*style & ~static_cast<DWORD>(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME |
+                                           DS_MODALFRAME | WS_DISABLED | WS_VISIBLE)) |
+             WS_CHILD | DS_CONTROL;
+    *ex_style = (*ex_style & ~static_cast<DWORD>(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE |
+                                                 WS_EX_APPWINDOW)) |
+                WS_EX_CONTROLPARENT;
+    if (!page.CreateIndirect(reinterpret_cast<LPCDLGTEMPLATE>(raw), &parent)) {
+        return false;
+    }
+    c1kitshell::theme_as_tab_page(page);
+    if (CWnd* close = page.GetDlgItem(kControlClose)) {
+        close->ShowWindow(SW_HIDE);
+    }
     return true;
 }
 
@@ -644,7 +693,7 @@ void DeathsPage::commit_epitaph() {
 }
 
 // The memorial (or "No Record") page for `moniker`, made as a child of this
-// page; its own Close button hides, since this page has one.
+// page (create_embedded_page).
 void DeathsPage::show_detail(const std::string& moniker) {
     if (moniker == shown_ && (memorial_ || unmarked_)) {
         if (memorial_) {
@@ -670,27 +719,17 @@ void DeathsPage::show_detail(const std::string& moniker) {
     if (c1kit::is_unmarked(*grave)) {
         unmarked_ = std::make_unique<UnmarkedPage>(sheet_, moniker,
                                                    (*grave)[c1kit::kGraveDeathTime]);
-        if (unmarked_->Create(kDialogUnmarked, this)) {
+        if (create_embedded_page(*unmarked_, kDialogUnmarked, *this)) {
             child = unmarked_.get();
         }
     } else {
         memorial_ = std::make_unique<MemorialPage>(sheet_, moniker, sheet_.name_for_moniker(moniker));
-        if (memorial_->Create(kDialogMemorial, this)) {
+        if (create_embedded_page(*memorial_, kDialogMemorial, *this)) {
             child = memorial_.get();
         }
     }
     if (child == nullptr) {
         return;
-    }
-    // The 1996 templates are pop-ups (property pages the sheet parented);
-    // made here they would float, so they become this page's child.
-    child->ModifyStyle(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME,
-                       WS_CHILD);
-    child->ModifyStyleEx(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_APPWINDOW, 0);
-    child->SetParent(this);
-    c1kitshell::theme_as_tab_page(*child);
-    if (CWnd* close = child->GetDlgItem(kControlClose)) {
-        close->ShowWindow(SW_HIDE);
     }
     child->SetWindowPos(nullptr, detail_rect_.left, detail_rect_.top, 0, 0,
                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -707,18 +746,10 @@ HeadstonesPage::HeadstonesPage(FuneralSheet& sheet)
     : LayoutPage(sheet, kDialogBlankPage, kStringGraveyardTab), sheet_(sheet) {}
 
 // The 1996 page (dialog 182) made as this page's child, as the Deaths page
-// makes the memorial; its own Close hides, since this page has one.
+// makes the memorial (create_embedded_page).
 void HeadstonesPage::create_controls() {
     stone_ = std::make_unique<GraveyardPage>(sheet_);
-    if (stone_->Create(kDialogGraveyard, this)) {
-        stone_->ModifyStyle(WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_MODALFRAME,
-                            WS_CHILD);
-        stone_->ModifyStyleEx(WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_APPWINDOW, 0);
-        stone_->SetParent(this);
-        c1kitshell::theme_as_tab_page(*stone_);
-        if (CWnd* close = stone_->GetDlgItem(kControlClose)) {
-            close->ShowWindow(SW_HIDE);
-        }
+    if (create_embedded_page(*stone_, kDialogGraveyard, *this)) {
         stone_->ShowWindow(SW_SHOW);
         if (!pending_.empty()) {
             stone_->show_grave(pending_);
