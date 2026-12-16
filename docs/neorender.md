@@ -287,7 +287,7 @@ which samples that filter nearest). Background tiles and the scenery cut
 from them therefore meet without seams. Speech bubbles and everything
 above them (only the hand) go straight to the screen. A bubble is drawn
 like a label: balloon and words together at a whole scale (the zoom
-rounded down, at least 1x), pinned at the corner its tail points from, so
+rounded, at least 1x), pinned at the corner its tail points from, so
 the words keep sharp, even pixels on every renderer and stay readable
 below 1x. Changing the zoom keeps the middle of the view where it was.
 
