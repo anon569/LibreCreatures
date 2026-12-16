@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace creatures1::platform {
@@ -375,9 +376,11 @@ void SdlWorldView::evict_to_budget() {
 
 void SdlWorldView::draw_scene(C1WindowsDocument& document,
                               const std::vector<display::SceneItem>& scene,
+                              std::size_t first, std::size_t last,
                               const world::WorldRect& viewport, float zoom,
-                              float scale) {
-    for (const display::SceneItem& item : scene) {
+                              float scale, float text_scale) {
+    for (std::size_t position = first; position < last; ++position) {
+        const display::SceneItem& item = scene[position];
         display::Gallery* gallery = item.gallery;
         if (gallery == nullptr || gallery->images == nullptr ||
             item.image_index >= gallery->image_count) {
@@ -434,7 +437,26 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
             item.entity->text_overlay_pixels() != nullptr) {
             if (SDL_Texture* text =
                     entity_text_overlay_texture_for(document, *item.entity)) {
-                SDL_RenderTexture(renderer_, text, nullptr, &destination);
+                if (text_scale == scale) {
+                    SDL_RenderTexture(renderer_, text, nullptr, &destination);
+                } else {
+                    // Whole pixels per letter pixel, centred on the
+                    // balloon: the same crisp text on every renderer.
+                    SDL_SetTextureScaleMode(text, SDL_SCALEMODE_NEAREST);
+                    const float text_width =
+                        static_cast<float>(item.entity->text_overlay_width()) *
+                        text_scale;
+                    const float text_height =
+                        static_cast<float>(item.entity->text_overlay_height()) *
+                        text_scale;
+                    const SDL_FRect centred{
+                        std::round(destination.x +
+                                   (destination.w - text_width) / 2.0f),
+                        std::round(destination.y +
+                                   (destination.h - text_height) / 2.0f),
+                        text_width, text_height};
+                    SDL_RenderTexture(renderer_, text, nullptr, &centred);
+                }
             }
         }
     }
@@ -465,9 +487,13 @@ SDL_Texture* SdlWorldView::composition_target(int width, int height) {
     composed_height_ = height;
     SDL_SetTextureBlendMode(composed_, SDL_BLENDMODE_NONE);
     // Pixel art scaling keeps every source pixel a solid block and blends
-    // only the one screen pixel where two meet, so text stays sharp and
-    // even; plain linear filtering where a renderer lacks it.
-    if (!SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_PIXELART)) {
+    // only the screen pixel where two meet.  SDL's Direct3D 9 renderer
+    // accepts it but samples nearest, which doubles rows and columns, so
+    // that one gets linear filtering.
+    const char* name = SDL_GetRendererName(renderer_);
+    const bool direct3d9 = name != nullptr && std::strcmp(name, "direct3d") == 0;
+    if (direct3d9 ||
+        !SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_PIXELART)) {
         SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_LINEAR);
     }
     return composed_;
@@ -491,6 +517,19 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     const bool whole_zoom = zoom >= 1.0f && zoom == std::floor(zoom);
     const int view_width = viewport.max_x - viewport.min_x;
     const int view_height = viewport.max_y - viewport.min_y;
+    // Speech bubbles carry their words as a separate overlay.  From the
+    // first of them on (bubbles and the hand are the top planes), items go
+    // straight to the screen, so the words can be drawn at a whole scale.
+    std::size_t composed_end = scene.size();
+    if (!whole_zoom) {
+        for (std::size_t position = 0; position < scene.size(); ++position) {
+            const objects::Entity* entity = scene[position].entity;
+            if (entity != nullptr && entity->text_overlay_pixels() != nullptr) {
+                composed_end = position;
+                break;
+            }
+        }
+    }
     SDL_Texture* composed = nullptr;
     if (!whole_zoom && zoom > 0.0f) {
         const int multiple =
@@ -501,9 +540,9 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
             SDL_RenderClear(renderer_);
             // Tiers as for the multiple drawn: @2x only when that is 2x.
-            draw_scene(document, scene, viewport,
-                       static_cast<float>(multiple),
-                       static_cast<float>(multiple));
+            const float composed_scale = static_cast<float>(multiple);
+            draw_scene(document, scene, 0, composed_end, viewport,
+                       composed_scale, composed_scale, composed_scale);
             SDL_SetRenderTarget(renderer_, nullptr);
         } else {
             composed = nullptr;
@@ -516,8 +555,12 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             0.0f, 0.0f, static_cast<float>(view_width) * zoom,
             static_cast<float>(view_height) * zoom};
         SDL_RenderTexture(renderer_, composed, nullptr, &destination);
+        const float text_scale = (std::max)(1.0f, std::floor(zoom));
+        draw_scene(document, scene, composed_end, scene.size(), viewport,
+                   zoom, zoom, text_scale);
     } else {
-        draw_scene(document, scene, viewport, zoom, zoom);
+        draw_scene(document, scene, 0, scene.size(), viewport, zoom, zoom,
+                   zoom);
     }
 
     if (rooms != nullptr) {
