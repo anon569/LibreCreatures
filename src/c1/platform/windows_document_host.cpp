@@ -982,6 +982,32 @@ bool C1WindowsDocument::read_sprite_header(std::string_view path, std::uint16_t&
     return true;
 }
 
+bool C1WindowsDocument::read_sprite_frame(std::string_view path, std::uint16_t frame_index, std::uint16_t& width, std::uint16_t& height, std::vector<std::uint8_t>& pixels) {
+    std::unique_ptr<creatures1::application::ResourceReadFile> file =
+        files_.open_for_read(path);
+    if (file == nullptr) {
+        return false;
+    }
+    std::array<std::uint8_t, 2> count{};
+    std::array<std::uint8_t, 8> record{};
+    if (!file->read_exact(count.data(), count.size()) ||
+        frame_index >= (static_cast<std::uint16_t>(count[0]) |
+                        static_cast<std::uint16_t>(count[1]) << 8U) ||
+        !file->seek_from_beginning(2U + 8U * frame_index) ||
+        !file->read_exact(record.data(), record.size())) {
+        return false;
+    }
+    const std::uint32_t offset = static_cast<std::uint32_t>(record[0]) |
+                                 static_cast<std::uint32_t>(record[1]) << 8U |
+                                 static_cast<std::uint32_t>(record[2]) << 16U |
+                                 static_cast<std::uint32_t>(record[3]) << 24U;
+    width = static_cast<std::uint16_t>(record[4] | record[5] << 8U);
+    height = static_cast<std::uint16_t>(record[6] | record[7] << 8U);
+    pixels.assign(static_cast<std::size_t>(width) * height, 0);
+    return file->seek_from_beginning(offset) &&
+           (pixels.empty() || file->read_exact(pixels.data(), pixels.size()));
+}
+
 void C1WindowsDocument::persist_and_close_eye_view() {
     // The current maintained lane does not instantiate CEyeView. If a
     // future adapter creates one, the existing selection-cycle boundary
