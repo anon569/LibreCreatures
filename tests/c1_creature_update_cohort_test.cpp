@@ -3,7 +3,9 @@
 // SFCDoc::UpdateWorld @004324e0 cycles five cohorts but steps by four, so a
 // creature at index 4, 8, 12... is updated twice every five ticks and the
 // others once.  The fix steps by five: every creature once every five ticks,
-// the pace the others had in CE.
+// the pace the others had in CE.  With four creatures or fewer the two
+// schedules update the same creatures on every tick; they first differ at
+// the fifth creature (index 4).
 #include "application/document.hpp"
 #include "common/compat.hpp"
 
@@ -15,6 +17,21 @@
 namespace app = creatures1::application;
 
 namespace {
+
+// CE: SFCDoc::UpdateWorld @004324e0 counts to five, steps by four.
+constexpr app::CreatureUpdateSchedule kNative{5, 4};
+
+// The creatures that one tick of `schedule` updates at `cohort`.
+std::vector<std::size_t> cohort_members(app::CreatureUpdateSchedule schedule,
+                                        std::uint32_t cohort,
+                                        std::size_t count) {
+    std::vector<std::size_t> members;
+    for (std::size_t index = cohort; index < count;
+         index += schedule.stride) {
+        members.push_back(index);
+    }
+    return members;
+}
 
 // Runs the creature phase of update_world for `ticks` ticks over `count`
 // creatures and returns how many updates each creature got.
@@ -50,6 +67,21 @@ int main() {
         assert(updates[index] == (twice ? 24 : 12));
 #endif
     }
+
+    // Tick by tick against CE: with four creatures or fewer, each tick
+    // updates the same creatures.  (From five on, the fifth creature loses
+    // CE's second pass and later creatures may update on a different tick of
+    // the five, at the same pace.)
+    for (std::size_t count = 0; count <= 4; ++count) {
+        for (std::uint32_t cohort = 0; cohort < 5; ++cohort) {
+            assert(cohort_members(schedule, cohort, count) ==
+                   cohort_members(kNative, cohort, count));
+        }
+    }
+    // Five creatures: CE's cohort 0 takes the fifth one too; ours does not.
+    const bool fifth_differs =
+        cohort_members(schedule, 0, 5) != cohort_members(kNative, 0, 5);
+    assert(fifth_differs == static_cast<bool>(LC_FIX(1)));
     std::cout << "creature update cohorts: PASS\n";
     return 0;
 }
