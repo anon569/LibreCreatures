@@ -77,8 +77,13 @@ bool C1WindowsView::selected_creature_exists_for_command() const {
     return selected_creature_exists();
 }
 
+// g_world_update_timer_state is read live wherever the original tests it.
+// view_settings_.world_update_timer_is_running was filled when the view
+// loaded its settings and never after, so menu updates and the stopped-world
+// cursor did not follow a pause (L50).  It is read from the document here,
+// and refreshed before the shared view code reads the field.
 bool C1WindowsView::world_update_timer_is_running_for_command() const {
-    return view_settings_.world_update_timer_is_running;
+    return document() != nullptr && document()->world_timer_is_armed();
 }
 
 bool C1WindowsView::infinite_world_enabled() const {
@@ -981,6 +986,8 @@ afx_msg void C1WindowsView::OnMouseMove(UINT flags, CPoint point) {
     CView::OnMouseMove(flags, point);
     update_room_tip(point);
     point = world_pixel_point(point);
+    view_settings_.world_update_timer_is_running =
+        world_update_timer_is_running_for_command();
     creatures1::ui::on_mouse_move(view_state_, scroll_settings(), *this,
                                   flags, point.x, point.y);
 }

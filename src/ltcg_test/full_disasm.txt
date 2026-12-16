@@ -1,0 +1,128 @@
+
+Dump of file out.exe
+
+File Type: EXECUTABLE IMAGE
+
+  00401000: 53                 push        ebx
+  00401001: 55                 push        ebp
+  00401002: 56                 push        esi
+  00401003: 57                 push        edi
+  00401004: 8B 7C 24 20        mov         edi,dword ptr [esp+20h]
+  00401008: 8B DA              mov         ebx,edx
+  0040100A: 8B E9              mov         ebp,ecx
+  0040100C: 85 FF              test        edi,edi
+  0040100E: 75 48              jne         00401058
+  00401010: 8B 35 00 30 40 00  mov         esi,dword ptr ds:[00403000h]
+  00401016: 8D 7E 18           lea         edi,[esi+18h]
+  00401019: 81 FF 10 30 40 00  cmp         edi,403010h
+  0040101F: 0F 83 DB 00 00 00  jae         00401100
+  00401025: 81 FF D8 42 40 00  cmp         edi,4042D8h
+  0040102B: 0F 84 CF 00 00 00  je          00401100
+  00401031: 8B 44 24 14        mov         eax,dword ptr [esp+14h]
+  00401035: 89 46 08           mov         dword ptr [esi+8],eax
+  00401038: 8B 44 24 18        mov         eax,dword ptr [esp+18h]
+  0040103C: 89 3D 00 30 40 00  mov         dword ptr ds:[00403000h],edi
+  00401042: 5F                 pop         edi
+  00401043: 89 5E 04           mov         dword ptr [esi+4],ebx
+  00401046: 89 2E              mov         dword ptr [esi],ebp
+  00401048: C7 46 10 00 00 00  mov         dword ptr [esi+10h],0
+            00
+  0040104F: 89 46 0C           mov         dword ptr [esi+0Ch],eax
+  00401052: 5E                 pop         esi
+  00401053: 5D                 pop         ebp
+  00401054: 5B                 pop         ebx
+  00401055: C2 10 00           ret         10h
+  00401058: 8B 35 D0 42 40 00  mov         esi,dword ptr ds:[004042D0h]
+  0040105E: 81 FE C8 00 00 00  cmp         esi,0C8h
+  00401064: 0F 84 96 00 00 00  je          00401100
+  0040106A: 33 D2              xor         edx,edx
+  0040106C: B8 54 30 40 00     mov         eax,403054h
+  00401071: 83 78 D0 00        cmp         dword ptr [eax-30h],0
+  00401075: 74 3A              je          004010B1
+  00401077: 83 78 E8 00        cmp         dword ptr [eax-18h],0
+  0040107B: 74 33              je          004010B0
+  0040107D: 83 38 00           cmp         dword ptr [eax],0
+  00401080: 74 29              je          004010AB
+  00401082: 83 78 18 00        cmp         dword ptr [eax+18h],0
+  00401086: 74 1E              je          004010A6
+  00401088: 83 78 30 00        cmp         dword ptr [eax+30h],0
+  0040108C: 74 13              je          004010A1
+  0040108E: 83 C0 78           add         eax,78h
+  00401091: 83 C2 05           add         edx,5
+  00401094: 8D 48 E8           lea         ecx,[eax-18h]
+  00401097: 81 F9 E4 42 40 00  cmp         ecx,4042E4h
+  0040109D: 72 D2              jb          00401071
+  0040109F: EB 10              jmp         004010B1
+  004010A1: 83 C2 04           add         edx,4
+  004010A4: EB 0B              jmp         004010B1
+  004010A6: 83 C2 03           add         edx,3
+  004010A9: EB 06              jmp         004010B1
+  004010AB: 83 C2 02           add         edx,2
+  004010AE: EB 01              jmp         004010B1
+  004010B0: 42                 inc         edx
+  004010B1: 81 FA C8 00 00 00  cmp         edx,0C8h
+  004010B7: 74 47              je          00401100
+  004010B9: 8B 44 24 14        mov         eax,dword ptr [esp+14h]
+  004010BD: 8D 0C 52           lea         ecx,[edx+edx*2]
+  004010C0: 89 04 CD 18 30 40  mov         dword ptr [ecx*8+00403018h],eax
+            00
+  004010C7: 46                 inc         esi
+  004010C8: 8B 44 24 18        mov         eax,dword ptr [esp+18h]
+  004010CC: 89 04 CD 1C 30 40  mov         dword ptr [ecx*8+0040301Ch],eax
+            00
+  004010D3: A1 D4 42 40 00     mov         eax,dword ptr ds:[004042D4h]
+  004010D8: 03 C7              add         eax,edi
+  004010DA: 89 2C CD 10 30 40  mov         dword ptr [ecx*8+00403010h],ebp
+            00
+  004010E1: 89 35 D0 42 40 00  mov         dword ptr ds:[004042D0h],esi
+  004010E7: 89 1C CD 14 30 40  mov         dword ptr [ecx*8+00403014h],ebx
+            00
+  004010EE: C7 04 CD 20 30 40  mov         dword ptr [ecx*8+00403020h],0
+            00 00 00 00 00
+  004010F9: 89 04 CD 24 30 40  mov         dword ptr [ecx*8+00403024h],eax
+            00
+  00401100: 5F                 pop         edi
+  00401101: 5E                 pop         esi
+  00401102: 5D                 pop         ebp
+  00401103: 5B                 pop         ebx
+  00401104: C2 10 00           ret         10h
+  00401107: CC                 int         3
+  00401108: CC                 int         3
+  00401109: CC                 int         3
+  0040110A: CC                 int         3
+  0040110B: CC                 int         3
+  0040110C: CC                 int         3
+  0040110D: CC                 int         3
+  0040110E: CC                 int         3
+  0040110F: CC                 int         3
+  00401110: A1 00 30 40 00     mov         eax,dword ptr ds:[00403000h]
+  00401115: 8D 48 18           lea         ecx,[eax+18h]
+  00401118: 81 F9 10 30 40 00  cmp         ecx,403010h
+  0040111E: 73 30              jae         00401150
+  00401120: 81 F9 D8 42 40 00  cmp         ecx,4042D8h
+  00401126: 74 28              je          00401150
+  00401128: C7 40 10 00 00 00  mov         dword ptr [eax+10h],0
+            00
+  0040112F: C7 40 04 00 20 00  mov         dword ptr [eax+4],2000h
+            00
+  00401136: C7 40 08 05 00 00  mov         dword ptr [eax+8],5
+            00
+  0040113D: C7 00 00 10 00 00  mov         dword ptr [eax],1000h
+  00401143: C7 40 0C 07 00 00  mov         dword ptr [eax+0Ch],7
+            00
+  0040114A: 89 0D 00 30 40 00  mov         dword ptr ds:[00403000h],ecx
+  00401150: 6A 1E              push        1Eh
+  00401152: 51                 push        ecx
+  00401153: 6A 0B              push        0Bh
+  00401155: 6A 09              push        9
+  00401157: BA 00 10 00 00     mov         edx,1000h
+  0040115C: B9 00 20 00 00     mov         ecx,2000h
+  00401161: E8 9A FE FF FF     call        00401000
+  00401166: 33 C0              xor         eax,eax
+  00401168: C3                 ret
+
+  Summary
+
+        3000 .data
+        1000 .rdata
+        1000 .text
