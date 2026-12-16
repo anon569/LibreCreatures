@@ -849,6 +849,41 @@ during a drag, 15,566 of them without the middle button; 77,265 scrolls,
   (L42's second half), 1,864 of 2,000 cases differ; with the reference read
   at 0x164 on the original's side, 1,894 of 2,000.
 
+## The world view's scroll bars and world sizes (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| the scroll half-extents' start (.data) | 00466474, 00466478 | `initialize_view` |
+| `SFCView::OnHScroll` (WM_HSCROLL) | 00437320 | `on_horizontal_scroll` |
+| `SFCView::OnVScroll` (WM_VSCROLL) | 00437400 | `on_vertical_scroll` |
+| `SFCView::ToggleInfiniteScrollWorldSize` (View > Infinite scroll) | 004374e0 | `toggle_infinite_scroll_world_size` |
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_scroll.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The original keeps the half-extents in two globals. The test first reads
+them as the exe's .data holds them, before any of its code runs, and
+compares them with the settings `initialize_view` gives a player's session
+(privilege level 0; the privileged start is the constructor's own branch
+@004365bf and is not run here). The view is a byte block (window,
+navigation mode and safe frame count, renderer). The renderer's scroll
+(00412f30) is a recorder, and so are InvalidateRect and the MFC imports
+CWnd::GetScrollPos, SetScrollPos and SetScrollRange. The renderer's scroll
+may shorten the deltas (a random limit in a third of the cases). Each case
+picks the small or the infinite world, a navigation mode and scroll
+positions near and past the edges, then runs 12 random operations: a
+horizontal or vertical scroll with any SB_ code (0-8) and a random thumb
+position, or a switch of the world size. After each, the calls, the
+half-extents, the view's fields and the scroll positions must match.
+
+First run (2026-12-16): 20,000 cases (9,926 starting in the infinite
+world), 240,000 operations (119,816 horizontal, 100,287 vertical, 19,897
+world size switches; 168,828 scrolls, 6,616 switches to manual navigation).
+- LC native and LC as shipped: the same start (400 x 250), 0 differing
+  cases. No row switches these functions.
+- Before L51 and L52: the start differed (LC 4176 x 350), and 7,181 cases
+  differed, each first at a horizontal scroll in the infinite world.
+
 ## Genome loci: `Creature::ResolveGenomeLocus` @00408d30 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_locus.sh \
