@@ -22,7 +22,7 @@ const FixChoice kReachChoices[] = {
 }  // namespace
 
 const FixCatalogEntry kFixCatalog[] = {
-    {1, "creature cohorts: four, stepped by four", "Brain, genetics, biochemistry", FixTier::locked},
+    {1, "creature cohorts: five, stepped by five", "Brain, genetics, biochemistry", FixTier::locked},
     {2, "rule registers reset per neuron", "Brain, genetics, biochemistry", FixTier::locked},
     {4, "migrating neuron does not match itself", "Brain, genetics, biochemistry", FixTier::locked},
     {5, "migration duplicate test by target sets", "Brain, genetics, biochemistry", FixTier::locked},

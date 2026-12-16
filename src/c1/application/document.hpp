@@ -372,6 +372,15 @@ public:
 
 // The native SFCDoc owns these six records and the two menu settings. MFC
 // command objects, the place dialog, and the camera submenu are host policy.
+// The creature phase of a world tick updates one cohort: the creatures at
+// registry index cohort, cohort + stride, cohort + 2 * stride and so on.
+// The cohort then advances, back to 0 after the last (row 1).
+struct CreatureUpdateSchedule {
+    std::uint32_t cohorts;
+    std::uint32_t stride;
+};
+CreatureUpdateSchedule creature_update_schedule();
+
 class Document {
 public:
     static constexpr std::size_t kFavouritePlaceCapacity = 6;
