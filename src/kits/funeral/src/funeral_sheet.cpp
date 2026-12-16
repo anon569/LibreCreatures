@@ -427,6 +427,9 @@ void FuneralSheet::OnTimer(UINT_PTR timer_id) {
 }
 
 void FuneralSheet::before_skin_change() {
+    // The pages are made again in the other look: keep an epitaph being
+    // typed, as before_game_quit does.
+    commit_epitaphs();
     save_preferences();
 }
 
