@@ -62,8 +62,8 @@ public:
     virtual void close_log_file() = 0;
     virtual void set_mirror_button_checked(bool checked) = 0;
     virtual void set_dialog_title(std::string_view title) = 0;
-    virtual void start_log_flush_timer(std::uint32_t interval_ms) = 0;
-    virtual void stop_log_flush_timer() = 0;
+    virtual void start_mirror_flash_timer(std::uint32_t interval_ms) = 0;
+    virtual void stop_mirror_flash_timer() = 0;
     virtual void flash_dialog() = 0;
 };
 
@@ -77,6 +77,13 @@ void refresh_debug_log(DebugConsoleState& state,
 void clear_debug_log(DebugConsoleState& state,
                      DebugConsoleHost& host);
 void pause_world_update(DebugConsoleHost& host);
+// ToggleWindowAlwaysOnTop @00410970: the "Keep on top" box (1028).
+void toggle_debug_console_always_on_top(DebugConsoleState& state,
+                                        DebugConsoleHost& host);
+// The dialog's WM_TIMER handler @00410bf0: while the log is mirrored to
+// Log.txt, timer 1 (500 ms) flashes the window.
+constexpr std::uint32_t kDebugConsoleFlashTimerId = 1;
+void on_debug_console_timer(DebugConsoleHost& host, std::uint32_t timer_id);
 void toggle_world_update_pause(DebugConsoleState& state,
                                DebugConsoleHost& host);
 void copy_filter_control_text(DebugConsoleState& state,
