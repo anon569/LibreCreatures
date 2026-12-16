@@ -378,7 +378,7 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
                               const std::vector<display::SceneItem>& scene,
                               std::size_t first, std::size_t last,
                               const world::WorldRect& viewport, float zoom,
-                              float scale, float text_scale) {
+                              float scale, float label_scale) {
     for (std::size_t position = first; position < last; ++position) {
         const display::SceneItem& item = scene[position];
         display::Gallery* gallery = item.gallery;
@@ -392,8 +392,14 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
         if (width <= 0 || height <= 0) {
             continue;
         }
-        display::ImageTier tier =
-            document.draw_tier_for(*gallery, item.image_index, zoom);
+        // A speech bubble (the only sprite with its own words) drawn as a
+        // label: balloon and words together at a whole scale, so the words
+        // keep even pixels and never leave the balloon.
+        const bool label = label_scale != scale && item.entity != nullptr &&
+                           item.entity->text_overlay_pixels() != nullptr;
+        const float item_scale = label ? label_scale : scale;
+        display::ImageTier tier = document.draw_tier_for(
+            *gallery, item.image_index, label ? label_scale : zoom);
         SDL_Texture* texture = texture_for(document, *gallery, item.image_index,
                                            tier, item.opaque);
         if (texture == nullptr && tier != display::ImageTier::spr) {
@@ -407,23 +413,40 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
         // Whole-number magnification of a tier's pixels stays crisp
         // (nearest); anything else is filtered.
         const float tier_magnification =
-            scale / static_cast<float>(display::tier_scale(tier));
-        SDL_SetTextureScaleMode(texture,
-                                tier_magnification >= 1.0f &&
-                                        tier_magnification ==
-                                            std::floor(tier_magnification)
-                                    ? SDL_SCALEMODE_NEAREST
-                                    : SDL_SCALEMODE_LINEAR);
+            item_scale / static_cast<float>(display::tier_scale(tier));
+        const SDL_ScaleMode scale_mode =
+            tier_magnification >= 1.0f &&
+                    tier_magnification == std::floor(tier_magnification)
+                ? SDL_SCALEMODE_NEAREST
+                : SDL_SCALEMODE_LINEAR;
+        SDL_SetTextureScaleMode(texture, scale_mode);
         const int x = wrapped_screen_x(item.world_x, width, viewport);
         const int y = item.world_y - viewport.min_y;
-        // Edges on whole screen pixels, so neighbouring background tiles
-        // meet exactly at any zoom.
-        const float left = std::round(static_cast<float>(x) * scale);
-        const float top = std::round(static_cast<float>(y) * scale);
-        const SDL_FRect destination{
-            left, top,
-            std::round(static_cast<float>(x + width) * scale) - left,
-            std::round(static_cast<float>(y + height) * scale) - top};
+        SDL_FRect destination{};
+        if (label) {
+            // Pinned at the tail's corner, so the bubble still points at
+            // its speaker.  Bubble @ 0x00429da0 picks image
+            // 9 + place_on_right (+ 2 for a persistent bubble): an even
+            // image sits right of the speaker, its tail at the bottom left.
+            const bool tail_left = item.image_index % 2 == 0;
+            const float label_width = static_cast<float>(width) * label_scale;
+            const float label_height = static_cast<float>(height) * label_scale;
+            const float anchor_x = std::round(
+                static_cast<float>(tail_left ? x : x + width) * zoom);
+            const float anchor_y =
+                std::round(static_cast<float>(y + height) * zoom);
+            destination = {tail_left ? anchor_x : anchor_x - label_width,
+                           anchor_y - label_height, label_width, label_height};
+        } else {
+            // Edges on whole screen pixels, so neighbouring background
+            // tiles meet exactly at any zoom.
+            const float left = std::round(static_cast<float>(x) * scale);
+            const float top = std::round(static_cast<float>(y) * scale);
+            destination = {
+                left, top,
+                std::round(static_cast<float>(x + width) * scale) - left,
+                std::round(static_cast<float>(y + height) * scale) - top};
+        }
         SDL_RenderTexture(renderer_, texture, nullptr, &destination);
         // Text the game wrote over S32 art (a blackboard's words) goes on
         // top; the 1x pixels already carry it.
@@ -437,26 +460,12 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
             item.entity->text_overlay_pixels() != nullptr) {
             if (SDL_Texture* text =
                     entity_text_overlay_texture_for(document, *item.entity)) {
-                if (text_scale == scale) {
-                    SDL_RenderTexture(renderer_, text, nullptr, &destination);
-                } else {
-                    // Whole pixels per letter pixel, centred on the
-                    // balloon: the same crisp text on every renderer.
-                    SDL_SetTextureScaleMode(text, SDL_SCALEMODE_NEAREST);
-                    const float text_width =
-                        static_cast<float>(item.entity->text_overlay_width()) *
-                        text_scale;
-                    const float text_height =
-                        static_cast<float>(item.entity->text_overlay_height()) *
-                        text_scale;
-                    const SDL_FRect centred{
-                        std::round(destination.x +
-                                   (destination.w - text_width) / 2.0f),
-                        std::round(destination.y +
-                                   (destination.h - text_height) / 2.0f),
-                        text_width, text_height};
-                    SDL_RenderTexture(renderer_, text, nullptr, &centred);
-                }
+                SDL_SetTextureScaleMode(
+                    text, item_scale >= 1.0f &&
+                                  item_scale == std::floor(item_scale)
+                              ? SDL_SCALEMODE_NEAREST
+                              : SDL_SCALEMODE_LINEAR);
+                SDL_RenderTexture(renderer_, text, nullptr, &destination);
             }
         }
     }
@@ -517,12 +526,11 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     const bool whole_zoom = zoom >= 1.0f && zoom == std::floor(zoom);
     const int view_width = viewport.max_x - viewport.min_x;
     const int view_height = viewport.max_y - viewport.min_y;
-    // Speech bubbles carry their words as a separate overlay.  Magnified,
-    // from the first of them on (bubbles and the hand are the top planes),
-    // items go straight to the screen, so the words can be drawn at a whole
-    // scale.  Below 1x the words shrink with their balloon.
+    // Speech bubbles are drawn as labels (see draw_scene).  From the first
+    // of them on (bubbles and the hand are the top planes), items go
+    // straight to the screen, which keeps the drawing order.
     std::size_t composed_end = scene.size();
-    if (!whole_zoom && zoom > 1.0f) {
+    if (!whole_zoom) {
         for (std::size_t position = 0; position < scene.size(); ++position) {
             const objects::Entity* entity = scene[position].entity;
             if (entity != nullptr && entity->text_overlay_pixels() != nullptr) {
@@ -556,9 +564,9 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             0.0f, 0.0f, static_cast<float>(view_width) * zoom,
             static_cast<float>(view_height) * zoom};
         SDL_RenderTexture(renderer_, composed, nullptr, &destination);
-        const float text_scale = std::floor(zoom);
+        const float label_scale = (std::max)(1.0f, std::floor(zoom));
         draw_scene(document, scene, composed_end, scene.size(), viewport,
-                   zoom, zoom, text_scale);
+                   zoom, zoom, label_scale);
     } else {
         draw_scene(document, scene, 0, scene.size(), viewport, zoom, zoom,
                    zoom);
