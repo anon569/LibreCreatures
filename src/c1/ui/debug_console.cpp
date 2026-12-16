@@ -7,7 +7,7 @@ constexpr std::uint32_t kPauseCheckBoxId = 0x3fe;
 constexpr std::uint32_t kFilterCheckBoxId = 0x405;
 constexpr std::uint32_t kTopmostCheckBoxId = 0x404;
 constexpr std::uint32_t kDebugLogCategory = 1;
-constexpr std::uint32_t kLogFlushIntervalMs = 500;
+constexpr std::uint32_t kMirrorFlashIntervalMs = 500;
 
 void publish_log_output(DebugConsoleState& state,
                         DebugConsoleHost& host) {
@@ -78,6 +78,18 @@ void pause_world_update(DebugConsoleHost& host) {
     host.arm_world_update_timer();
 }
 
+void toggle_debug_console_always_on_top(DebugConsoleState& state,
+                                        DebugConsoleHost& host) {
+    state.always_on_top = !state.always_on_top;
+    host.set_dialog_always_on_top(state.always_on_top);
+}
+
+void on_debug_console_timer(DebugConsoleHost& host, std::uint32_t timer_id) {
+    if (timer_id == kDebugConsoleFlashTimerId) {
+        host.flash_dialog();
+    }
+}
+
 void toggle_world_update_pause(DebugConsoleState& state,
                                DebugConsoleHost& host) {
     const bool was_paused = state.world_update_paused;
@@ -127,14 +139,14 @@ void toggle_log_file_mirroring(DebugConsoleHost& host) {
         host.open_log_file("Log.txt");
         host.set_mirror_button_checked(true);
         host.set_dialog_title("Log information - saving to disk");
-        host.start_log_flush_timer(kLogFlushIntervalMs);
+        host.start_mirror_flash_timer(kMirrorFlashIntervalMs);
         return;
     }
 
     host.close_log_file();
     host.set_mirror_button_checked(false);
     host.set_dialog_title("Log information");
-    host.stop_log_flush_timer();
+    host.stop_mirror_flash_timer();
     host.flash_dialog();
 }
 

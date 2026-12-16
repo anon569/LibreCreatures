@@ -437,6 +437,8 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(32897, &C1MainFrame::OnUpdateMuteCreatureVoices)
     ON_COMMAND(32839, &C1MainFrame::OnAddFavouritePlace)
     ON_COMMAND(32867, &C1MainFrame::OnRemoveFavouritePlace)
+    ON_UPDATE_COMMAND_UI(32839, &C1MainFrame::OnUpdateAddFavouritePlace)
+    ON_UPDATE_COMMAND_UI(32867, &C1MainFrame::OnUpdateRemoveFavouritePlace)
     ON_COMMAND(32896, &C1MainFrame::OnShowCaosConsole)
     ON_UPDATE_COMMAND_UI(32896, &C1MainFrame::OnUpdateShowCaosConsole)
     ON_COMMAND(32869, &C1MainFrame::OnShowDebugConsole)
@@ -1707,6 +1709,28 @@ void C1MainFrame::OnAddFavouritePlace() {
     if (document != nullptr) {
         document->add_favourite_place_from_viewport();
     }
+}
+
+// SFCDoc's update handlers @00435460 and @00435be0 (Document's
+// can_add_favourite_place / can_remove_favourite_place).
+void C1MainFrame::OnUpdateAddFavouritePlace(CCmdUI* command_ui) {
+    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
+    C1WindowsView* view = active_c1_view(*this);
+    const creatures1::application::Document* semantic =
+        document != nullptr ? document->semantic_document() : nullptr;
+    command_ui->Enable(semantic != nullptr && view != nullptr &&
+                       semantic->can_add_favourite_place(
+                           view->world_update_timer_is_running_for_command()));
+}
+
+void C1MainFrame::OnUpdateRemoveFavouritePlace(CCmdUI* command_ui) {
+    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
+    C1WindowsView* view = active_c1_view(*this);
+    const creatures1::application::Document* semantic =
+        document != nullptr ? document->semantic_document() : nullptr;
+    command_ui->Enable(semantic != nullptr && view != nullptr &&
+                       semantic->can_remove_favourite_place(
+                           view->world_update_timer_is_running_for_command()));
 }
 
 void C1MainFrame::OnRemoveFavouritePlace() {

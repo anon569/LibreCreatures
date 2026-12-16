@@ -18,7 +18,7 @@ C1WindowsDocument* active_c1_document() {
                : DYNAMIC_DOWNCAST(C1WindowsDocument, frame->GetActiveDocument());
 }
 
-constexpr UINT kLogFlushTimerId = 2;
+constexpr UINT kMirrorFlashTimerId = creatures1::ui::kDebugConsoleFlashTimerId;
 constexpr UINT kWorldUpdateTimerId = 3;
 // DebugLog trims the console buffer once it passes this many characters.
 constexpr std::size_t kConsoleTextCapacity = 0x8000;
@@ -42,9 +42,16 @@ BEGIN_MESSAGE_MAP(C1DebugConsoleDialog, CDialog)
                   &C1DebugConsoleDialog::OnToggleMirror)
     ON_BN_CLICKED(C1DebugConsoleDialog::kCloseButton,
                   &C1DebugConsoleDialog::OnCloseConsole)
-    ON_EN_CHANGE(C1DebugConsoleDialog::kFilterTextEdit,
-                 &C1DebugConsoleDialog::OnFilterTextChanged)
-    ON_WM_ACTIVATE()
+    // DebugConsoleDialog's map: the filter text is taken when the box loses
+    // the focus (EN_KILLFOCUS), "Next" steps the paused world, "Keep on top"
+    // toggles, and WM_TIMER flashes the window while the log is mirrored.
+    ON_EN_KILLFOCUS(C1DebugConsoleDialog::kFilterTextEdit,
+                    &C1DebugConsoleDialog::OnFilterTextChanged)
+    ON_BN_CLICKED(C1DebugConsoleDialog::kWorldUpdateControl,
+                  &C1DebugConsoleDialog::OnStepWorld)
+    ON_BN_CLICKED(C1DebugConsoleDialog::kTopmostCheckBox,
+                  &C1DebugConsoleDialog::OnToggleKeepOnTop)
+    ON_WM_TIMER()
 END_MESSAGE_MAP()
 
 C1DebugConsoleDialog::C1DebugConsoleDialog() : CDialog(144, nullptr) {}
@@ -85,11 +92,17 @@ BOOL C1DebugConsoleDialog::OnInitDialog() {
     return TRUE;
 }
 
-void C1DebugConsoleDialog::OnActivate(UINT activation_state,
-                                      CWnd* /*other_window*/,
-                                      BOOL /*minimized*/) {
-    creatures1::ui::on_activate_flash_window(
-        *this, static_cast<int>(activation_state));
+void C1DebugConsoleDialog::OnStepWorld() {
+    creatures1::ui::pause_world_update(*this);
+}
+
+void C1DebugConsoleDialog::OnToggleKeepOnTop() {
+    creatures1::ui::toggle_debug_console_always_on_top(state_, *this);
+}
+
+void C1DebugConsoleDialog::OnTimer(UINT_PTR timer_id) {
+    creatures1::ui::on_debug_console_timer(*this, static_cast<std::uint32_t>(timer_id));
+    CDialog::OnTimer(timer_id);
 }
 
 void C1DebugConsoleDialog::PostNcDestroy() {
@@ -335,12 +348,12 @@ void C1DebugConsoleDialog::set_dialog_title(std::string_view title) {
     SetWindowTextA(text.c_str());
 }
 
-void C1DebugConsoleDialog::start_log_flush_timer(std::uint32_t interval_ms) {
-    SetTimer(kLogFlushTimerId, static_cast<UINT>(interval_ms), nullptr);
+void C1DebugConsoleDialog::start_mirror_flash_timer(std::uint32_t interval_ms) {
+    SetTimer(kMirrorFlashTimerId, static_cast<UINT>(interval_ms), nullptr);
 }
 
-void C1DebugConsoleDialog::stop_log_flush_timer() {
-    KillTimer(kLogFlushTimerId);
+void C1DebugConsoleDialog::stop_mirror_flash_timer() {
+    KillTimer(kMirrorFlashTimerId);
 }
 
 void C1DebugConsoleDialog::flash_dialog() { FlashWindow(TRUE); }

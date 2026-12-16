@@ -46,7 +46,6 @@
 #include "../ui/classifier_tip.hpp"
 #include "../ui/debug_console.hpp"
 #include "../ui/main_window.hpp"
-#include "../ui/windows.hpp"
 #include "../ui/eye_view.hpp"
 #include "../ui/world_statistics.hpp"
 #include "../ui/magic_profiler.hpp"
@@ -316,6 +315,8 @@ public:
     afx_msg void OnUpdateMuteCreatureVoices(CCmdUI* command_ui);
     afx_msg void OnAddFavouritePlace();
     afx_msg void OnRemoveFavouritePlace();
+    afx_msg void OnUpdateAddFavouritePlace(CCmdUI* command_ui);
+    afx_msg void OnUpdateRemoveFavouritePlace(CCmdUI* command_ui);
     afx_msg void OnShowCaosConsole();
     afx_msg void OnUpdateShowCaosConsole(CCmdUI* command_ui);
     afx_msg void OnShowDebugConsole();
@@ -1864,8 +1865,7 @@ private:
 class C1DebugConsoleDialog final
     : public CDialog,
       public creatures1::ui::DebugConsoleHost,
-      public creatures1::common::DebugLogHost,
-      public creatures1::ui::WindowPlatform {
+      public creatures1::common::DebugLogHost {
 public:
     enum : UINT {
         kLogOutputEdit = 0x3f7,       // 1015
@@ -1918,8 +1918,8 @@ public:
     void close_log_file() override;
     void set_mirror_button_checked(bool checked) override;
     void set_dialog_title(std::string_view title) override;
-    void start_log_flush_timer(std::uint32_t interval_ms) override;
-    void stop_log_flush_timer() override;
+    void start_mirror_flash_timer(std::uint32_t interval_ms) override;
+    void stop_mirror_flash_timer() override;
     void flash_dialog() override;
 
     // DebugLogHost.
@@ -1945,15 +1945,6 @@ public:
         debug_log_state_ = state;
     }
 
-    // WindowPlatform.  DebugConsoleDialog::OnActivate @ 0x00410bf0 flashes
-    // the window on activation-code 1, then always forwards to the base
-    // class -- previously ported to ui/windows.cpp's on_activate_flash_window
-    // but never wired to a real WM_ACTIVATE handler here.
-    void set_window_always_on_top(bool /*enabled*/) override {}
-    void flash_window() override { FlashWindow(TRUE); }
-    void forward_default_activation(int /*activation_code*/) override {
-        Default();
-    }
 
 protected:
     void DoDataExchange(CDataExchange* exchange) override;
@@ -1967,8 +1958,9 @@ protected:
     afx_msg void OnCopyThisPage();
     afx_msg void OnToggleMirror();
     afx_msg void OnCloseConsole();
-    afx_msg void OnActivate(UINT activation_state, CWnd* other_window,
-                            BOOL minimized);
+    afx_msg void OnStepWorld();
+    afx_msg void OnToggleKeepOnTop();
+    afx_msg void OnTimer(UINT_PTR timer_id);
     DECLARE_MESSAGE_MAP()
 
 private:

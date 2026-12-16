@@ -393,6 +393,16 @@ public:
         DocumentCommandUpdateHost& command_ui, bool world_update_running) const;
     void update_mute_menu(DocumentCommandUpdateHost& command_ui,
                           bool world_update_running) const;
+    // SFCDoc's update handlers for Add to / Remove from favourite places
+    // (@00435460, @00435be0): Add while fewer than kFavouritePlaceCapacity
+    // places are stored, Remove while more than one is, both only while the
+    // world runs (g_world_update_timer_state 0).
+    bool can_add_favourite_place(bool world_running) const {
+        return world_running && favourite_place_count < kFavouritePlaceCapacity;
+    }
+    bool can_remove_favourite_place(bool world_running) const {
+        return world_running && favourite_place_count > 1;
+    }
     void add_favourite_place_from_current_viewport(
         DocumentFavouritePlaceHost& host);
 
