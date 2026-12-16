@@ -284,12 +284,11 @@ first draws the view off screen at the nearest whole multiple (at least
 whole pixels as it does at 1x or 2x, then scales that one picture to the
 window with SDL's pixel-art filter (linear on the Direct3D 9 renderer,
 which samples that filter nearest). Background tiles and the scenery cut
-from them therefore meet without seams. Speech bubbles and everything
-above them (only the hand) go straight to the screen, and a bubble's words
-are drawn at a whole scale (the zoom rounded down, at least 1x), centred
-where they sit on the balloon, so they keep sharp, even pixels on every renderer. Where
-the words would not fit inside the balloon with a 2-pixel margin (a long
-line well below 1x), they shrink with the balloon instead. Changing the zoom keeps the middle of the view where it was.
+from them therefore meet without seams. Above 1x, speech bubbles and
+everything above them (only the hand) go straight to the screen, and a
+bubble's words are drawn at a whole scale (the zoom rounded down),
+centred on the balloon, so they keep sharp, even pixels on every
+renderer. Below 1x the words shrink with their balloon. Changing the zoom keeps the middle of the view where it was.
 
 The eye view is drawn by SDL too, with SDL's software renderer (the view is
 at most 256x192, and under Wine a second Direct3D renderer beside the main
