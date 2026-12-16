@@ -51,8 +51,13 @@ void initialize_view(SfcViewState& state, WorldViewSettings& settings,
     state.sound_plays_when_unfocused = true;
     state.has_focus = true;
 
-    settings.half_width = kInfiniteWorldHalfWidth;
-    settings.half_height = 0x15e;
+    // The original keeps the scroll half-extents in two globals that start
+    // at the small world's 400 x 250 (.data @ 00466474/00466478); only a
+    // privileged session (below, SFCView::SFCView @ 004365bf) or the
+    // View > Infinite scroll handler @ 004374e0 moves them to 0x1050 x 0x4b0.
+    // 700 x 350 is the renderer's default MaxViewSize, not a scroll extent.
+    settings.half_width = kSmallWorldHalfWidth;
+    settings.half_height = kSmallWorldHalfHeight;
     settings.application_privilege_level = application_privilege_level;
     settings.smooth_scrolling_enabled = false;
     host.load_view_settings(settings, state);
