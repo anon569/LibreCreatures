@@ -1715,22 +1715,18 @@ void C1MainFrame::OnAddFavouritePlace() {
 // can_add_favourite_place / can_remove_favourite_place).
 void C1MainFrame::OnUpdateAddFavouritePlace(CCmdUI* command_ui) {
     auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    C1WindowsView* view = active_c1_view(*this);
     const creatures1::application::Document* semantic =
         document != nullptr ? document->semantic_document() : nullptr;
-    command_ui->Enable(semantic != nullptr && view != nullptr &&
-                       semantic->can_add_favourite_place(
-                           view->world_update_timer_is_running_for_command()));
+    command_ui->Enable(semantic != nullptr &&
+                       semantic->can_add_favourite_place(world_is_running(*this)));
 }
 
 void C1MainFrame::OnUpdateRemoveFavouritePlace(CCmdUI* command_ui) {
     auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    C1WindowsView* view = active_c1_view(*this);
     const creatures1::application::Document* semantic =
         document != nullptr ? document->semantic_document() : nullptr;
-    command_ui->Enable(semantic != nullptr && view != nullptr &&
-                       semantic->can_remove_favourite_place(
-                           view->world_update_timer_is_running_for_command()));
+    command_ui->Enable(semantic != nullptr &&
+                       semantic->can_remove_favourite_place(world_is_running(*this)));
 }
 
 void C1MainFrame::OnRemoveFavouritePlace() {
