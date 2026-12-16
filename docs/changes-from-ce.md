@@ -199,6 +199,14 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   not at the saved origin with a pan down from the sky.
 - Clicking an object on the event bar scrolls to it even with Smooth
   Scrolling on.  (row 68)
+- A middle-button drag of the view ends when the middle button is no
+  longer held, even if its release went to another window (a menu opened
+  from the keyboard during the drag); it no longer follows the mouse with
+  no button held.  (row 94)
+- While the world view is dragged with the middle button, a held object
+  keeps the hand's grip: the original moves the hand alone at each drag
+  step, so it jumps down over the object and back up at the next tick.
+  (row 95)
 - Save, Save As and a speed change no longer restart a paused world.
   (row 33)
 

@@ -780,15 +780,13 @@ void WindowsCreaturePickupDropHost::move_to_and_redraw(
     document_.move_to_and_redraw(object, world_x, world_y);
 }
 
-namespace {
-
-// Creature::UpdateUnboundedWorldPosition @ 00409ce0 ends with
-// SimpleObject::UpdateUnboundedPositionAndRedraw on the pointer tool: the
-// hand's own unbounded step, which moves it to the mouse.  While a creature
-// is held the hand is bounded (its EVENT_5 handler), so nothing else moves
-// it; redrawing the view instead left the hand where it was picked up from,
-// and it wandered from the mouse as the view panned under the creature.
-void move_pointer_tool_with_held_creature(C1WindowsDocument& document) {
+// Creature::UpdateUnboundedWorldPosition @ 00409ce0 ends with this step.
+// While a creature is held the hand is bounded (its EVENT_5 handler), so
+// nothing else moves it; redrawing the view instead left the hand where it
+// was picked up from, and it wandered from the mouse as the view panned under
+// the creature.
+void update_pointer_tool_unbounded_position_and_redraw(
+    C1WindowsDocument& document) {
     auto* pointer =
         dynamic_cast<creatures1::objects::SimpleObject*>(document.pointer_tool());
     if (pointer == nullptr) {
@@ -798,11 +796,38 @@ void move_pointer_tool_with_held_creature(C1WindowsDocument& document) {
     pointer->update_unbounded_position_and_redraw(host);
 }
 
-} // namespace
+bool update_held_object_unbounded_position_and_redraw(
+    C1WindowsDocument& document) {
+    const creatures1::world::WorldRuntime* runtime = document.world_runtime();
+    if (runtime == nullptr) {
+        return false;
+    }
+    // The empty hand follows the mouse itself; holding something, it does not.
+    const creatures1::objects::Object* pointer = document.pointer_tool();
+    if (pointer == nullptr || pointer->uses_unbounded_world_position()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < runtime->renderable_count(); ++index) {
+        creatures1::objects::Object* object = runtime->renderable_at(index);
+        if (object == nullptr || object == pointer ||
+            !object->uses_unbounded_world_position()) {
+            continue;
+        }
+        auto* held = dynamic_cast<creatures1::objects::SimpleObject*>(object);
+        if (held == nullptr) {
+            return false;
+        }
+        WindowsSimpleObjectInteractionHost host(document);
+        held->update_unbounded_position_and_redraw(host);
+        return true;
+    }
+    return false;
+}
 
 void WindowsCreaturePickupDropHost::
     update_pointer_tool_unbounded_position_and_redraw() {
-    move_pointer_tool_with_held_creature(document_);
+    creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
+        document_);
 }
 
 void WindowsCreaturePickupDropHost::queue_immediate_event(
@@ -855,7 +880,8 @@ void WindowsCreatureUpdateHost::move_to_and_redraw(
 
 void WindowsCreatureUpdateHost::
     update_pointer_tool_unbounded_position_and_redraw() {
-    move_pointer_tool_with_held_creature(document_);
+    creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
+        document_);
 }
 
 void WindowsCreatureUpdateHost::queue_immediate_event(

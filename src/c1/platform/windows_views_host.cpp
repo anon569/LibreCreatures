@@ -1,6 +1,7 @@
 #include "windows_shell.hpp"
 
 #include "sdl_world_view.hpp"
+#include "windows_object_event_host.hpp"
 
 #include "../common/compat.hpp"
 #include "../scripting/macro.hpp"
@@ -482,9 +483,26 @@ void C1WindowsView::clear_classifier_tip_text() {
 
 
 void C1WindowsView::update_pointer_tool_unbounded_position_and_redraw() {
-    if (document() != nullptr) {
-        document()->invalidate_renderer_view();
+    // The drag's scroll has already presented the moved view; the original
+    // only moves the hand here.  Invalidating the whole view instead made
+    // every drag step repaint from a black client area, which flickers dark
+    // in the GDI renderer.
+    C1WindowsDocument* current_document = document();
+    if (current_document == nullptr) {
+        return;
     }
+    // LibreCreatures deviation (row 95): OnMouseMove @ 00436b30 runs the
+    // hand's own step even when it holds an object, which puts the hand at
+    // the mouse instead of 16 pixels above the object, until the object's
+    // next tick lifts it back: the hand jumps up and down while the view is
+    // dragged.  The held object's step moves both where its tick does.
+    if (LC_FIX(95) &&
+        creatures1::platform::update_held_object_unbounded_position_and_redraw(
+            *current_document)) {
+        return;
+    }
+    creatures1::platform::update_pointer_tool_unbounded_position_and_redraw(
+        *current_document);
 }
 
 void C1WindowsView::fill_client_background_black(void* device_context) {
@@ -1094,15 +1112,16 @@ afx_msg void C1WindowsView::OnRButtonDown(UINT flags, CPoint point) {
                                          point.x, point.y);
 }
 
-afx_msg void C1WindowsView::OnLButtonUp(UINT flags, CPoint point) {
-    CView::OnLButtonUp(flags, point);
+// The original's message map sends WM_MBUTTONDOWN to OnBeginDragResize
+// @ 00436ad0 and WM_MBUTTONUP to @ 00436b10, and has no handler for the
+// left and right button releases.  Both call Default() themselves.
+afx_msg void C1WindowsView::OnMButtonDown(UINT flags, CPoint point) {
     point = world_pixel_point(point);
-    creatures1::ui::on_mouse_button_release(view_state_, *this, flags,
-                                            point.x, point.y);
+    creatures1::ui::begin_drag_resize(view_state_, *this, flags, point.x,
+                                      point.y);
 }
 
-afx_msg void C1WindowsView::OnRButtonUp(UINT flags, CPoint point) {
-    CView::OnRButtonUp(flags, point);
+afx_msg void C1WindowsView::OnMButtonUp(UINT flags, CPoint point) {
     point = world_pixel_point(point);
     creatures1::ui::on_mouse_button_release(view_state_, *this, flags,
                                             point.x, point.y);
@@ -1188,8 +1207,8 @@ BEGIN_MESSAGE_MAP(C1WindowsView, CView)
     ON_WM_MOUSEMOVE()
     ON_WM_LBUTTONDOWN()
     ON_WM_RBUTTONDOWN()
-    ON_WM_LBUTTONUP()
-    ON_WM_RBUTTONUP()
+    ON_WM_MBUTTONDOWN()
+    ON_WM_MBUTTONUP()
     ON_WM_HSCROLL()
     ON_WM_VSCROLL()
     ON_WM_KEYDOWN()

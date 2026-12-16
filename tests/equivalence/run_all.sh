@@ -80,6 +80,7 @@ object 100000 5000 -
 rvalue 100000 5000 -
 blackboard 20000 1000 -
 pointer_tool 20000 1000 -
+view 20000 1000 -
 locus 1 1 -
 bacterium 100000 5000 -
 voice 2000 100 i

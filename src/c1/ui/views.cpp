@@ -1,5 +1,6 @@
 #include "views.hpp"
 
+#include "../common/compat.hpp"
 #include "../common/lab_trace.hpp"
 #include "../objects/object.hpp"
 
@@ -10,6 +11,7 @@ namespace creatures1::ui {
 namespace {
 
 constexpr std::uint32_t kMouseKeyStateShift = 0x4u;
+constexpr std::uint32_t kMouseKeyStateMiddleButton = 0x10u;  // MK_MBUTTON
 constexpr int kSmallWorldHalfWidth = 400;
 constexpr int kSmallWorldHalfHeight = 0xfa;
 constexpr int kInfiniteWorldHalfWidth = 0x1050;
@@ -506,7 +508,6 @@ objects::Object* find_classifier_target(SfcViewHost& host, int world_x,
 void on_mouse_move(SfcViewState& state, const WorldViewSettings& settings,
                    SfcViewHost& host, std::uint32_t n_flags, int client_x,
                    int client_y) {
-    (void)n_flags;
     if (!settings.world_update_timer_is_running) {
         host.set_default_arrow_cursor();
     }
@@ -548,6 +549,19 @@ void on_mouse_move(SfcViewState& state, const WorldViewSettings& settings,
             }
             host.update_classifier_tip(tip_text, client_x, client_y);
         }
+    }
+
+    // LibreCreatures deviation (row 94): native OnMouseMove @ 00436b30 drags
+    // on until its WM_MBUTTONUP handler @ 00436b10 runs.  If the view loses
+    // the mouse capture during the drag (a menu opened from the keyboard,
+    // or anything else that takes the capture), that release goes
+    // elsewhere, and the world follows the mouse with no button held until
+    // the next middle click.  A move without the middle button ends the
+    // drag, as the release would.
+    if (state.viewport_navigation_active &&
+        (n_flags & kMouseKeyStateMiddleButton) == 0 && LC_FIX(94)) {
+        state.viewport_navigation_active = false;
+        host.release_mouse_capture();
     }
 
     if (state.viewport_navigation_active) {
@@ -609,12 +623,17 @@ void on_size(SfcViewHost& host, unsigned resize_type, int client_width,
     host.resize_renderer_for_viewport(client_width, client_height);
 }
 
+// SFCView::OnBeginDragResize @ 00436ad0 is the view's WM_MBUTTONDOWN
+// handler: the middle button drags the world (on_mouse_move scrolls by each
+// move), and its WM_MBUTTONUP handler @ 00436b10 is on_mouse_button_release.
+// The press point is the first move's reference, so the drag starts without
+// a jump.
 void begin_drag_resize(SfcViewState& state, SfcViewHost& host,
                        std::uint32_t message_flags, int client_x,
                        int client_y) {
     state.viewport_navigation_active = true;
-    state.drag_start_x = client_x;
-    state.drag_start_y = client_y;
+    state.viewport_navigation_target_client_x = client_x;
+    state.viewport_navigation_target_client_y = client_y;
     host.capture_mouse_for_drag();
     host.materialize_previous_capture_window();
     host.forward_default_mouse_message(message_flags, client_x, client_y);

@@ -1,0 +1,397 @@
+// The world view's middle-button drag (SFCView::OnBeginDragResize
+// @ 00436ad0, the navigation branch of SFCView::OnMouseMove @ 00436b30 and
+// the WM_MBUTTONUP handler @ 00436b10): the press point is the reference of
+// the first move, each move scrolls by the distance from the previous one,
+// the small world stops at its edges, the infinite world wraps, and the
+// release ends the drag.  With row 94, a move without the middle button
+// ends the drag too; the runtime build (-DLC_COMPAT_RUNTIME) checks the row
+// both ways, the native build (-DLC_NATIVE_MODE) the original's way.
+
+#include "common/compat.hpp"
+#include "ui/views.hpp"
+
+#include <cassert>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace ui = creatures1::ui;
+
+namespace {
+
+constexpr int kSmallHalfWidth = 400;
+constexpr int kSmallHalfHeight = 0xfa;
+constexpr int kInfiniteHalfWidth = 0x1050;
+constexpr int kInfiniteHalfHeight = 0x4b0;
+
+struct Scroll {
+    int delta_x;
+    int delta_y;
+};
+
+class Host final : public ui::SfcViewHost {
+public:
+    int position[2] = {0, 0};
+    std::vector<Scroll> scrolls;
+    std::vector<std::string> calls;
+    int pointer_updates = 0;
+
+    void initialize_view_base() override {}
+    void load_view_settings(ui::WorldViewSettings&, ui::SfcViewState&) override {}
+    void persist_view_settings(const ui::WorldViewSettings&,
+                               const ui::SfcViewState&) override {}
+    bool read_dword_setting(std::string_view, std::uint32_t& value,
+                            std::uint32_t default_value) override {
+        value = default_value;
+        return false;
+    }
+    void write_dword_setting(std::string_view, std::uint32_t) override {}
+    void create_world_renderer(int, int, bool) override {}
+    void destroy_world_renderer() override {}
+    void initialize_classifier_tip() override {}
+    void destroy_classifier_tip() override {}
+    void forward_set_focus_message() override {}
+    void forward_kill_focus_message() override {}
+    void restore_sound_mixer() override {}
+    void suspend_sound_mixer() override {}
+    int scroll_position(unsigned axis) const override { return position[axis]; }
+    bool main_frame_is_active() const override { return true; }
+    bool key_is_down(std::uint32_t) const override { return false; }
+    void scroll_viewport(int& delta_x, int& delta_y) override {
+        scrolls.push_back({delta_x, delta_y});
+    }
+    void reset_renderer_navigation() override { calls.push_back("reset"); }
+    bool selected_creature_exists() const override { return true; }
+    void set_view_window_class() override {}
+    void create_classifier_tip_window() override {}
+    void forward_default_mouse_message(std::uint32_t, int, int) override {
+        calls.push_back("default");
+    }
+    void forward_default_size(unsigned, int, int) override {}
+    void release_mouse_capture() override { calls.push_back("release"); }
+    void capture_mouse_for_drag() override { calls.push_back("capture"); }
+    void materialize_previous_capture_window() override {
+        calls.push_back("from-handle");
+    }
+    void set_scroll_range(unsigned, int, int, bool) override {}
+    void set_scroll_position(unsigned axis, int value, bool) override {
+        position[axis] = value;
+    }
+    void set_default_arrow_cursor() override {}
+    void set_coordinate_status(std::string_view) override {}
+    int viewport_left() const override { return 0; }
+    int viewport_top() const override { return 0; }
+    std::size_t non_scenery_object_count() const override { return 0; }
+    creatures1::objects::Object* non_scenery_object_at(std::size_t) const override {
+        return nullptr;
+    }
+    void report_invalid_non_scenery_object_index() const override { assert(false); }
+    std::size_t scenery_object_count() const override { return 0; }
+    creatures1::objects::Object* scenery_object_at(std::size_t) const override {
+        return nullptr;
+    }
+    void report_invalid_scenery_object_index() const override { assert(false); }
+    creatures1::objects::Object* pointer_tool() const override { return nullptr; }
+    bool point_in_world_rect(const creatures1::world::WorldRect&, int, int) const override {
+        return false;
+    }
+    std::string classifier_name(const creatures1::brain::ClassifierId&) const override {
+        return {};
+    }
+    void update_classifier_tip(std::string_view, int, int) override {}
+    void clear_classifier_tip_text() override {}
+    void update_pointer_tool_unbounded_position_and_redraw() override {
+        ++pointer_updates;
+    }
+    void fill_client_background_black(void*) override {}
+    void mark_renderer_full_redraw() override {}
+    void present_renderer_view(void*) override {}
+    void resize_renderer_for_viewport(int, int) override {}
+    void request_renderer_origin_for_selected_creature() override {}
+    void invalidate_main_toolbar() override { calls.push_back("toolbar"); }
+    void open_or_activate_system_information() override {}
+    void configure_world_update_timer(std::uint32_t) override {}
+    bool has_favourite_place(std::size_t) const override { return false; }
+    void request_renderer_origin_for_favourite_place(std::size_t) override {}
+    void generate_profiler_report() override {}
+    void hide_classifier_tip() override {}
+    void clear_coordinate_status() override {}
+    void forward_default_key_down(std::uint32_t, std::uint32_t,
+                                  std::uint32_t) override {}
+};
+
+ui::WorldViewSettings small_world() {
+    ui::WorldViewSettings settings;
+    settings.half_width = kSmallHalfWidth;
+    settings.half_height = kSmallHalfHeight;
+    settings.world_update_timer_is_running = true;
+    return settings;
+}
+
+ui::WorldViewSettings infinite_world() {
+    ui::WorldViewSettings settings = small_world();
+    settings.half_width = kInfiniteHalfWidth;
+    settings.half_height = kInfiniteHalfHeight;
+    return settings;
+}
+
+constexpr std::uint32_t kMiddleButton = 0x10;  // MK_MBUTTON
+
+void move(ui::SfcViewState& state, const ui::WorldViewSettings& settings,
+          Host& host, int x, int y, std::uint32_t flags = kMiddleButton) {
+    ui::on_mouse_move(state, settings, host, flags, x, y);
+}
+
+void press(ui::SfcViewState& state, Host& host, int x, int y) {
+    ui::begin_drag_resize(state, host, kMiddleButton, x, y);
+}
+
+void release(ui::SfcViewState& state, Host& host, int x, int y) {
+    ui::on_mouse_button_release(state, host, 0, x, y);
+}
+
+void test_press_and_release() {
+    Host host;
+    ui::SfcViewState state;
+    press(state, host, 300, 200);
+    assert(state.viewport_navigation_active);
+    // OnBeginDragResize: SetCapture, CWnd::FromHandle on the previous
+    // capture window, then Default().
+    assert((host.calls == std::vector<std::string>{"capture", "from-handle",
+                                                    "default"}));
+    host.calls.clear();
+    release(state, host, 300, 200);
+    assert(!state.viewport_navigation_active);
+    assert((host.calls == std::vector<std::string>{"release", "default"}));
+}
+
+void test_first_move_starts_from_the_press() {
+    const ui::WorldViewSettings settings = small_world();
+    Host host;
+    host.position[0] = 400;
+    host.position[1] = 250;
+    ui::SfcViewState state;
+    // A stale reference from an earlier drag or from nothing at all.
+    state.viewport_navigation_target_client_x = 10;
+    state.viewport_navigation_target_client_y = 10;
+    press(state, host, 300, 200);
+    move(state, settings, host, 290, 195);
+    assert(host.scrolls.size() == 1);
+    assert(host.scrolls[0].delta_x == 10 && host.scrolls[0].delta_y == 5);
+    assert(host.position[0] == 410 && host.position[1] == 255);
+    assert(host.pointer_updates == 1);
+
+    // The world moves with the mouse: right and down scroll left and up.
+    move(state, settings, host, 320, 215);
+    assert(host.scrolls.size() == 2);
+    assert(host.scrolls[1].delta_x == -30 && host.scrolls[1].delta_y == -20);
+    assert(host.position[0] == 380 && host.position[1] == 235);
+
+    // A move to where the mouse already is scrolls nothing, and the hand
+    // still follows.
+    move(state, settings, host, 320, 215);
+    assert(host.scrolls.size() == 2);
+    assert(host.pointer_updates == 3);
+}
+
+void test_no_drag_without_the_press() {
+    const ui::WorldViewSettings settings = small_world();
+    Host host;
+    host.position[0] = 400;
+    ui::SfcViewState state;
+    move(state, settings, host, 100, 100);
+    move(state, settings, host, 50, 80);
+    assert(host.scrolls.empty());
+    assert(host.pointer_updates == 0);
+    assert(host.position[0] == 400);
+
+    // After the release a move scrolls nothing either.
+    press(state, host, 50, 80);
+    release(state, host, 50, 80);
+    move(state, settings, host, 0, 0);
+    assert(host.scrolls.empty());
+}
+
+// The small world stops at 0 and at twice its half extent, on both axes.
+void test_small_world_edges() {
+    const ui::WorldViewSettings settings = small_world();
+    struct Case {
+        int position;
+        int mouse_delta;  // the mouse moves by this; the view by minus it
+        int expected_position;
+        bool scrolls;
+    };
+    const int right = kSmallHalfWidth * 2;
+    const Case horizontal[] = {
+        {5, 4, 1, true},             // inside
+        {5, 5, 0, true},             // onto the left edge
+        {5, 6, 0, true},             // past it: stops on it
+        {0, 1, 0, false},            // at the edge, pushing further
+        {right - 5, -4, right - 1, true},
+        {right - 5, -5, right, true},
+        {right - 5, -6, right, true},
+        {right, -1, right, false},
+    };
+    for (const Case& c : horizontal) {
+        Host host;
+        host.position[0] = c.position;
+        host.position[1] = 100;
+        ui::SfcViewState state;
+        press(state, host, 300, 200);
+        move(state, settings, host, 300 + c.mouse_delta, 200);
+        assert(host.position[0] == c.expected_position);
+        assert(host.scrolls.empty() != c.scrolls);
+    }
+    const int bottom = kSmallHalfHeight * 2;
+    const Case vertical[] = {
+        {5, 4, 1, true},
+        {5, 5, 0, true},
+        {5, 6, 0, true},
+        {0, 1, 0, false},
+        {bottom - 5, -4, bottom - 1, true},
+        {bottom - 5, -5, bottom, true},
+        {bottom - 5, -6, bottom, true},
+        {bottom, -1, bottom, false},
+    };
+    for (const Case& c : vertical) {
+        Host host;
+        host.position[0] = 400;
+        host.position[1] = c.position;
+        ui::SfcViewState state;
+        press(state, host, 300, 200);
+        move(state, settings, host, 300, 200 + c.mouse_delta);
+        assert(host.position[1] == c.expected_position);
+        assert(host.scrolls.empty() != c.scrolls);
+    }
+}
+
+// The infinite world wraps horizontally and has no vertical limit here.
+void test_infinite_world_wraps() {
+    const ui::WorldViewSettings settings = infinite_world();
+    const int width = kInfiniteHalfWidth * 2;
+    {
+        Host host;
+        host.position[0] = width - 5;
+        ui::SfcViewState state;
+        press(state, host, 300, 200);
+        move(state, settings, host, 290, 200);
+        assert(host.scrolls.size() == 1 && host.scrolls[0].delta_x == 10);
+        assert(host.position[0] == 5);
+    }
+    {
+        Host host;
+        host.position[0] = 5;
+        ui::SfcViewState state;
+        press(state, host, 300, 200);
+        move(state, settings, host, 310, 200);
+        assert(host.scrolls.size() == 1 && host.scrolls[0].delta_x == -10);
+        assert(host.position[0] == width - 5);
+    }
+    {
+        Host host;
+        host.position[0] = width;  // on the wrap point it stays
+        ui::SfcViewState state;
+        press(state, host, 300, 200);
+        move(state, settings, host, 300, 210);
+        assert(host.position[0] == width);
+        assert(host.position[1] == -10);
+    }
+}
+
+// A drag leaves Track Creature for manual navigation, as the scroll bars
+// and the arrow keys do; with navigation disabled it only scrolls.
+void test_navigation_mode() {
+    const ui::WorldViewSettings settings = small_world();
+    {
+        Host host;
+        host.position[0] = 400;
+        ui::SfcViewState state;
+        state.viewport_navigation_mode =
+            ui::ViewportNavigationMode::follow_selected_creature;
+        press(state, host, 300, 200);
+        move(state, settings, host, 300, 200);  // no distance: no change
+        assert(state.viewport_navigation_mode ==
+               ui::ViewportNavigationMode::follow_selected_creature);
+        move(state, settings, host, 299, 200);
+        assert(state.viewport_navigation_mode ==
+               ui::ViewportNavigationMode::manual);
+        assert((host.calls == std::vector<std::string>{
+                    "capture", "from-handle", "default", "reset", "toolbar"}));
+    }
+    {
+        Host host;
+        host.position[0] = 400;
+        ui::SfcViewState state;
+        state.viewport_navigation_mode = ui::ViewportNavigationMode::disabled;
+        press(state, host, 300, 200);
+        move(state, settings, host, 299, 200);
+        assert(state.viewport_navigation_mode ==
+               ui::ViewportNavigationMode::disabled);
+        assert(host.scrolls.size() == 1);
+    }
+}
+
+// Row 94: the view lost the capture during the drag, so the release went
+// elsewhere and the next move comes without the middle button.  The
+// original goes on dragging until the next middle click.
+void test_move_without_the_button() {
+    const ui::WorldViewSettings settings = small_world();
+    Host host;
+    host.position[0] = 400;
+    host.position[1] = 250;
+    ui::SfcViewState state;
+    press(state, host, 300, 200);
+    move(state, settings, host, 290, 200);
+    assert(host.scrolls.size() == 1);
+    host.calls.clear();
+
+    // Other buttons held, but not the middle one.
+    move(state, settings, host, 280, 190, 0x1 | 0x2 | 0x4 | 0x8);
+    if (LC_FIX(94)) {
+        assert(!state.viewport_navigation_active);
+        assert((host.calls == std::vector<std::string>{"release"}));
+        assert(host.scrolls.size() == 1);
+        assert(host.pointer_updates == 1);
+        assert(host.position[0] == 410 && host.position[1] == 250);
+        move(state, settings, host, 200, 100, 0);
+        assert(host.scrolls.size() == 1);
+        assert((host.calls == std::vector<std::string>{"release"}));
+    } else {
+        assert(state.viewport_navigation_active);
+        assert(host.calls.empty());
+        assert(host.scrolls.size() == 2);
+        assert(host.position[0] == 420 && host.position[1] == 260);
+        move(state, settings, host, 200, 100, 0);
+        assert(host.scrolls.size() == 3);
+    }
+
+    // The middle button held by itself or with others keeps the drag.
+    Host held;
+    held.position[0] = 400;
+    ui::SfcViewState dragging;
+    press(dragging, held, 300, 200);
+    move(dragging, settings, held, 290, 200, kMiddleButton | 0x1 | 0x4);
+    move(dragging, settings, held, 280, 200, kMiddleButton | 0x8);
+    assert(dragging.viewport_navigation_active);
+    assert(held.scrolls.size() == 2);
+    assert(held.position[0] == 420);
+}
+
+}  // namespace
+
+int main() {
+    test_press_and_release();
+    test_first_move_starts_from_the_press();
+    test_no_drag_without_the_press();
+    test_small_world_edges();
+    test_infinite_world_wraps();
+    test_navigation_mode();
+#if defined(LC_COMPAT_RUNTIME)
+    creatures1::common::set_compat_fixed(94, false);
+    test_move_without_the_button();
+    creatures1::common::set_compat_fixed(94, true);
+#endif
+    test_move_without_the_button();
+    std::puts("c1_view_navigation_test: ok");
+    return 0;
+}
