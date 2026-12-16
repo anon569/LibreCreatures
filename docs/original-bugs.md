@@ -82,7 +82,7 @@ files; **test** = seen in a function test that runs the native code
 
 | # | Defect in the original | Native | Fix | Checked |
 | --- | --- | --- | --- | --- |
-| 1 | The creature update cycles through five cohorts but steps by four, so every fourth creature gets a second brain, chemistry and action pass every fifth tick. C2, C3 and DS use four. | `SFCDoc::UpdateWorld` | 61b6bf3 | code |
+| 1 | The creature update cycles through five cohorts but steps by four, so every fourth creature gets a second brain, chemistry and action pass every fifth tick. LC steps by five: each creature updates once every five ticks, the pace of the other creatures in CE. (61b6bf3 used four cohorts, which made creatures 25% faster than the world.) | `SFCDoc::UpdateWorld` | 61b6bf3, 2d048c1 | code |
 | 2 | Connection-rule evaluation stops at the first rule with no connections, and the rule registers are not reset per neuron, so a neuron can read the previous neuron's values. | `CLobe::UpdateLatePhase` @00405170 | a6e6969 | code |
 | 3 | A lobe with zero neurons divides by zero. | `CLobe::UpdateEarlyPhase` @00405010 | afca2d6 | code, crash dump |
 | 4 | Dendrite migration compares the candidate with every active neuron, the migrating neuron included, so the neuron always matches itself and its weights are zeroed instead of moved. | `MigrateRuleConnections` @00405da0 | 6d52950 | code, lab |

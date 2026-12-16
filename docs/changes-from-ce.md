@@ -30,9 +30,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 
 ### Creatures: brain
 
-- Every creature updates on a four-tick cycle.  CE stepped by four through
+- Every creature updates once every five ticks.  CE stepped by four through
   five cohorts, so every fourth creature got a second brain, chemistry and
-  action pass every fifth tick.  (row 1)
+  action pass every fifth tick.  LC steps by five, so the other creatures
+  keep CE's pace.  (row 1)
 - Connection rules are evaluated for every rule, with fresh registers for
   each neuron.  (row 2)
 - A lobe with no neurons no longer divides by zero.  (row 3)
