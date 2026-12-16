@@ -49,7 +49,9 @@ files, but it does not enter the ordinary non-scenery tick registry.
 
 Living creatures are split into five cohorts. A world tick updates one cohort's
 brains and action choices, while biochemistry is updated for every creature in
-that cohort. The cohort arrangement spreads expensive neural work across
+that cohort. Cohort 0 holds the creatures at registry index 0, 5, 10 and so on,
+so each creature is updated once every five ticks. (CE steps by four instead,
+so the creatures at index 4, 8, 12 and so on are updated twice; row 1.) The cohort arrangement spreads expensive neural work across
 successive ticks without changing the creature's persistent identity.
 
 The creature phase has three useful ideas:
