@@ -42,9 +42,9 @@ portable_platform_sources=(
 # header-only; a test that needs sources of its kit is listed here with
 # them (paths from the repository root).  A listed test or source that does
 # not exist stops the run, so a rename cannot drop a source silently.
-declare -A kit_test_sources=(
-    [src/kits/shell/tests/game_art_test.cpp]="src/kits/shell/src/game_art.cpp src/kits/shell/src/game_art_decoders.cpp"
-)
+# (neorender lists src/kits/shell/tests/game_art_test.cpp here; main has
+# no kit test that needs sources yet.)
+declare -A kit_test_sources=()
 for test in "${!kit_test_sources[@]}"; do
     read -r -a sources <<< "${kit_test_sources[$test]}"
     for path in "$test" "${sources[@]}"; do
