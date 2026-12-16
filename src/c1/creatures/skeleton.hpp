@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace creatures1::creatures {
 
@@ -45,6 +46,12 @@ public:
                                     std::uint32_t& first_frame_offset,
                                     std::uint16_t& first_frame_width,
                                     std::uint16_t& first_frame_height) = 0;
+    // One frame of a sprite file, as its record gives it.
+    virtual bool read_sprite_frame(std::string_view path,
+                                   std::uint16_t frame_index,
+                                   std::uint16_t& width,
+                                   std::uint16_t& height,
+                                   std::vector<std::uint8_t>& pixels) = 0;
 };
 
 // The native LoadGenome render-plane scan reads the creature registry and

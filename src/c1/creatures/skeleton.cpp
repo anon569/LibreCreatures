@@ -1,6 +1,7 @@
 #include "skeleton.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
+#include "../display/sprite_cache.hpp"
 
 #include <algorithm>
 #include <array>
@@ -677,11 +678,20 @@ bool Skeleton::build_creature_sprite_gallery(
                 source_paths.secondary_image_directory,
                 source_paths.primary_image_directory, services.gallery_host,
                 services.gallery_registry);
+            // LibreCreatures deviation (row 88): the head's angry frames, 12
+            // and 25, are shown only with row 88.  One stock head file
+            // (A020.spr) paints their background in opaque black, so it is
+            // cleared here, in the creature's own sprite file; the stock
+            // file is not changed.
+            static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
+            const bool repair_angry_frames =
+                LC_FIX(88) && part == BodyPartIndex::head;
             append_succeeded =
                 source_gallery != nullptr && writer.append_gallery_frames(
                     *source_gallery, palette_remap, services.pixel_cache,
                     services.sprite_files, source_paths,
-                    services.binary_files);
+                    services.binary_files,
+                    repair_angry_frames ? &kAngryHeadFrames : nullptr);
         } catch (const std::exception&) {
             if (source_gallery != nullptr) {
                 services.gallery_lifetime_host.release_gallery(*source_gallery);
@@ -988,8 +998,33 @@ bool Skeleton::body_sprites_are_stale(std::string_view image_directory,
         return false;
     }
     const display::Image& first_image = this->gallery()->images[0];
-    return static_cast<int>(first_frame_width) != first_image.width() ||
-           static_cast<int>(first_frame_height) != first_image.height();
+    if (static_cast<int>(first_frame_width) != first_image.width() ||
+        static_cast<int>(first_frame_height) != first_image.height()) {
+        return true;
+    }
+    // LibreCreatures deviation (row 88): a body file written before the
+    // angry head frames were repaired (build_creature_sprite_gallery) still
+    // has their opaque black background, now in whatever dark index the
+    // pigment remap gave it.  Rebuilding it from the genome repairs them.
+    if (LC_FIX(88)) {
+        const std::size_t head = body_part_number(BodyPartIndex::head);
+        for (const std::uint16_t frame : {std::uint16_t{12}, std::uint16_t{25}}) {
+            const std::uint16_t index = static_cast<std::uint16_t>(
+                body_part_image_index_base[head] + frame);
+            std::uint16_t width = 0;
+            std::uint16_t height = 0;
+            std::vector<std::uint8_t> pixels;
+            if (index < image_count &&
+                file_host.read_sprite_frame(path, index, width, height,
+                                            pixels) &&
+                pixels.size() == std::size_t{width} * height &&
+                display::has_opaque_background(pixels.data(), width,
+                                               height)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool Skeleton::references_object(objects::Object* object) const {

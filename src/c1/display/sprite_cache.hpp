@@ -65,6 +65,26 @@ public:
 std::string sprite_index_path(std::string_view directory,
                               SpriteFileId file_id);
 
+// Palette index 245 is opaque black; index 0 is transparent.
+constexpr std::uint8_t kOpaqueBlackPaletteIndex = 245;
+
+// Clears a background painted in opaque black instead of transparent: the
+// index-245 pixels joined (side by side) to a transparent pixel or to the
+// frame edge become 0.  The frame is changed only when those pixels are at
+// least a quarter of it, so the black outline pixels of a clean frame stay.
+// Returns true when it cleared a background.
+//
+// Row 88's art defect: the stock head file A020.spr (male, sprite set 0,
+// stage 2) paints the background of frames 12 and 25 (the angry face, eyes
+// open and closed) in index 245.  The original never shows those frames.
+bool clear_opaque_black_background(std::uint8_t* pixels, int width, int height);
+
+// True when one colour joined (side by side) to a transparent pixel or to the
+// frame edge covers at least a quarter of the frame: a frame drawn on an
+// opaque background.  For a creature's own sprite file, where the pigment
+// remap has turned index 245 into some other dark index.
+bool has_opaque_background(const std::uint8_t* pixels, int width, int height);
+
 // Owns the C1 operation that creates a temporary creature SPR index, appends
 // remapped frame pixels, then seeks back to rewrite the final frame count and
 // index table.  File handles and the Windows/MFC implementation remain in the
@@ -83,13 +103,17 @@ public:
     // Appends one already-acquired C1 gallery in image order.  Image remains
     // the owner of lazy pixel loading, palette mutation, and cache/LRU state;
     // this class remains the owner of SPR record order and byte layout.
+    // The images listed in background_repair_frames have their opaque black
+    // background cleared (clear_opaque_black_background) before the palette
+    // remap.
     bool append_gallery_frames(
         Gallery& gallery,
         const PaletteRemapTable& palette,
         PixelCacheState& cache,
         SpriteFileCache& sprite_files,
         const SpriteFileSearchPaths& paths,
-        BinaryResourceFileSystem& files);
+        BinaryResourceFileSystem& files,
+        const std::vector<std::uint32_t>* background_repair_frames = nullptr);
 
     bool finish();
 

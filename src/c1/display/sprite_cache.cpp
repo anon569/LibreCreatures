@@ -4,6 +4,8 @@
 
 #include "image.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -119,7 +121,8 @@ bool SpriteIndexWriter::append_gallery_frames(
     PixelCacheState& cache,
     SpriteFileCache& sprite_files,
     const SpriteFileSearchPaths& paths,
-    BinaryResourceFileSystem& files) {
+    BinaryResourceFileSystem& files,
+    const std::vector<std::uint32_t>* background_repair_frames) {
     if (!started_ || gallery.image_count > expected_frame_count_ - frame_count_ ||
         (gallery.image_count != 0 && gallery.images == nullptr)) {
         return false;
@@ -128,6 +131,15 @@ bool SpriteIndexWriter::append_gallery_frames(
     for (std::uint32_t image_index = 0; image_index < gallery.image_count;
          ++image_index) {
         Image& image = gallery.images[image_index];
+        if (background_repair_frames != nullptr &&
+            std::find(background_repair_frames->begin(),
+                      background_repair_frames->end(),
+                      image_index) != background_repair_frames->end()) {
+            std::uint8_t* raw =
+                image.get_pixel_data(cache, sprite_files, paths, files);
+            // The remap below marks the pixels changed.
+            clear_opaque_black_background(raw, image.width(), image.height());
+        }
         if (!image.remap_palette_indices(palette, cache, sprite_files, paths,
                                          files)) {
             return false;
@@ -161,6 +173,108 @@ bool SpriteIndexWriter::append_gallery_frames(
         }
     }
     return true;
+}
+
+namespace {
+
+// Marks in `region` the pixels of `colour` joined (side by side) to a
+// transparent pixel or to the frame edge; returns how many.
+std::size_t mark_background(const std::uint8_t* pixels, std::size_t w,
+                            std::size_t h, std::uint8_t colour,
+                            std::vector<std::uint8_t>& region) {
+    region.assign(w * h, 0);
+    std::vector<std::size_t> pending;
+    for (std::size_t y = 0; y < h; ++y) {
+        for (std::size_t x = 0; x < w; ++x) {
+            const std::size_t at = y * w + x;
+            if (pixels[at] != colour) {
+                continue;
+            }
+            const bool edge = x == 0 || y == 0 || x + 1 == w || y + 1 == h;
+            const bool beside_clear =
+                (x > 0 && pixels[at - 1] == 0) ||
+                (x + 1 < w && pixels[at + 1] == 0) ||
+                (y > 0 && pixels[at - w] == 0) ||
+                (y + 1 < h && pixels[at + w] == 0);
+            if (edge || beside_clear) {
+                region[at] = 1;
+                pending.push_back(at);
+            }
+        }
+    }
+    std::size_t count = pending.size();
+    while (!pending.empty()) {
+        const std::size_t at = pending.back();
+        pending.pop_back();
+        const std::size_t x = at % w;
+        const std::size_t y = at / w;
+        const std::size_t next[4] = {x > 0 ? at - 1 : at, x + 1 < w ? at + 1 : at,
+                                     y > 0 ? at - w : at, y + 1 < h ? at + w : at};
+        for (const std::size_t n : next) {
+            if (n != at && region[n] == 0 && pixels[n] == colour) {
+                region[n] = 1;
+                pending.push_back(n);
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+bool clear_opaque_black_background(std::uint8_t* pixels, int width,
+                                   int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    const std::size_t w = static_cast<std::size_t>(width);
+    const std::size_t h = static_cast<std::size_t>(height);
+    std::vector<std::uint8_t> region;
+    if (mark_background(pixels, w, h, kOpaqueBlackPaletteIndex, region) * 4 <
+        w * h) {
+        return false;
+    }
+    for (std::size_t at = 0; at < w * h; ++at) {
+        if (region[at] != 0) {
+            pixels[at] = 0;
+        }
+    }
+    return true;
+}
+
+bool has_opaque_background(const std::uint8_t* pixels, int width,
+                           int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    const std::size_t w = static_cast<std::size_t>(width);
+    const std::size_t h = static_cast<std::size_t>(height);
+    // Every colour on the edge or beside a transparent pixel is a candidate.
+    std::array<bool, 256> candidate{};
+    for (std::size_t y = 0; y < h; ++y) {
+        for (std::size_t x = 0; x < w; ++x) {
+            const std::size_t at = y * w + x;
+            const bool edge = x == 0 || y == 0 || x + 1 == w || y + 1 == h;
+            const bool beside_clear =
+                (x > 0 && pixels[at - 1] == 0) ||
+                (x + 1 < w && pixels[at + 1] == 0) ||
+                (y > 0 && pixels[at - w] == 0) ||
+                (y + 1 < h && pixels[at + w] == 0);
+            if (pixels[at] != 0 && (edge || beside_clear)) {
+                candidate[pixels[at]] = true;
+            }
+        }
+    }
+    std::vector<std::uint8_t> region;
+    for (int colour = 1; colour < 256; ++colour) {
+        if (candidate[colour] &&
+            mark_background(pixels, w, h, static_cast<std::uint8_t>(colour),
+                            region) * 4 >= w * h) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool SpriteIndexWriter::finish() {
