@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 namespace creatures1::platform {
@@ -312,7 +313,7 @@ SDL_Texture* SdlWorldView::text_overlay_texture_for(C1WindowsDocument& document,
 // balloon).  Keyed by the entity; the overlay serial tells new text, or a new
 // entity at the same address, from what was uploaded.
 SDL_Texture* SdlWorldView::entity_text_overlay_texture_for(
-    C1WindowsDocument& document, const objects::Entity& entity) {
+    C1WindowsDocument& document, const objects::Entity& entity, int* ink) {
     const std::uint8_t* overlay = entity.text_overlay_pixels();
     const int width = entity.text_overlay_width();
     const int height = entity.text_overlay_height();
@@ -326,6 +327,10 @@ SDL_Texture* SdlWorldView::entity_text_overlay_texture_for(
     if (found != textures_.end()) {
         if (found->second.content_serial == entity.text_overlay_serial()) {
             found->second.last_used = frame_number_;
+            if (ink != nullptr) {
+                std::copy(std::begin(found->second.ink),
+                          std::end(found->second.ink), ink);
+            }
             return found->second.texture;
         }
         SDL_DestroyTexture(found->second.texture);
@@ -346,6 +351,26 @@ SDL_Texture* SdlWorldView::entity_text_overlay_texture_for(
         out[2] = colour.blue;
         out[3] = overlay[i] == 0 ? 0 : 255;
     }
+    int left = width;
+    int top = height;
+    int right = 0;
+    int bottom = 0;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (overlay[static_cast<std::size_t>(y) * width + x] != 0) {
+                left = (std::min)(left, x);
+                right = (std::max)(right, x + 1);
+                top = (std::min)(top, y);
+                bottom = (std::max)(bottom, y + 1);
+            }
+        }
+    }
+    if (right > left) {
+        cached.ink[0] = left;
+        cached.ink[1] = top;
+        cached.ink[2] = right - left;
+        cached.ink[3] = bottom - top;
+    }
     cached.texture = upload(scratch_rgba_.data(), width, height, cached.bytes);
     if (cached.texture == nullptr) {
         return nullptr;
@@ -354,6 +379,9 @@ SDL_Texture* SdlWorldView::entity_text_overlay_texture_for(
     SDL_SetTextureScaleMode(cached.texture, SDL_SCALEMODE_NEAREST);
     texture_bytes_ += cached.bytes;
     SDL_Texture* texture = cached.texture;
+    if (ink != nullptr) {
+        std::copy(std::begin(cached.ink), std::end(cached.ink), ink);
+    }
     textures_.emplace(key, cached);
     return texture;
 }
@@ -435,27 +463,46 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
         }
         if (item.entity != nullptr &&
             item.entity->text_overlay_pixels() != nullptr) {
-            if (SDL_Texture* text =
-                    entity_text_overlay_texture_for(document, *item.entity)) {
-                if (text_scale == scale) {
-                    SDL_RenderTexture(renderer_, text, nullptr, &destination);
-                } else {
-                    // Whole pixels per letter pixel, centred on the
-                    // balloon: the same crisp text on every renderer.
+            int ink[4] = {0, 0, 0, 0};
+            if (SDL_Texture* text = entity_text_overlay_texture_for(
+                    document, *item.entity, ink)) {
+                // Off the picture's scale, the words keep whole pixels
+                // (text_scale per letter pixel), centred where they sit on
+                // the balloon, while they fit inside it with a margin;
+                // otherwise they scale with the balloon.
+                constexpr float kMargin = 2.0f;
+                const float ink_width = static_cast<float>(ink[2]) * text_scale;
+                const float ink_height = static_cast<float>(ink[3]) * text_scale;
+                if (text_scale != scale && ink[2] > 0 &&
+                    ink_width + 2.0f * kMargin <= destination.w &&
+                    ink_height + 2.0f * kMargin <= destination.h) {
                     SDL_SetTextureScaleMode(text, SDL_SCALEMODE_NEAREST);
-                    const float text_width =
-                        static_cast<float>(item.entity->text_overlay_width()) *
-                        text_scale;
-                    const float text_height =
-                        static_cast<float>(item.entity->text_overlay_height()) *
-                        text_scale;
+                    const SDL_FRect source{
+                        static_cast<float>(ink[0]), static_cast<float>(ink[1]),
+                        static_cast<float>(ink[2]), static_cast<float>(ink[3])};
+                    const float centre_x =
+                        destination.x +
+                        (static_cast<float>(ink[0]) +
+                         static_cast<float>(ink[2]) / 2.0f) *
+                            destination.w /
+                            static_cast<float>(item.entity->text_overlay_width());
+                    const float centre_y =
+                        destination.y +
+                        (static_cast<float>(ink[1]) +
+                         static_cast<float>(ink[3]) / 2.0f) *
+                            destination.h /
+                            static_cast<float>(item.entity->text_overlay_height());
                     const SDL_FRect centred{
-                        std::round(destination.x +
-                                   (destination.w - text_width) / 2.0f),
-                        std::round(destination.y +
-                                   (destination.h - text_height) / 2.0f),
-                        text_width, text_height};
-                    SDL_RenderTexture(renderer_, text, nullptr, &centred);
+                        std::round(centre_x - ink_width / 2.0f),
+                        std::round(centre_y - ink_height / 2.0f), ink_width,
+                        ink_height};
+                    SDL_RenderTexture(renderer_, text, &source, &centred);
+                } else {
+                    SDL_SetTextureScaleMode(
+                        text, scale >= 1.0f && scale == std::floor(scale)
+                                  ? SDL_SCALEMODE_NEAREST
+                                  : SDL_SCALEMODE_LINEAR);
+                    SDL_RenderTexture(renderer_, text, nullptr, &destination);
                 }
             }
         }
@@ -517,12 +564,11 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     const bool whole_zoom = zoom >= 1.0f && zoom == std::floor(zoom);
     const int view_width = viewport.max_x - viewport.min_x;
     const int view_height = viewport.max_y - viewport.min_y;
-    // Speech bubbles carry their words as a separate overlay.  Magnified,
-    // from the first of them on (bubbles and the hand are the top planes),
-    // items go straight to the screen, so the words can be drawn at a whole
-    // scale.  Below 1x the words shrink with their balloon.
+    // Speech bubbles carry their words as a separate overlay.  From the
+    // first of them on (bubbles and the hand are the top planes), items go
+    // straight to the screen, so the words can be drawn at a whole scale.
     std::size_t composed_end = scene.size();
-    if (!whole_zoom && zoom > 1.0f) {
+    if (!whole_zoom) {
         for (std::size_t position = 0; position < scene.size(); ++position) {
             const objects::Entity* entity = scene[position].entity;
             if (entity != nullptr && entity->text_overlay_pixels() != nullptr) {
@@ -556,7 +602,7 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             0.0f, 0.0f, static_cast<float>(view_width) * zoom,
             static_cast<float>(view_height) * zoom};
         SDL_RenderTexture(renderer_, composed, nullptr, &destination);
-        const float text_scale = std::floor(zoom);
+        const float text_scale = (std::max)(1.0f, std::floor(zoom));
         draw_scene(document, scene, composed_end, scene.size(), viewport,
                    zoom, zoom, text_scale);
     } else {
