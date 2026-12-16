@@ -517,11 +517,12 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     const bool whole_zoom = zoom >= 1.0f && zoom == std::floor(zoom);
     const int view_width = viewport.max_x - viewport.min_x;
     const int view_height = viewport.max_y - viewport.min_y;
-    // Speech bubbles carry their words as a separate overlay.  From the
-    // first of them on (bubbles and the hand are the top planes), items go
-    // straight to the screen, so the words can be drawn at a whole scale.
+    // Speech bubbles carry their words as a separate overlay.  Magnified,
+    // from the first of them on (bubbles and the hand are the top planes),
+    // items go straight to the screen, so the words can be drawn at a whole
+    // scale.  Below 1x the words shrink with their balloon.
     std::size_t composed_end = scene.size();
-    if (!whole_zoom) {
+    if (!whole_zoom && zoom > 1.0f) {
         for (std::size_t position = 0; position < scene.size(); ++position) {
             const objects::Entity* entity = scene[position].entity;
             if (entity != nullptr && entity->text_overlay_pixels() != nullptr) {
@@ -555,7 +556,7 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             0.0f, 0.0f, static_cast<float>(view_width) * zoom,
             static_cast<float>(view_height) * zoom};
         SDL_RenderTexture(renderer_, composed, nullptr, &destination);
-        const float text_scale = (std::max)(1.0f, std::floor(zoom));
+        const float text_scale = std::floor(zoom);
         draw_scene(document, scene, composed_end, scene.size(), viewport,
                    zoom, zoom, text_scale);
     } else {
