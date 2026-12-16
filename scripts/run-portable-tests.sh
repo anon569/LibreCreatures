@@ -37,6 +37,24 @@ portable_platform_sources=(
     src/c1/platform/security.cpp
     src/c1/platform/windows_app_state.cpp
 )
+
+# Kit tests are built as src/kits/README.md describes.  Most are
+# header-only; a test that needs sources of its kit is listed here with
+# them (paths from the repository root).  A listed test or source that does
+# not exist stops the run, so a rename cannot drop a source silently.
+declare -A kit_test_sources=(
+    [src/kits/shell/tests/game_art_test.cpp]="src/kits/shell/src/game_art.cpp src/kits/shell/src/game_art_decoders.cpp"
+)
+for test in "${!kit_test_sources[@]}"; do
+    read -r -a sources <<< "${kit_test_sources[$test]}"
+    for path in "$test" "${sources[@]}"; do
+        if [[ ! -f "$path" ]]; then
+            echo "kit_test_sources: $path does not exist" >&2
+            exit 1
+        fi
+    done
+done
+
 compile() {
     local src="$1" obj
     obj="$build/obj/$(echo "$src" | tr '/' '_').o"
@@ -90,17 +108,12 @@ for test in tests/*.cpp; do
         "$test" "$build/libc1.a"
 done
 
-# Kit tests, built as src/kits/README.md describes.  Most are header-only;
-# a test that needs sources of its kit names them (src/*.cpp, relative to
-# the kit) in the build command of its leading comment.
+# Kit tests, with the sources listed in kit_test_sources.
 for test in src/kits/*/tests/*.cpp; do
     kitdir="$(dirname "$(dirname "$test")")"
     kit="$(basename "$kitdir")"
     name="kit_${kit}_$(basename "$test" .cpp)"
-    sources=()
-    while read -r source; do
-        sources+=("$kitdir/$source")
-    done < <(sed -n '/^\/\//!q; p' "$test" | grep -oE '\bsrc/[A-Za-z0-9_/]+\.cpp\b' || true)
+    read -r -a sources <<< "${kit_test_sources[$test]:-}"
     run "$name" "$cxx" -std=c++17 -O1 "${extra[@]}" "-D__declspec(x)=" \
         -I "$kitdir/src" -I "$kitdir/include" -I src/kits/c1kitlib/include \
         "$test" "${sources[@]}"
