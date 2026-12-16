@@ -279,12 +279,13 @@ it, and the renderer's viewport is the client size divided by the zoom
 (rounded up). SDL scales on the way to the screen. At 1x and 2x every
 sprite goes straight to the screen, nearest-neighbour when a tier's pixels
 are magnified a whole number of times and linear otherwise. Any other zoom
-first draws the view off screen at the next whole multiple (2x for a zoom
-between 1 and 2, 1x below 1), where every sprite lands on whole pixels as
-it does at 1x or 2x, then scales that one picture to the window with
-linear filtering ("sharp bilinear" above 1x). Background tiles and the
-scenery cut from them therefore meet without seams, and text keeps even
-pixels. Changing the zoom keeps the middle of the view where it was.
+first draws the view off screen at the nearest whole multiple (at least
+1x; the `@2x` tier only when that is 2x), where every sprite lands on
+whole pixels as it does at 1x or 2x, then scales that one picture to the
+window with SDL's pixel-art filter (linear where the renderer lacks it),
+which keeps each pixel a solid block and blends only where two meet.
+Background tiles and the scenery cut from them therefore meet without
+seams, and text keeps sharp, even pixels. Changing the zoom keeps the middle of the view where it was.
 
 The eye view is drawn by SDL too, with SDL's software renderer (the view is
 at most 256x192, and under Wine a second Direct3D renderer beside the main

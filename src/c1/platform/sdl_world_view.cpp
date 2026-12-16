@@ -464,7 +464,12 @@ SDL_Texture* SdlWorldView::composition_target(int width, int height) {
     composed_width_ = width;
     composed_height_ = height;
     SDL_SetTextureBlendMode(composed_, SDL_BLENDMODE_NONE);
-    SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_LINEAR);
+    // Pixel art scaling keeps every source pixel a solid block and blends
+    // only the one screen pixel where two meet, so text stays sharp and
+    // even; plain linear filtering where a renderer lacks it.
+    if (!SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_PIXELART)) {
+        SDL_SetTextureScaleMode(composed_, SDL_SCALEMODE_LINEAR);
+    }
     return composed_;
 }
 
@@ -477,9 +482,9 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     ++frame_number_;
     // A whole-number zoom draws every sprite straight to the screen.  Any
     // other zoom (scale world height to window) first draws the view at the
-    // next whole multiple of its size, where every tier's pixels land on
-    // whole pixels exactly as at 1x or 2x, then filters that one picture
-    // down to the window.  Scaling each sprite on its own sampled
+    // nearest whole multiple of its size (at least 1x), where every tier's
+    // pixels land on whole pixels exactly as at 1x or 2x, then scales that
+    // one picture to the window.  Scaling each sprite on its own sampled
     // neighbouring sprites at different phases (seams where scenery
     // repeats the background under it), and nearest-neighbour text came
     // out with uneven pixels.
@@ -489,13 +494,15 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
     SDL_Texture* composed = nullptr;
     if (!whole_zoom && zoom > 0.0f) {
         const int multiple =
-            (std::max)(1, static_cast<int>(std::ceil(zoom - 0.001f)));
+            (std::max)(1, static_cast<int>(std::lround(zoom)));
         composed = composition_target(view_width * multiple,
                                       view_height * multiple);
         if (composed != nullptr && SDL_SetRenderTarget(renderer_, composed)) {
             SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
             SDL_RenderClear(renderer_);
-            draw_scene(document, scene, viewport, zoom,
+            // Tiers as for the multiple drawn: @2x only when that is 2x.
+            draw_scene(document, scene, viewport,
+                       static_cast<float>(multiple),
                        static_cast<float>(multiple));
             SDL_SetRenderTarget(renderer_, nullptr);
         } else {
