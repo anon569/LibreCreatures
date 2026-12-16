@@ -96,6 +96,8 @@ private:
         std::uint64_t content_serial = 0;
         std::size_t bytes = 0;
         std::uint64_t last_used = 0;
+        // A text overlay's drawn pixels: x, y, width, height (0 when none).
+        int ink[4] = {0, 0, 0, 0};
     };
 
     SDL_Texture* texture_for(C1WindowsDocument& document,
@@ -104,8 +106,10 @@ private:
     SDL_Texture* text_overlay_texture_for(C1WindowsDocument& document,
                                           display::Gallery& gallery,
                                           std::size_t index);
+    // `ink`, when set, receives the overlay's drawn pixels (CachedTexture::ink).
     SDL_Texture* entity_text_overlay_texture_for(
-        C1WindowsDocument& document, const objects::Entity& entity);
+        C1WindowsDocument& document, const objects::Entity& entity,
+        int* ink = nullptr);
     SDL_Texture* upload(const std::uint8_t* rgba, int width, int height,
                         std::size_t& bytes);
     // Scene items [first, last) in order, `scale` target pixels per world
