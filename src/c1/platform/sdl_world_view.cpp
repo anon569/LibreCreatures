@@ -564,7 +564,9 @@ void SdlWorldView::render_frame(C1WindowsDocument& document,
             0.0f, 0.0f, static_cast<float>(view_width) * zoom,
             static_cast<float>(view_height) * zoom};
         SDL_RenderTexture(renderer_, composed, nullptr, &destination);
-        const float label_scale = (std::max)(1.0f, std::floor(zoom));
+        // The nearest whole scale keeps a bubble within a third of its
+        // size against the world.
+        const float label_scale = (std::max)(1.0f, std::round(zoom));
         draw_scene(document, scene, composed_end, scene.size(), viewport,
                    zoom, zoom, label_scale);
     } else {
