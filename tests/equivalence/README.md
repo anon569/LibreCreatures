@@ -185,9 +185,28 @@ case: native's phrase functions are recorders, so the rand streams part.
 LC's action-target table (`action_target_requirement_for`) is also checked
 against native's at @00454450.
 
+Each case ends with the CAOS command `done`: the arm at 0041e7cd of
+`Macro::ExecuteInterpreter` @0041dc40 against
+`Creature::stop_current_involuntary_action`. The original's interpreter runs
+the script `done` on a Macro-shaped block (script start +0xc, cursor +0x10,
+length +0x14, target +0xa8) whose target is the native creature block;
+`Macro::RemoveFromRunningSchedulerAndRelease` @0041a210, which the
+interpreter calls at the end of the script, is redirected to an empty
+function. The active involuntary action (-1, 0 to 7, and 0x7f, 0x80 and
+0xfe for the signed test at 0041e7ee), the selected action, the boost and
+the decision lobe are set afresh on both sides and must match afterwards.
+The command has no switch, so every build must match on every case.
+
 - Not generated: a creature with no quiescent script (native SetAction then
   retries action 0 for ever), negative selected actions, decision lobes of
   other than 16 neurons.
+
+`done` (2026-12-17), the 12 stock genomes: 200,000 commands, 126,252 of
+them while an involuntary action played: 0 differ in each build. Before
+the fix of row L62 of docs/our-bugs.md 155,371 differed: every command
+with an involuntary action playing (LC also cleared the selected action's
+neuron and the boost) and every one with an index below -1 (LC stored -1).
+The added random draws changed the cases of the first run below.
 
 First run (2026-10-17), the 12 stock genomes: 200,000 cases, 1,068,397
 updates (37,037 cases ended by speech); coverage: 307,894 updates looked

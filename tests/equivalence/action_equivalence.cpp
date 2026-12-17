@@ -19,6 +19,15 @@
 // replaced by recorders (they reach the CRT and the speech queue), so the
 // two rand streams part there.
 //
+// Each case then ends with the CAOS command `done`: the arm at 0041e7cd of
+// Macro::ExecuteInterpreter @0041dc40 against
+// creatures::Creature::stop_current_involuntary_action.  The original's
+// interpreter runs the script "done" on a Macro-shaped block whose target
+// (+0xa8) is the native creature block; the active involuntary action, the
+// selected action, its boost and the decision lobe are set afresh on both
+// sides (the active index also takes negative values other than -1) and
+// must match afterwards.
+//
 // Not generated: a creature with no quiescent script (native SetAction then
 // retries action 0 for ever), negative selected actions, and decision lobes
 // other than the genome's (16 neurons).
@@ -66,6 +75,10 @@ constexpr std::uint32_t kNativeExecuteScript = 0x00419e00;
 constexpr std::uint32_t kNativeSpeakDrivePhrase = 0x0040b160;
 constexpr std::uint32_t kNativeSpeakActionPhrase = 0x0040afa0;
 constexpr std::uint32_t kNativeDebugLog = 0x00418000;
+// `done`: the interpreter and the scheduler release it calls at the end of
+// the script.
+constexpr std::uint32_t kNativeExecuteInterpreter = 0x0041dc40;
+constexpr std::uint32_t kNativeReleaseMacro = 0x0041a210;
 constexpr std::uint32_t kNativeActionTargetTable = 0x00454450;
 // The immediate object event ring SetAction writes.
 constexpr std::uint32_t kRingWrite = 0x00466470, kRingRead = 0x0046646c;
@@ -86,7 +99,15 @@ constexpr std::size_t kNeuronSize = 16, kFiring = 2, kActivation = 3;
 // +0x134 (timer period) is not -1.
 constexpr std::size_t kObjectSize = 0x200, kObjectTimer = 0x134;
 
+// A native Macro: script start, cursor and length, and the target object.
+constexpr std::size_t kMacroSize = 0x400, kMacroScriptStart = 0xc, kMacroScriptCursor = 0x10,
+                      kMacroScriptLength = 0x14, kMacroTarget = 0xa8;
+
 using NativeUpdate = void(__attribute__((thiscall)) *)(void* creature);
+using NativeExecuteInterpreter = void(__attribute__((thiscall)) *)(void* macro);
+// Macro::RemoveFromRunningSchedulerAndRelease: the test's macro is in no
+// scheduler.
+void __attribute__((thiscall)) native_release_macro(void*) {}
 
 // ---- rand: the MSVC formula, one state per side ----
 std::uint32_t g_native_rand_state = 1;
@@ -344,7 +365,9 @@ int main(int argc, char** argv) {
     image.redirect(kNativeExecuteScript, reinterpret_cast<const void*>(&native_execute_script_thunk));
     image.redirect(kNativeSpeakDrivePhrase, reinterpret_cast<const void*>(&native_speak));
     image.redirect(kNativeSpeakActionPhrase, reinterpret_cast<const void*>(&native_speak));
+    image.redirect(kNativeReleaseMacro, reinterpret_cast<const void*>(&native_release_macro));
     const auto native_update = image.at<NativeUpdate>(kNativeUpdateActionSelection);
+    const auto native_interpreter = image.at<NativeExecuteInterpreter>(kNativeExecuteInterpreter);
     for (auto& slot : g_vtable) slot = reinterpret_cast<void*>(&native_unexpected_virtual);
     g_vtable[34] = reinterpret_cast<void*>(&native_indicator_event);
     g_vtable[16] = reinterpret_cast<void*>(&native_indicator_init);
@@ -373,6 +396,7 @@ int main(int argc, char** argv) {
     Random random{seed};
     long differing = 0, updates = 0, spoken = 0;
     long with_events = 0, with_indicator = 0, with_involuntary = 0, action_changes = 0;
+    long done_while_involuntary = 0, done_differing = 0;
     for (long index = 0; index < cases; ++index) {
         // ---- LC creature ----
         OneGenomeFile file(genomes[random.below(static_cast<std::uint32_t>(genomes.size()))]);
@@ -585,6 +609,74 @@ int main(int argc, char** argv) {
                 break;
             }
         }
+
+        // ---- `done` ----
+        {
+            static const std::uint8_t kActiveValues[] = {0xff, 0xff, 0xff, 0, 1, 7, 0x7f, 0x80, 0xfe};
+            const std::uint8_t done_active = random.chance(3)
+                ? static_cast<std::uint8_t>(random.below(8))
+                : kActiveValues[random.below(sizeof kActiveValues)];
+            const std::uint8_t done_selected = static_cast<std::uint8_t>(random.below(16));
+            const std::uint8_t done_boost = random.byte();
+            CreatureTestAccess::active_involuntary(*creature) = done_active;
+            field<std::uint8_t>(native, kActiveInvoluntary) = done_active;
+            CreatureTestAccess::selected_action(*creature) = done_selected;
+            field<std::uint8_t>(native, kSelectedAction) = done_selected;
+            CreatureTestAccess::boost(*creature) = done_boost;
+            field<std::uint8_t>(native, kBoost) = done_boost;
+            for (std::uint32_t n = 0; n < lobe6; ++n) {
+                auto& neuron = brain->lobe(6).neuron(n);
+                neuron.firing_strength = random.chance(4) ? 0 : random.byte();
+                neuron.activation = random.chance(4) ? 0 : random.byte();
+                neurons6[n * kNeuronSize + kFiring] = neuron.firing_strength;
+                neurons6[n * kNeuronSize + kActivation] = neuron.activation;
+            }
+            if (static_cast<std::int8_t>(done_active) >= 0) ++done_while_involuntary;
+
+            char script[] = "done ";
+            std::vector<std::uint8_t> native_macro(kMacroSize, 0);
+            field<char*>(native_macro, kMacroScriptStart) = script;
+            field<char*>(native_macro, kMacroScriptCursor) = script;
+            field<std::int32_t>(native_macro, kMacroScriptLength) =
+                static_cast<std::int32_t>(sizeof script - 1);
+            field<void*>(native_macro, kMacroTarget) = native.data();
+            native_interpreter(native_macro.data());
+            creature->stop_current_involuntary_action();
+
+            std::string first;
+            char text[256];
+            if (native[kActiveInvoluntary] != CreatureTestAccess::active_involuntary(*creature)) {
+                std::snprintf(text, sizeof text, "active involuntary: native %u lc %u",
+                              native[kActiveInvoluntary], CreatureTestAccess::active_involuntary(*creature));
+                first = text;
+            }
+            if (first.empty() &&
+                native[kSelectedAction] != static_cast<std::uint8_t>(CreatureTestAccess::selected_action(*creature))) {
+                first = "selected action";
+            }
+            if (first.empty() && native[kBoost] != CreatureTestAccess::boost(*creature)) {
+                std::snprintf(text, sizeof text, "boost: native %u lc %u", native[kBoost],
+                              CreatureTestAccess::boost(*creature));
+                first = text;
+            }
+            for (std::uint32_t n = 0; n < lobe6 && first.empty(); ++n) {
+                const auto& neuron = brain->lobe(6).neuron(n);
+                if (neurons6[n * kNeuronSize + kFiring] != neuron.firing_strength ||
+                    neurons6[n * kNeuronSize + kActivation] != neuron.activation) {
+                    std::snprintf(text, sizeof text, "decision neuron %u: native %u/%u lc %u/%u", n,
+                                  neurons6[n * kNeuronSize + kFiring],
+                                  neurons6[n * kNeuronSize + kActivation], neuron.firing_strength,
+                                  neuron.activation);
+                    first = text;
+                }
+            }
+            if (!first.empty()) {
+                if (++done_differing <= 10) {
+                    std::printf("done in case %ld: involuntary-active %u selected %u boost %u: %s\n",
+                                index, done_active, done_selected, done_boost, first.c_str());
+                }
+            }
+        }
         if (case_differs) ++differing;
         creature->skeleton().motion_link = nullptr;
         creature->skeleton().set_bounds_reference_object(nullptr);
@@ -594,7 +686,10 @@ int main(int argc, char** argv) {
     std::printf("covered: %ld updates looked up scripts, %ld ran involuntary lookups, %ld queued "
                 "events, %ld tore down the sleep indicator\n",
                 action_changes, with_involuntary, with_events, with_indicator);
+    std::printf("done: %ld commands (%ld while an involuntary action played): %ld differ -> %s\n",
+                cases, done_while_involuntary, done_differing, done_differing == 0 ? "OK" : "FAILED");
     std::printf("%ld cases, %ld updates (%ld ended by speech): %ld differ%s\n", cases, updates,
                 spoken, differing, all_native ? " (native build: must be 0)" : "");
+    if (done_differing != 0) return 1;
     return all_native && differing != 0 ? 1 : 0;
 }
