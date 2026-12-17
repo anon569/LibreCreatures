@@ -2935,6 +2935,13 @@ bool C1WindowsDocument::sound_manager_available() const {
 }
 
 creatures1::world::ViewportBounds C1WindowsDocument::sound_viewport() const {
+    if (headless_hand_set()) {
+        // A headless scripted run: a 640 x 480 viewport with the hand at
+        // its top left corner, whatever the window shows, so that what is
+        // "on screen" does not depend on the machine.
+        return {headless_hand_x(), headless_hand_y(), headless_hand_x() + 640,
+                headless_hand_y() + 480};
+    }
     if (renderer_ == nullptr) {
         return {0, 0, creatures1::world::kWorldWidth,
                 creatures1::world::kWorldHeight};
@@ -4354,20 +4361,32 @@ void C1WindowsDocument::scroll_renderer_viewport(int& delta_x, int& delta_y) {
 }
 
 int C1WindowsDocument::renderer_viewport_left() const {
+    if (headless_hand_set()) {
+        return sound_viewport().left;
+    }
     return renderer_ == nullptr ? 0 : renderer_->viewport_left();
 }
 
 int C1WindowsDocument::renderer_viewport_top() const {
+    if (headless_hand_set()) {
+        return sound_viewport().top;
+    }
     return renderer_ == nullptr ? 0 : renderer_->viewport_top();
 }
 
 int C1WindowsDocument::renderer_viewport_width() const {
+    if (headless_hand_set()) {
+        return sound_viewport().right - sound_viewport().left;
+    }
     return renderer_ == nullptr
                ? 0
                : renderer_->viewport_right() - renderer_->viewport_left();
 }
 
 int C1WindowsDocument::renderer_viewport_height() const {
+    if (headless_hand_set()) {
+        return sound_viewport().bottom - sound_viewport().top;
+    }
     return renderer_ == nullptr
                ? 0
                : renderer_->viewport_bottom() - renderer_->viewport_top();
@@ -6814,10 +6833,10 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                 }
                 creatures1::world::WorldRect bounds{};
                 object->get_bounds(&bounds);
-                // A speech bubble (2 1 2) is placed from the viewport, which
-                // a headless run does not share with another engine's run:
-                // its bounds stay out.
-                if ((object->classifier_base() >> 8) == 0x020102U) {
+                // A speech bubble (2 1 2) is placed from the viewport: its
+                // bounds stay out unless C1_HEADLESS_OBJ_BUBBLES is set.
+                static const bool bubbles = std::getenv("C1_HEADLESS_OBJ_BUBBLES") != nullptr;
+                if (!bubbles && (object->classifier_base() >> 8) == 0x020102U) {
                     bounds = {};
                 }
                 const creatures1::world::WorldRect& movement = object->movement_bounds();
