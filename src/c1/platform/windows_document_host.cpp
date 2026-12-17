@@ -6496,7 +6496,8 @@ void write_field_dump(const char* path,
 //                              pregnancies and removals with their tick, and
 //                              the output of the script lines
 //   C1_HEADLESS_SUM=<period>   with EVENTS: every <period> ticks a SUM line
-//                              per creature (age, hash of its chemicals)
+//                              per creature (age, hash of its chemicals,
+//                              down foot position)
 //   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
 //                              that tick as the CAOS console runs a line;
 //                              "hand <x> <y>" in place of CAOS moves the hand
@@ -6664,7 +6665,9 @@ void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
             for (std::uint32_t chemical = 0; chemical < 256; ++chemical) {
                 hash = (hash ^ (creature->chemical_concentration(chemical) & 255U)) * 16777619U;
             }
-            std::fprintf(g_events, "%ld\tSUM\t%s\tage=%u\tchems=%08x\n", tick, moniker, age, hash);
+            std::fprintf(g_events, "%ld\tSUM\t%s\tage=%u\tchems=%08x\tfoot=%d,%d\n", tick, moniker,
+                         age, hash, creature->skeleton().down_foot_x,
+                         creature->skeleton().down_foot_y);
         }
         auto found = g_seen.find(creature);
         if (found == g_seen.end() || found->second.moniker != moniker) {
