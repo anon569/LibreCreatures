@@ -212,6 +212,9 @@
 #ifndef LC_FIX_97
 #define LC_FIX_97 LC_FIX_DEFAULT  // dropped lemons land just below the carrot's plane
 #endif
+#ifndef LC_FIX_98
+#define LC_FIX_98 LC_FIX_DEFAULT  // laid eggs get their timer
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28
