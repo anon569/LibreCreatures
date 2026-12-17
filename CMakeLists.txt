@@ -131,7 +131,7 @@ target_link_libraries(Creatures PRIVATE
 
 set_target_properties(Creatures PROPERTIES
     OUTPUT_NAME "Creatures"
-    LINK_FLAGS "/SUBSYSTEM:WINDOWS,6.00"
+    LINK_FLAGS "/SUBSYSTEM:WINDOWS,6.00 /MAP"
 )
 
 # Group sources by their real subdirectory in generated IDEs (Visual Studio,

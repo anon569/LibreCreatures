@@ -11,6 +11,7 @@
 #include "../brain/brain_recorder.hpp"
 #include "../common/compat.hpp"
 #include "../common/lab_trace.hpp"
+#include "../scripting/macro_holder.hpp"
 #include "../scripting/stock_script_fixes.hpp"
 #include "../scripting/tables.hpp"
 #include "../display/bitmap.hpp"
@@ -26,6 +27,8 @@
 #include "../brain/lobe_field_dump.hpp"
 
 #include <limits>
+#include <map>
+#include <stdexcept>
 #include <optional>
 #include <cstdio>
 #include <algorithm>
@@ -6449,6 +6452,212 @@ void write_field_dump(const char* path,
 
 } // namespace
 
+// Options of the world test hook for long unattended runs, each from the
+// environment and off when unset:
+//   C1_HEADLESS_REPAIR=1       run repair_world_data after the load, as an
+//                              ordinary open does
+//   C1_HEADLESS_SWEEP=<ticks>  every <ticks> ticks do what a save does before
+//                              it writes (free the objects `kill` parked);
+//                              the wall-clock autosave is then off
+//   C1_HEADLESS_SNAP=<prefix>  write <prefix><tick>.sfc after each sweep
+//   C1_HEADLESS_EVENTS=<file>  births, life stage changes, deaths,
+//                              pregnancies and removals with their tick, and
+//                              the output of the script lines
+//   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
+//                              that tick as the CAOS console runs a line
+// A page fault writes its address and the return addresses on the stack to
+// <out>.crash.txt and ends the process with code 99.
+namespace headless {
+
+std::string g_crash_path;
+long g_tick = 0;
+std::FILE* g_events = nullptr;
+
+LONG WINAPI report_page_fault(EXCEPTION_POINTERS* info) {
+    const EXCEPTION_RECORD* record = info->ExceptionRecord;
+    if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    // Only the game's own code: a system library may probe memory and
+    // handle its own fault.
+    const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleA(nullptr));
+    const auto code = reinterpret_cast<std::uintptr_t>(record->ExceptionAddress);
+    if (code < base || code >= base + 0x1000000) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    std::FILE* file = std::fopen(g_crash_path.c_str(), "w");
+    if (file != nullptr) {
+        std::fprintf(file, "page fault at tick %ld code address %p data address %p module base %p\n",
+                     g_tick, record->ExceptionAddress,
+                     reinterpret_cast<void*>(record->ExceptionInformation[1]),
+                     reinterpret_cast<void*>(base));
+#if defined(_M_IX86)
+        const auto* stack = reinterpret_cast<const std::uintptr_t*>(info->ContextRecord->Esp);
+#else
+        const auto* stack = reinterpret_cast<const std::uintptr_t*>(info->ContextRecord->Rsp);
+#endif
+        MEMORY_BASIC_INFORMATION region{};
+        std::size_t readable = 0;
+        if (::VirtualQuery(stack, &region, sizeof(region)) != 0) {
+            readable = (reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize -
+                        reinterpret_cast<std::uintptr_t>(stack)) / sizeof(std::uintptr_t);
+        }
+        for (std::size_t i = 0; i < readable && i < 2000; ++i) {
+            if (stack[i] >= base + 0x1000 && stack[i] < base + 0x1000000) {
+                std::fprintf(file, "  [sp+%04x] %p\n",
+                             static_cast<unsigned>(i * sizeof(std::uintptr_t)),
+                             reinterpret_cast<void*>(stack[i]));
+            }
+        }
+        std::fclose(file);
+    }
+    ::ExitProcess(99);
+}
+
+struct ScriptLine {
+    long tick = 0;
+    long period = 0;
+    std::string caos;
+};
+
+std::vector<ScriptLine> load_script(const char* path) {
+    std::vector<ScriptLine> lines;
+    std::FILE* file = std::fopen(path, "r");
+    if (file == nullptr) {
+        throw std::runtime_error(std::string("cannot read ") + path);
+    }
+    char text[8192];
+    while (std::fgets(text, sizeof(text), file) != nullptr) {
+        std::string line(text);
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        char* end = nullptr;
+        ScriptLine entry;
+        entry.tick = std::strtol(line.c_str(), &end, 10);
+        if (*end == '+') {
+            entry.period = std::strtol(end + 1, &end, 10);
+        }
+        while (*end == ' ' || *end == '\t') {
+            ++end;
+        }
+        entry.caos = end;
+        lines.push_back(entry);
+    }
+    std::fclose(file);
+    return lines;
+}
+
+std::string one_line(std::string text) {
+    for (char& c : text) {
+        if (c == '\n' || c == '\r' || c == '\t') {
+            c = ' ';
+        }
+    }
+    return text;
+}
+
+// As C1CaosConsoleHost runs a typed line: now, with its output returned.
+std::string run_caos(C1WindowsDocument& document, const std::string& command) {
+    WindowsMacroHost host(document);
+    creatures1::scripting::MacroHolder holder(
+        creatures1::scripting::MacroExecutionMode::execute_to_output, host);
+    creatures1::scripting::Macro* macro = holder.macro();
+    if (macro == nullptr) {
+        return "<no macro>";
+    }
+    macro->load_script_text(command);
+    macro->object_context.script_owner = nullptr;
+    if (creatures1::creatures::Creature* creature = document.selected_creature()) {
+        try {
+            macro->object_context.script_owner = &document.object_for_creature(*creature);
+        } catch (const std::out_of_range&) {
+        }
+    }
+    std::vector<char> output(0x10000, '\0');
+    if (!holder.reset_result_and_invoke_result_entry(output.data(), output.size())) {
+        return "<failed>";
+    }
+    output.back() = '\0';
+    return std::string(output.data());
+}
+
+struct SeenCreature {
+    std::string moniker;
+    unsigned stage = 0;
+    unsigned death = 0;
+    bool pregnant = false;
+    bool live = false;
+};
+std::map<const creatures1::creatures::Creature*, SeenCreature> g_seen;
+
+void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
+    for (auto& entry : g_seen) {
+        entry.second.live = false;
+    }
+    for (std::size_t index = 0; index < document.creature_count(); ++index) {
+        const auto* creature = dynamic_cast<const creatures1::creatures::Creature*>(
+            document.creature_at(index));
+        if (creature == nullptr) {
+            continue;
+        }
+        const std::uint32_t id = creature->skeleton().genome_source_filename;
+        char moniker[5] = {};
+        std::memcpy(moniker, &id, 4);
+        for (char& c : moniker) {
+            if (c != 0 && (c < 32 || c > 126)) {
+                c = '?';
+            }
+        }
+        const unsigned stage = static_cast<unsigned>(creature->genome_life_stage());
+        const unsigned death = creature->death_state();
+        const bool pregnant = creature->has_child_genome_source();
+        const unsigned age = creature->age_in_ticks();
+        const unsigned genus = (creature->skeleton().classifier_base() >> 16) & 255;
+        auto found = g_seen.find(creature);
+        if (found == g_seen.end() || found->second.moniker != moniker) {
+            std::fprintf(g_events, "%ld\t%s\t%s\tgenus=%u\tsex=%u\tstage=%u\tage=%u\n", tick,
+                         first ? "HERE" : "BORN", moniker, genus,
+                         static_cast<unsigned>(creature->genome_sex()), stage, age);
+            SeenCreature seen;
+            seen.moniker = moniker;
+            seen.stage = stage;
+            seen.death = death;
+            seen.pregnant = pregnant;
+            seen.live = true;
+            g_seen[creature] = seen;
+            continue;
+        }
+        SeenCreature& seen = found->second;
+        seen.live = true;
+        if (stage != seen.stage) {
+            std::fprintf(g_events, "%ld\tSTAGE\t%s\t%u>%u\tage=%u\n", tick, moniker, seen.stage, stage, age);
+        }
+        if (death != seen.death) {
+            std::fprintf(g_events, "%ld\tDEATH\t%s\t%u>%u\tage=%u\n", tick, moniker, seen.death, death, age);
+        }
+        if (pregnant != seen.pregnant) {
+            std::fprintf(g_events, "%ld\t%s\t%s\tage=%u\n", tick, pregnant ? "PREGNANT" : "LAID", moniker, age);
+        }
+        seen.stage = stage;
+        seen.death = death;
+        seen.pregnant = pregnant;
+    }
+    for (auto it = g_seen.begin(); it != g_seen.end();) {
+        if (!it->second.live) {
+            std::fprintf(g_events, "%ld\tGONE\t%s\n", tick, it->second.moniker.c_str());
+            it = g_seen.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+} // namespace headless
+
 bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                                                   const CString& out_path,
                                                   long ticks,
@@ -6481,8 +6690,85 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         // ambient sound and take no random number for one; muted, ours do
         // the same.
         semantic_document_->mute_setting = true;
+        headless::g_crash_path = std::string(CStringA(out_path).GetString()) + ".crash.txt";
+        ::AddVectoredExceptionHandler(1, headless::report_page_fault);
+        if (const char* repair = std::getenv("C1_HEADLESS_REPAIR");
+            repair != nullptr && repair[0] == '1') {
+            repair_world_data();
+        }
+        const char* sweep_text = std::getenv("C1_HEADLESS_SWEEP");
+        const long sweep = sweep_text == nullptr ? 0 : std::strtol(sweep_text, nullptr, 10);
+        const char* snap = std::getenv("C1_HEADLESS_SNAP");
+        std::vector<headless::ScriptLine> script;
+        if (const char* script_path = std::getenv("C1_HEADLESS_SCRIPT")) {
+            script = headless::load_script(script_path);
+        }
+        if (const char* events = std::getenv("C1_HEADLESS_EVENTS")) {
+            headless::g_events = std::fopen(events, "w");
+            if (headless::g_events == nullptr) {
+                throw std::runtime_error(std::string("cannot write ") + events);
+            }
+            headless::scan_creatures(*this, 0, true);
+        }
+        // Document::save's sweep, without the write.
+        const auto sweep_killed_objects = [this]() {
+            clear_sprite_file_cache();
+            for (std::size_t remaining = world_object_count(); remaining != 0; --remaining) {
+                const std::size_t index = remaining - 1;
+                if (!world_object_can_be_destroyed(index)) {
+                    continue;
+                }
+                if (world_object_is_generated(index)) {
+                    initialize_generated_object_runtime(index);
+                    remove_generated_image(generated_image_filename(index));
+                }
+                destroy_world_object(index);
+                remove_world_object(index);
+            }
+        };
+        if (sweep > 0) {
+            semantic_document_->autosave_blocked = true;
+        }
         for (long tick = 0; tick < ticks; ++tick) {
+            headless::g_tick = tick;
+            for (const headless::ScriptLine& line : script) {
+                const bool due = tick == line.tick ||
+                                 (line.period > 0 && tick > line.tick &&
+                                  (tick - line.tick) % line.period == 0);
+                if (!due) {
+                    continue;
+                }
+                const std::string output = headless::run_caos(*this, line.caos);
+                if (headless::g_events != nullptr) {
+                    std::fprintf(headless::g_events, "%ld\tCAOS\t%s\t%s\n", tick,
+                                 line.caos.c_str(), headless::one_line(output).c_str());
+                }
+            }
             update_world_tick();
+            if (headless::g_events != nullptr) {
+                headless::scan_creatures(*this, tick + 1, false);
+            }
+            if (sweep > 0 && tick % sweep == sweep - 1) {
+                sweep_killed_objects();
+                if (snap != nullptr && tick + 1 < ticks) {
+                    const CString snap_path(
+                        (std::string(snap) + std::to_string(tick + 1) + ".sfc").c_str());
+                    CFile snap_file(snap_path, CFile::modeCreate | CFile::modeWrite |
+                                                   CFile::shareExclusive);
+                    CArchive snap_store(&snap_file, CArchive::store);
+                    snap_store.m_pDocument = this;
+                    Serialize(snap_store);
+                    snap_store.Close();
+                    snap_file.Close();
+                }
+            }
+        }
+        if (sweep > 0 && ticks > 0) {
+            sweep_killed_objects();
+        }
+        if (headless::g_events != nullptr) {
+            std::fclose(headless::g_events);
+            headless::g_events = nullptr;
         }
         CFile out(out_path, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive);
         CArchive store(&out, CArchive::store);

@@ -641,7 +641,9 @@ void run_world_round_trip(CDocTemplate& document_template, const char* setting,
     start_sound();
     // The new document seeded rand from the clock; the test's native side
     // starts from the C runtime's default seed, 1.
-    std::srand(1);
+    // C1_HEADLESS_SEED gives a long unattended run another start.
+    const char* seed = std::getenv("C1_HEADLESS_SEED");
+    std::srand(seed == nullptr ? 1u : static_cast<unsigned>(std::strtoul(seed, nullptr, 10)));
     std::string error;
     if (!world->round_trip_world_for_test(in_path, out_path, ticks, error)) {
         report_round_trip_failure(out_text, error.c_str());
