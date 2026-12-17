@@ -881,6 +881,15 @@ void C1WindowsView::OnInitialUpdate() {
                   g_active_app_state->privilege_level);
     creatures1::ui::initialize_view(view_state_, view_settings_, *this,
                                     privilege);
+    // The world that the framework opened was loaded before this: its
+    // switch to manual navigation (SFCDoc::Serialize @004317d5) waited for
+    // the state that initialize_view has just set to follow mode.
+    C1WindowsDocument* loaded_document =
+        DYNAMIC_DOWNCAST(C1WindowsDocument, GetDocument());
+    if (loaded_document != nullptr &&
+        loaded_document->take_manual_navigation_pending()) {
+        set_navigation_mode(creatures1::ui::ViewportNavigationMode::manual);
+    }
     creatures1::ui::initialize_view_window(
         *this, view_settings_.half_width, view_settings_.half_height);
 }
