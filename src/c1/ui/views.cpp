@@ -515,18 +515,21 @@ void on_mouse_move(SfcViewState& state, const WorldViewSettings& settings,
     state.mouse_client_x = client_x;
     state.mouse_client_y = client_y;
 
+    // SFCView::OnMouseMove @00436b30 works in world coordinates for both
+    // displays: the renderer's viewport origin plus the client point, with x
+    // wrapped once at the world's width.
+    int world_x = host.viewport_left() + client_x;
+    const int world_y = host.viewport_top() + client_y;
+    if (world_x >= world::kWorldWidth) {
+        world_x -= world::kWorldWidth;
+    }
+
     if (state.show_coordinates) {
-        host.set_coordinate_status("X: " + std::to_string(client_x) +
-                                   "  Y: " + std::to_string(client_y));
+        host.set_coordinate_status("X: " + std::to_string(world_x) +
+                                   "  Y: " + std::to_string(world_y));
     }
 
     if (state.show_classifiers) {
-        int world_x = host.viewport_left() + client_x;
-        const int world_y = host.viewport_top() + client_y;
-        if (world_x >= world::kWorldWidth) {
-            world_x -= world::kWorldWidth;
-        }
-
         objects::Object* object =
             find_classifier_target(host, world_x, world_y);
         if (object == nullptr) {
