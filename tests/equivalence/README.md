@@ -1477,10 +1477,30 @@ rest from Wine; `NativeImage::bind_real_imports`), and the exe's own C++
 initializers run. The main frame and the document are made by their MFC
 CreateObject functions. CFile and CArchive are MFC's own. The view, the
 renderer and its window are zeroed fakes; the selection menu, the debug log,
-the viewport request and the dirty-rectangle queue are stubbed, and the
-move with redraw is redirected to the move alone. The script copies the
-install's data folders and the world into a new scratch root and runs the
-round trip two times; the two saves must be the same.
+the viewport request, the dirty-rectangle queue, the event bar's panes and
+the main window's title are stubbed, and the move with redraw is redirected
+to the move alone. The script copies the install's data folders, its voice
+files and the world into a new scratch root and runs the round trip two
+times; the two saves must be the same.
+
+Two of those stubs and the voice files are what a run needs once a creature
+is born or deleted in it. A birth adds the creature to the event bar, and
+`CEventBar::RefreshObjectDisplayPanes` @004166c0 then sets a pane's text in
+a bar without a window, a page fault in MFC. The new creature also loads its
+voice file from the main directory, and the original throws when the file is
+not there. `UpdateMainWindowTitleForSelectedCreature` @00422720 sets the
+title of a frame without a window, and MFC throws; when the selected
+creature was deleted, that throw left `DeleteObjectAndPurgeRuntimeReferences`
+@0040e9f0 before it purged the references and deleted the creature, and the
+run went on with the creature still registered.
+
+A long run keeps every killed object. `kill`
+(`Object::InitializeRuntimeState`) only moves an object out of the world;
+the original deletes those objects when it saves
+(`SFCDoc::OnSaveDocument` @00430f10, before `Serialize`), and in the game the
+autosave does that every few minutes. Both sides of this test save with
+`Serialize` alone and the native side has no autosave, so the killed objects
+stay in the registry.
 
 LC side: the game itself, because LC's world archive is MFC's CArchive. A
 build with `LC_NATIVE_MODE` (c1-lab profile `librecreatures-native`) runs
