@@ -22,6 +22,14 @@ bool is_ignored_tip_line(std::string_view line) {
 
 }  // namespace
 
+std::string tip_timestamp_from_ctime(std::string_view ctime_text) {
+    std::size_t end = ctime_text.size();
+    while (end > 0 && std::isspace(static_cast<unsigned char>(ctime_text[end - 1]))) {
+        --end;
+    }
+    return std::string(ctime_text.substr(0, end));
+}
+
 TipDialog::TipDialog(TipDialogPlatform& platform) : platform_(platform) {
     std::uint32_t startup_value = 1;
     if (!platform_.read_registry_dword(kTipStartup, startup_value)) {
