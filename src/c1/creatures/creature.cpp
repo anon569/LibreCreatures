@@ -1768,7 +1768,8 @@ void Creature::die(CreatureDeathHost& host) {
         host.log_death_message(*this);
         host.dispatch_death_event(*this);
 
-        death_state_ = 1;
+        // Native Creature::Die @0040dc30 stores 0xff (0040dcb8).
+        death_state_ = 0xff;
         skeleton_.eyes_open = false;
         host.rebuild_creature_selection_menu();
 
