@@ -690,9 +690,15 @@ void Document::serialize(DocumentSerializationHost& host) {
     const std::int32_t viewport_x = host.read_viewport_origin_x();
     const std::int32_t viewport_y = host.read_viewport_origin_y();
     host.serialize_selected_creature();
-    if (host.viewport_navigation_requires_manual_reset()) {
-        host.reset_viewport_navigation_after_load();
-    }
+    // SFCDoc::Serialize @004317ca..00431864 is SetViewportNavigationMode
+    // with manual mode requested, inlined: it reads the view's navigation
+    // mode (g_SFCView +0x124) and, unless that is disabled (0) or already
+    // manual (1), sets manual, clears the renderer's navigation, zeroes the
+    // safe frame count (+0x128) and invalidates the toolbar.  So a loaded
+    // world opens at its saved origin with Track Creature off, and
+    // UpdateWorld returns to following once the selected creature has been
+    // in the safe area for 20 frames.
+    host.leave_follow_navigation_after_load();
     host.request_viewport_origin(viewport_x, viewport_y);
 
     favourite_place_count = 0;
