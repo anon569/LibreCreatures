@@ -1845,7 +1845,10 @@ protected:
     BOOL OnInitDialog() override;
     BOOL PreTranslateMessage(MSG* message) override;
     void PostNcDestroy() override;
+    void OnOK() override;
+    void OnCancel() override;
     afx_msg void OnSend();
+    afx_msg void OnClose();
     afx_msg void OnClear();
     afx_msg void OnLoad();
     afx_msg void OnToggleAlwaysOnTop();
