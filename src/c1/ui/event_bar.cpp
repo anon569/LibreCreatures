@@ -287,7 +287,8 @@ void EventBar::update_status_panes(EventBarStatusApi& status) const {
 
     const std::uint32_t ticks = status.world_tick_count();
     std::ostringstream time_text;
-    time_text << (ticks / 36000) << "h:" << std::setfill('0')
+    // UpdateStatusPanes @004168b0 formats "%dh:%02dm": two minute digits.
+    time_text << (ticks / 36000) << "h:" << std::setfill('0') << std::setw(2)
               << ((ticks / 600) % 60) << "m";
     const std::string world_time = time_text.str();
     status.set_pane_width(0x0d, status.measure_text(world_time).width);
