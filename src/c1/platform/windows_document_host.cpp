@@ -6814,6 +6814,12 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                 }
                 creatures1::world::WorldRect bounds{};
                 object->get_bounds(&bounds);
+                // A speech bubble (2 1 2) is placed from the viewport, which
+                // a headless run does not share with another engine's run:
+                // its bounds stay out.
+                if ((object->classifier_base() >> 8) == 0x020102U) {
+                    bounds = {};
+                }
                 const creatures1::world::WorldRect& movement = object->movement_bounds();
                 const std::uint32_t fields[] = {
                     object->classifier_base() >> 8,
