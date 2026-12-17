@@ -6495,6 +6495,8 @@ void write_field_dump(const char* path,
 //   C1_HEADLESS_EVENTS=<file>  births, life stage changes, deaths,
 //                              pregnancies and removals with their tick, and
 //                              the output of the script lines
+//   C1_HEADLESS_SUM=<period>   with EVENTS: every <period> ticks a SUM line
+//                              per creature (age, hash of its chemicals)
 //   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
 //                              that tick as the CAOS console runs a line;
 //                              "hand <x> <y>" in place of CAOS moves the hand
@@ -6653,6 +6655,17 @@ void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
         const bool pregnant = creature->has_child_genome_source();
         const unsigned age = creature->age_in_ticks();
         const unsigned genus = (creature->skeleton().classifier_base() >> 16) & 255;
+        // C1_HEADLESS_SUM=<period>: age and an FNV-1a hash of the 256
+        // chemical concentrations of each creature every <period> ticks.
+        static const long sum_period =
+            std::getenv("C1_HEADLESS_SUM") ? std::atol(std::getenv("C1_HEADLESS_SUM")) : 0;
+        if (sum_period > 0 && tick % sum_period == 0) {
+            std::uint32_t hash = 2166136261U;
+            for (std::uint32_t chemical = 0; chemical < 256; ++chemical) {
+                hash = (hash ^ (creature->chemical_concentration(chemical) & 255U)) * 16777619U;
+            }
+            std::fprintf(g_events, "%ld\tSUM\t%s\tage=%u\tchems=%08x\n", tick, moniker, age, hash);
+        }
         auto found = g_seen.find(creature);
         if (found == g_seen.end() || found->second.moniker != moniker) {
             std::fprintf(g_events, "%ld\t%s\t%s\tgenus=%u\tsex=%u\tstage=%u\tage=%u\n", tick,
