@@ -134,21 +134,49 @@ WindowsCreatureExportHost::selected_creature_for_export() const {
     return &state_;
 }
 
+namespace {
+
+// PromptForExpFilePath @ 0x00417d70, shared by File > Import and File >
+// Export: the filter is string 0xef15 and the title the caller's string
+// (0xef16 import, 0xef17 export), with flags 0x2000e for both.
+// OFN_NOCHANGEDIR keeps the dialog from moving the process's current
+// directory away from the Main Directory that relative paths are resolved
+// against.  A path the original refuses (256 characters or more) brings
+// string 0xef18 and the same dialog again.
+bool prompt_for_exp_file_path(BOOL open, const char* initial_name,
+                              UINT title_id, std::string& path) {
+    CString filter;
+    CString title;
+    // A string missing from the resources leaves the dialog's own filter
+    // (none) or title ("Open", "Save As").
+    filter.LoadString(0xef15);
+    CFileDialog dialog(open, "exp", initial_name,
+                       OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR |
+                           OFN_NONETWORKBUTTON,
+                       filter);
+    if (title.LoadString(title_id)) {
+        dialog.GetOFN().lpstrTitle = title;
+    }
+    while (dialog.DoModal() == IDOK) {
+        const CString chosen = dialog.GetPathName();
+        if (creatures1::application::accept_exp_file_path(
+                std::string_view(chosen.GetString(),
+                                 static_cast<std::size_t>(chosen.GetLength())),
+                path)) {
+            return true;
+        }
+        AfxMessageBox(0xef18);
+    }
+    return false;
+}
+
+} // namespace
+
 bool WindowsCreatureExportHost::prompt_for_export_path(
     std::string& output_path) {
-    // PromptForExpFilePath @ 0x00417d70 passes 0x2000e: OFN_NOCHANGEDIR keeps
-    // the dialog from moving the process's current directory away from the
-    // Main Directory that relative paths are resolved against.
-    CFileDialog dialog(FALSE, "exp", nullptr,
-                       OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_NOCHANGEDIR |
-                           OFN_NONETWORKBUTTON,
-                       "Exported creatures (*.exp)|*.exp|"
-                       "All files (*.*)|*.*||");
-    if (dialog.DoModal() != IDOK) {
-        return false;
-    }
-    output_path = dialog.GetPathName().GetString();
-    return true;
+    // The export caller @ 0x00431d20 starts the dialog at "Creature.exp".
+    return prompt_for_exp_file_path(FALSE, "Creature.exp", 0xef17,
+                                    output_path);
 }
 
 void WindowsCreatureExportHost::log_export_started() {
@@ -438,19 +466,10 @@ private:
 } // namespace
 
 bool WindowsCreatureImportHost::prompt_for_import_path(std::string& path) {
-    // PromptForExpFilePath @ 0x00417d70 passes 0x2000e: OFN_NOCHANGEDIR keeps
-    // the dialog from moving the process's current directory away from the
-    // Main Directory that relative paths are resolved against.
-    CFileDialog dialog(TRUE, "exp", nullptr,
-                       OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR |
-                           OFN_NONETWORKBUTTON,
-                       "Exported creatures (*.exp)|*.exp|"
-                       "All files (*.*)|*.*||");
-    if (dialog.DoModal() != IDOK) {
-        return false;
-    }
-    path = dialog.GetPathName().GetString();
-    return true;
+    // The import caller @ 0x00431fb0 starts the dialog with no name.  A name
+    // that does not exist is accepted, as in the original; the file then
+    // fails to open and nothing is imported.
+    return prompt_for_exp_file_path(TRUE, nullptr, 0xef16, path);
 }
 
 void WindowsCreatureImportHost::log_import_started() {
