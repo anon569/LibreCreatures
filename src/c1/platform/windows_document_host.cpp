@@ -6803,6 +6803,27 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                     }
                     continue;
                 }
+                if (line.caos.compare(0, 5, "type ") == 0) {
+                    // Typed characters, as SFCView::OnCharQueueTextInput
+                    // @00437270 queues them; "\n" in the text is Enter.
+                    int queued = 0;
+                    for (std::size_t i = 5; i < line.caos.size(); ++i) {
+                        char character = line.caos[i];
+                        if (character == '\\' && i + 1 < line.caos.size() &&
+                            line.caos[i + 1] == 'n') {
+                            character = '\r';
+                            ++i;
+                        }
+                        if (enqueue_text_input(character)) {
+                            ++queued;
+                        }
+                    }
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\tTYPE\t%d\n", tick,
+                                     queued);
+                    }
+                    continue;
+                }
                 const std::string output = headless::run_caos(*this, line.caos);
                 if (headless::g_events != nullptr) {
                     std::fprintf(headless::g_events, "%ld\tCAOS\t%s\t%s\n", tick,
