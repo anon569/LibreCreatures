@@ -498,6 +498,23 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/scroll_equivalence.cpp" "$here/native_image.cpp" \
         "$out/scroll_traps_$mode.cpp" $view
 done
+# The status bar's life force, score and clock panes: event_bar.cpp; the
+# original's CString work runs in the install's MFC at run time.  The code
+# under test has no switch, so there is no row build.
+status_bar="$src/ui/event_bar.cpp $src/common/compat.cpp $src/common/lab_trace.cpp \
+            $src/common/static_data.cpp $src/common/logging.cpp"
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    exe="$out/status_bar_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/status_bar_equivalence.cpp" \
+        "$here/native_image.cpp" $status_bar > "$out/status_bar_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/status_bar_$mode.link" "$out/status_bar_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/status_bar_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/status_bar_traps_$mode.cpp" $status_bar
+done
 # The world test's native side: the original's own load and save, through
 # the real MFC; no LC code (LC's side is the game, see run_world.sh).
 $cxx $flags -o "$out/world_roundtrip_native.exe" "$here/world_roundtrip_native.cpp" \

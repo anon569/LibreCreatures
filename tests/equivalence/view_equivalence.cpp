@@ -1,5 +1,5 @@
-// Function-level equivalence: the world view's middle-button drag of CE
-// 10.3 against ui/views.cpp.
+// Function-level equivalence: the world view's middle-button drag and
+// coordinate display of CE 10.3 against ui/views.cpp.
 //
 //   SFCView::OnBeginDragResize @00436ad0 (WM_MBUTTONDOWN) - begin_drag_resize
 //   SFCView @00436b10 (WM_MBUTTONUP)                     - on_mouse_button_release
@@ -7,19 +7,25 @@
 //
 // The original's view is a byte block: the window handle (+0x20), the mouse
 // position (+0x88, +0x8c), the coordinate and classifier display switches
-// (+0x90, +0x91, both off here), the navigation mode (+0x124) and its safe
-// frame count (+0x128), the renderer (+0x14c), the drag flag (+0x158) and
-// the drag reference (+0x15c, +0x160).  The renderer's scroll (00412f30)
+// (+0x90, +0x91; the classifier display is off here), the navigation mode
+// (+0x124) and its safe frame count (+0x128), the renderer (+0x14c) with its
+// viewport origin (+0x4, +0x8), the drag flag (+0x158) and the drag
+// reference (+0x15c, +0x160).  The renderer's scroll (00412f30)
 // and the pointer tool's position update (00427fd0) are recorders; so are
 // the imports SetCapture, ReleaseCapture, CWnd::FromHandle, CWnd::Default,
 // CWnd::GetScrollPos, CWnd::SetScrollPos, InvalidateRect, LoadCursorA and
-// SetCursor.  LC's host records the same calls.  The renderer's scroll may
+// SetCursor.  The coordinate display formats "X: %d  Y: %d" into a CString
+// (constructor, Format and destructor stand in for MFC's, Format through
+// vsnprintf with the original's format string) and hands it to the status
+// bar (0x468d74) with CStatusBar::SetPaneText, a recorder.  LC's host records
+// the same calls.  The renderer's scroll may
 // shorten the deltas (a random limit per case, or none); both sides then
 // go on with the shortened ones.
 //
 // Each case: the small or the infinite world, the world timer running or
 // stopped (0x468d98 is 1 while it is stopped; the view then sets the arrow
-// cursor), a navigation mode (disabled, manual, follow), scroll positions near
+// cursor), the coordinate display on or off, a viewport origin anywhere in
+// the world or near its right edge, a navigation mode (disabled, manual, follow), scroll positions near
 // and past the edges, and sometimes a drag already active with a random
 // reference.  Then 12 random operations: a middle press, a middle release,
 // or a mouse move near the last point with random button flags (the middle
@@ -36,6 +42,7 @@
 #include "common/compat.hpp"
 #include "ui/views.hpp"
 
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -50,12 +57,16 @@ namespace ui = creatures1::ui;
 constexpr std::uint32_t kNativeBeginDrag = 0x00436ad0, kNativeEndDrag = 0x00436b10,
                         kNativeMouseMove = 0x00436b30, kNativeRendererScroll = 0x00412f30,
                         kNativePointerUpdate = 0x00427fd0;
+// Import slots of the coordinate display: CString's constructor, Format and
+// destructor, and CStatusBar::SetPaneText.
+constexpr std::uint32_t kCStringConstruct = 0x00450d1c, kCStringFormat = 0x00450a78,
+                        kCStringDestruct = 0x00450d20, kSetPaneText = 0x00450954;
 constexpr std::uint32_t kTimerStopped = 0x00468d98, kHalfWidth = 0x00466474,
                         kHalfHeight = 0x00466478, kToolbar = 0x00468d9c,
-                        kPointerTool = 0x00467dbc;
+                        kPointerTool = 0x00467dbc, kStatusBar = 0x00468d74;
 constexpr std::size_t kWindow = 0x20, kMouseX = 0x88, kMouseY = 0x8c, kShowCoordinates = 0x90,
                       kShowClassifiers = 0x91, kMode = 0x124, kSafeFrames = 0x128,
-                      kRenderer = 0x14c, kDragActive = 0x158, kReferenceX = 0x15c,
+                      kRenderer = 0x14c, kRendererLeft = 0x4, kRendererTop = 0x8, kDragActive = 0x158, kReferenceX = 0x15c,
                       kReferenceY = 0x160;
 // The renderer fields the original's switch to manual navigation clears.
 constexpr std::size_t kRendererNavigation[] = {0x474, 0x478, 0x47c, 0x480, 0x484, 0x488, 0x48c};
@@ -100,6 +111,8 @@ std::uint8_t g_native_view[0x200];
 std::uint8_t g_native_renderer[0x500];
 std::uint8_t g_native_toolbar[0x40];
 std::uint8_t g_native_pointer[0x40];
+std::uint8_t g_native_status_bar[0x40];
+std::vector<std::string> g_native_strings;  // the CStrings' text
 const auto kViewWindow = reinterpret_cast<void*>(0x1234);
 const auto kToolbarWindow = reinterpret_cast<void*>(0x5678);
 const auto kPreviousCapture = reinterpret_cast<void*>(0x9abc);
@@ -171,12 +184,32 @@ void __attribute__((thiscall)) native_renderer_scroll(void* renderer, int* delta
 void __attribute__((thiscall)) native_pointer_update(void* tool) {
     g_native_calls.push_back(tool == g_native_pointer ? "pointer" : "pointer (other)");
 }
+// A CString is a pointer to its text.
+void* __attribute__((thiscall)) native_cstring_construct(void* self) {
+    *static_cast<const char**>(self) = "";
+    return self;
+}
+void __attribute__((thiscall)) native_cstring_destruct(void*) {}
+void __cdecl native_cstring_format(void* self, const char* format, ...) {
+    char text[256];
+    va_list arguments;
+    va_start(arguments, format);
+    std::vsnprintf(text, sizeof text, format, arguments);
+    va_end(arguments);
+    g_native_strings.emplace_back(text);
+    *static_cast<const char**>(self) = g_native_strings.back().c_str();
+}
+void __attribute__((thiscall)) native_set_pane_text(void* bar, int pane, const char* text, int update) {
+    g_native_calls.push_back(std::string(bar == g_native_status_bar ? "" : "(other) ") + "status " +
+                             std::to_string(pane) + " " + text + (update ? " update" : ""));
+}
 
 // ---- LC's side ----
 class Host final : public ui::SfcViewHost {
 public:
     std::vector<std::string> calls;
     int position[2] = {0, 0};
+    int origin_x = 0, origin_y = 0;
 
     void initialize_view_base() override { unexpected("initialize_view_base"); }
     void load_view_settings(ui::WorldViewSettings&, ui::SfcViewState&) override { unexpected("load"); }
@@ -220,9 +253,12 @@ public:
                         (redraw ? " redraw" : ""));
     }
     void set_default_arrow_cursor() override { calls.push_back("arrow"); }
-    void set_coordinate_status(std::string_view) override { unexpected("set_coordinate_status"); }
-    int viewport_left() const override { return 0; }
-    int viewport_top() const override { return 0; }
+    // C1MainFrame::set_coordinate_status: SetPaneText(0, text), which updates.
+    void set_coordinate_status(std::string_view text) override {
+        calls.push_back("status 0 " + std::string(text) + " update");
+    }
+    int viewport_left() const override { return origin_x; }
+    int viewport_top() const override { return origin_y; }
     std::size_t non_scenery_object_count() const override { return 0; }
     creatures1::objects::Object* non_scenery_object_at(std::size_t) const override { return nullptr; }
     void report_invalid_non_scenery_object_index() const override {}
@@ -313,6 +349,11 @@ int main(int argc, char** argv) {
     }
     image.redirect(kNativeRendererScroll, reinterpret_cast<const void*>(&native_renderer_scroll));
     image.redirect(kNativePointerUpdate, reinterpret_cast<const void*>(&native_pointer_update));
+    *image.at<void**>(kCStringConstruct) = reinterpret_cast<void*>(&native_cstring_construct);
+    *image.at<void**>(kCStringFormat) = reinterpret_cast<void*>(&native_cstring_format);
+    *image.at<void**>(kCStringDestruct) = reinterpret_cast<void*>(&native_cstring_destruct);
+    *image.at<void**>(kSetPaneText) = reinterpret_cast<void*>(&native_set_pane_text);
+    *image.at<void**>(kStatusBar) = g_native_status_bar;
 
     using Handler = void(__attribute__((thiscall)) *)(void*, std::uint32_t, int, int);
     const auto native_begin = image.at<Handler>(kNativeBeginDrag);
@@ -321,7 +362,8 @@ int main(int argc, char** argv) {
 
     Random random{seed};
     long differing = 0, differing_at_row94_move = 0, operations = 0, presses = 0, releases = 0, moves = 0,
-         moves_dragging = 0, moves_without_middle = 0, scrolled = 0, clamped = 0, switched = 0;
+         moves_dragging = 0, moves_without_middle = 0, scrolled = 0, clamped = 0, switched = 0,
+         coordinate_moves = 0, wrapped_moves = 0;
     for (long index = 0; index < cases; ++index) {
         const bool infinite = random.chance(2);
         const int half_width = infinite ? kInfiniteHalfWidth : kSmallHalfWidth;
@@ -333,6 +375,14 @@ int main(int argc, char** argv) {
         const int reference_x = random.range(-50, 900), reference_y = random.range(-50, 500);
         const int start_x = scroll_start(random, half_width), start_y = scroll_start(random, half_height);
         g_scroll_limit = random.chance(3) ? random.range(0, 60) : 0;
+        const bool show_coordinates = random.chance(2);
+        // The renderer keeps its origin inside the world; near the right
+        // edge, the client point can pass it.
+        const int origin_x = random.chance(3) ? random.range(0x20a0 - 900, 0x20a0 - 1)
+                                              : random.range(0, 0x20a0 - 1);
+        const int origin_y = random.range(0, 1200);
+        g_native_strings.clear();
+        g_native_strings.reserve(64);
 
         std::memset(g_native_view, 0, sizeof g_native_view);
         std::memset(g_native_renderer, 0, sizeof g_native_renderer);
@@ -340,9 +390,11 @@ int main(int argc, char** argv) {
         arm_renderer_navigation();
         field<void*>(g_native_view, kWindow) = kViewWindow;
         field<void*>(g_native_toolbar, kWindow) = kToolbarWindow;
-        field<std::uint8_t>(g_native_view, kShowCoordinates) = 0;
+        field<std::uint8_t>(g_native_view, kShowCoordinates) = show_coordinates ? 1 : 0;
         field<std::uint8_t>(g_native_view, kShowClassifiers) = 0;
         field<void*>(g_native_view, kRenderer) = g_native_renderer;
+        field<std::int32_t>(g_native_renderer, kRendererLeft) = origin_x;
+        field<std::int32_t>(g_native_renderer, kRendererTop) = origin_y;
         field<std::uint32_t>(g_native_view, kMode) = mode;
         field<std::uint32_t>(g_native_view, kSafeFrames) = safe_frames;
         field<std::int32_t>(g_native_view, kDragActive) = active ? 1 : 0;
@@ -357,6 +409,7 @@ int main(int argc, char** argv) {
         g_native_position[1] = start_y;
 
         ui::SfcViewState state;
+        state.show_coordinates = show_coordinates;
         state.viewport_navigation_mode = static_cast<ui::ViewportNavigationMode>(mode);
         state.manual_navigation_safe_frame_count = safe_frames;
         state.viewport_navigation_active = active;
@@ -369,6 +422,8 @@ int main(int argc, char** argv) {
         Host host;
         host.position[0] = start_x;
         host.position[1] = start_y;
+        host.origin_x = origin_x;
+        host.origin_y = origin_y;
 
         std::string mismatch;
         int x = random.range(0, 640), y = random.range(0, 360);
@@ -408,6 +463,10 @@ int main(int argc, char** argv) {
                         ++moves_without_middle;
                         row94_move = true;
                     }
+                }
+                if (show_coordinates) {
+                    ++coordinate_moves;
+                    if (origin_x + x >= 0x20a0) ++wrapped_moves;
                 }
                 native_move(g_native_view, flags, x, y);
                 ui::on_mouse_move(state, settings, host, flags, x, y);
@@ -454,9 +513,10 @@ int main(int argc, char** argv) {
         else if (!mismatch.empty()) std::printf("case %ld\n", index);
     }
     std::printf("covered: %ld operations: %ld presses, %ld releases, %ld moves (%ld during a drag, %ld of them "
-                "without the middle button); %ld scrolls (%ld with a scroll limit), %ld switches to manual navigation\n",
-                operations, presses, releases, moves, moves_dragging, moves_without_middle, scrolled, clamped,
-                switched);
+                "without the middle button, %ld with the coordinates shown, %ld of them past the world's right edge); "
+                "%ld scrolls (%ld with a scroll limit), %ld switches to manual navigation\n",
+                operations, presses, releases, moves, moves_dragging, moves_without_middle, coordinate_moves,
+                wrapped_moves, scrolled, clamped, switched);
 #if defined(LC_NATIVE_MODE) && !defined(EQUIVALENCE_EXPECT)
     std::printf("%ld cases: %ld differ -> %s\n", cases, differing, differing == 0 ? "OK" : "FAILED");
     return differing == 0 ? 0 : 1;

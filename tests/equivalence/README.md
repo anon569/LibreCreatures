@@ -813,7 +813,7 @@ the pending input flags must match.
 - Controls: the hotspot at 0x58 or 0x64 on the original's side makes 1,772
   and 1,777 of 3,000 cases differ.
 
-## The world view's middle-button drag (CE 10.3)
+## The world view's middle-button drag and coordinate display (CE 10.3)
 
 | Function | Address | LC |
 | --- | --- | --- |
@@ -825,18 +825,23 @@ the pending input flags must match.
         <CE 10.3 Creatures.exe> <cases> <build-dir>
 
 The original's view is a byte block (window, mouse position, coordinate
-and classifier display off, navigation mode and safe frame count,
-renderer, drag flag and reference). The renderer's scroll (00412f30) and
-the pointer tool's position update (00427fd0) are recorders, and so are
-SetCapture, ReleaseCapture, InvalidateRect, LoadCursorA, SetCursor and
-the MFC imports CWnd::FromHandle, Default, GetScrollPos and SetScrollPos.
-The renderer's scroll may shorten the deltas (a random limit in a third of
-the cases). Each case picks the small or the infinite world, the world
-timer running or stopped, a navigation mode, scroll positions near and
-past the edges, and sometimes a drag already active, then runs 12 random
-middle presses, middle releases and mouse moves with random button flags.
-After each, the calls, the view's fields and the scroll positions must
-match.
+display switch, classifier display off, navigation mode and safe frame
+count, renderer with its viewport origin, drag flag and reference). The
+renderer's scroll (00412f30) and the pointer tool's position update
+(00427fd0) are recorders, and so are SetCapture, ReleaseCapture,
+InvalidateRect, LoadCursorA, SetCursor and the MFC imports
+CWnd::FromHandle, Default, GetScrollPos, SetScrollPos and
+CStatusBar::SetPaneText. The coordinate display's CString (constructor,
+Format, destructor) is a stand-in: Format runs vsnprintf with the
+original's format string. The renderer's scroll may shorten the deltas (a
+random limit in a third of the cases). Each case picks the small or the
+infinite world, the world timer running or stopped, the coordinate display
+on or off, a viewport origin (in a third of the cases within 900 pixels of
+the world's right edge), a navigation mode, scroll positions near and past
+the edges, and sometimes a drag already active, then runs 12 random middle
+presses, middle releases and mouse moves with random button flags. After
+each, the calls (with the status bar's text), the view's fields and the
+scroll positions must match.
 
 First run (2026-12-13): 20,000 cases, 240,000 operations (77,752 moves
 during a drag, 15,566 of them without the middle button; 77,265 scrolls,
@@ -848,6 +853,16 @@ during a drag, 15,566 of them without the middle button; 77,265 scrolls,
 - Controls: with the press point not stored as the first move's reference
   (L42's second half), 1,864 of 2,000 cases differ; with the reference read
   at 0x164 on the original's side, 1,894 of 2,000.
+
+With the coordinate display (2026-12-17): 20,000 cases, 240,000
+operations (156,157 moves, 77,492 of them with the coordinates shown and
+13,609 of those past the world's right edge).
+- LC native: 0 differing cases.
+- LC as shipped: 9,910 differing cases, each first at a move without the
+  middle button during a drag (row 94); the rows build differs on the same
+  cases.
+- Before L54, LC native printed the client point ("X: -48  Y: 11" where
+  the original prints "X: 332  Y: 930"): 9,949 of 20,000 cases differ.
 
 ## The world view's scroll bars and world sizes (CE 10.3)
 
@@ -964,6 +979,38 @@ First run (2026-11-09):
   the same cases as the build with only rows 15 and 43 fixed.
 - Controls: the display name and genome moniker swapped make every case
   differ; the age at 0x83c makes 1,560 of 2,000 differ.
+
+## The status bar: `CEventBar::UpdateStatusPanes` @004168b0 (CE 10.3)
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_status_bar.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir> <install-dir>
+
+The original fills the life force pane (0x0b, only with a creature
+selected), the score (0x0c) and the world clock (0x0d). Each pane is sized
+to its text with GetPaneInfo and SetPaneInfo, then given the text with
+SetPaneText; the three are recorders, and LC's `EventBarStatusApi` records
+the same calls. The original's CStrings are built in the install's real
+MFC (Left, and Format with its format strings "%s%d%%", "%s%ld" and
+"%dh:%02dm"); `CString::LoadString` is a stub with the English templates,
+which LC's side loads too. The client DC, the status bar's font and
+GetTextExtentPoint32A are stubs; the text width depends on every
+character, and LC's measure gives the same. Each case: no creature
+selected, or a live or dead one with a glycogen level (chemical 0x3b,
+edges and random); the score's two counters (small, at the 99999 cap,
+below it, anywhere); the world tick count near minute and hour boundaries,
+near 2^32 or anywhere. The counters stay in the range play reaches (not
+negative, their sum below 2^31): the original adds them in 32 bits and caps
+only above, LC adds them in 64 bits and also holds a negative sum at 0.
+`update_status_panes` has no row switch.
+
+First run (2026-12-17): 20,000 cases (13,406 with a creature selected,
+3,399 of them dead; 8,011 scores at the cap; 5,316 clocks with a one-digit
+minute; 11,779 with ten hours or more).
+- LC native and LC as shipped: 0 differing cases.
+- Before L53 and L55: 7,809 cases differ. With only L53 fixed, the 3,399
+  dead creatures ("DEATH" where the original shows "Life Force: 0%"); with
+  only L55 fixed, the 5,316 one-digit minutes ("0h:7m" where the original
+  shows "0h:07m").
 
 ## The runtime reset: `Creature::InitializeRuntimeState` @00408520 (CE 10.3)
 
