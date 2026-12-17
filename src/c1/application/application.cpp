@@ -337,6 +337,28 @@ void trigger_selected_creature_script_event(
         true);
 }
 
+bool accept_exp_file_path(std::string_view chosen, std::string& path) {
+    if (chosen.size() > kMaximumExpFilePathLength) {
+        return false;
+    }
+    // The original reverses the path, keeps everything up to and including
+    // the first '.', skips the spaces that follow it and keeps the rest, then
+    // reverses it back.
+    const std::size_t dot = chosen.rfind('.');
+    std::string_view head = chosen;
+    std::string_view tail;
+    if (dot != std::string_view::npos) {
+        head = chosen.substr(0, dot);
+        tail = chosen.substr(dot);
+    }
+    while (!head.empty() && head.back() == ' ') {
+        head.remove_suffix(1);
+    }
+    path.assign(head);
+    path.append(tail);
+    return true;
+}
+
 void import_creature(CreatureImportHost& host) {
     std::string path;
     if (!host.prompt_for_import_path(path)) {
