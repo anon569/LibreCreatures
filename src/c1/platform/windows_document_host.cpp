@@ -6690,6 +6690,10 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         // ambient sound and take no random number for one; muted, ours do
         // the same.
         semantic_document_->mute_setting = true;
+        // An ordinary open makes the resource hosts in initialize_game_palette.
+        // A world loaded with creatures made them for the creatures' sprites;
+        // one without creatures had none when its first egg hatched.
+        ensure_resource_hosts();
         headless::g_crash_path = std::string(CStringA(out_path).GetString()) + ".crash.txt";
         ::AddVectoredExceptionHandler(1, headless::report_page_fault);
         if (const char* repair = std::getenv("C1_HEADLESS_REPAIR");
