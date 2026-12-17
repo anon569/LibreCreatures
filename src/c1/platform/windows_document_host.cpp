@@ -6783,6 +6783,73 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                 remove_world_object(index);
             }
         };
+        // With C1_HEADLESS_SUM=<period>: one OBJ line per period for every
+        // world object that is not a creature: the count and the sum of an
+        // FNV-1a hash per object over its classifier, movement bounds, object
+        // variables, timer period and countdown, its bounds and whether it
+        // has a bounds reference.  The sum does not depend on the list order.
+        // C1_HEADLESS_OBJDUMP=<from>:<to>: an OBJD line per object.
+        const auto object_digest = [this](long tick) {
+            static const long period =
+                std::getenv("C1_HEADLESS_SUM") ? std::atol(std::getenv("C1_HEADLESS_SUM")) : 0;
+            static long dump_from = -1;
+            static long dump_to = -1;
+            static bool parsed = false;
+            if (!parsed) {
+                parsed = true;
+                if (const char* range = std::getenv("C1_HEADLESS_OBJDUMP")) {
+                    std::sscanf(range, "%ld:%ld", &dump_from, &dump_to);
+                }
+            }
+            if (period <= 0 || headless::g_events == nullptr || tick % period != 0 ||
+                world_runtime_ == nullptr) {
+                return;
+            }
+            std::uint32_t total = 0;
+            int counted = 0;
+            for (std::size_t index = 0; index < world_runtime_->world_object_count(); ++index) {
+                const creatures1::objects::Object* object = world_runtime_->world_object_at(index);
+                if (object == nullptr || (object->classifier_base() >> 24) == 4) {
+                    continue;
+                }
+                creatures1::world::WorldRect bounds{};
+                object->get_bounds(&bounds);
+                const creatures1::world::WorldRect& movement = object->movement_bounds();
+                const std::uint32_t fields[] = {
+                    object->classifier_base() >> 8,
+                    static_cast<std::uint32_t>(movement.min_x),
+                    static_cast<std::uint32_t>(movement.min_y),
+                    static_cast<std::uint32_t>(movement.max_x),
+                    static_cast<std::uint32_t>(movement.max_y),
+                    object->object_variable(0),
+                    object->object_variable(1),
+                    object->object_variable(2),
+                    static_cast<std::uint32_t>(
+                        creatures1::objects::ObjectFieldDump::timer_period(*object)),
+                    static_cast<std::uint32_t>(object->timer_countdown_for_script()),
+                    static_cast<std::uint32_t>(bounds.min_x),
+                    static_cast<std::uint32_t>(bounds.min_y),
+                    static_cast<std::uint32_t>(bounds.max_x),
+                    static_cast<std::uint32_t>(bounds.max_y),
+                    object->bounds_reference_object() != nullptr ? 1U : 0U};
+                std::uint32_t hash = 2166136261U;
+                for (const std::uint32_t field : fields) {
+                    for (int byte = 0; byte < 4; ++byte) {
+                        hash = (hash ^ ((field >> (8 * byte)) & 255U)) * 16777619U;
+                    }
+                }
+                total += hash;
+                ++counted;
+                if (tick >= dump_from && tick <= dump_to) {
+                    std::fprintf(headless::g_events, "%ld\tOBJD", tick);
+                    for (const std::uint32_t field : fields) {
+                        std::fprintf(headless::g_events, "\t%d", static_cast<int>(field));
+                    }
+                    std::fprintf(headless::g_events, "\n");
+                }
+            }
+            std::fprintf(headless::g_events, "%ld\tOBJ\tn=%d\thash=%08x\n", tick, counted, total);
+        };
         if (sweep > 0) {
             semantic_document_->autosave_blocked = true;
         }
@@ -6832,6 +6899,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             }
             update_world_tick();
             if (headless::g_events != nullptr) {
+                object_digest(tick + 1);
                 headless::scan_creatures(*this, tick + 1, false);
             }
             if (sweep > 0 && tick % sweep == sweep - 1) {
