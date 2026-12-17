@@ -86,7 +86,6 @@ public:
     virtual void focus_command_input() = 0;
 
     virtual std::string command_input_text() const = 0;
-    virtual void echo_submitted_command(std::string_view command) = 0;
     virtual CaosExecutionResult execute_command(std::string_view command) = 0;
 
     virtual void set_control_text(CaosControl control, std::string_view text) = 0;
