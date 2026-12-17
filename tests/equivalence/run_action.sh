@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the action selection equivalence test (Creature::UpdateActionSelection with SetAction) against an
+# Runs the action selection equivalence test (Creature::UpdateActionSelection with SetAction, and the CAOS command done) against an
 # original Creatures.exe (only read), with brains grown from the given
 # genomes, and attributes LC's differences to docs/original-bugs.md rows.
 #
@@ -16,11 +16,12 @@ for g in "$@"; do genomes="$genomes $(winepath -w "$g")"; done
 status=0
 wine "$out/action_equivalence_native.exe" "$winexe" $genomes -cases "$cases" \
     > "$out/action-native.txt" || status=1
-tail -2 "$out/action-native.txt"
+tail -3 "$out/action-native.txt"
+# `done` has no switch: it must match in every build (the exe fails if not).
 for build in fixed row11; do
     wine "$out/action_equivalence_$build.exe" "$winexe" $genomes -cases "$cases" \
-        > "$out/action-$build.txt"
-    tail -1 "$out/action-$build.txt" | sed "s/^/$build: /"
+        > "$out/action-$build.txt" || status=1
+    tail -2 "$out/action-$build.txt" | sed "s/^/$build: /"
 done
 # The native build matches on every case, so each difference of LC as
 # shipped comes from a switch in update_action_selection and set_action; row 11 is the only one.
