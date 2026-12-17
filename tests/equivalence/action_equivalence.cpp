@@ -83,7 +83,8 @@ constexpr std::size_t kDreamCountdown = 0x2cbc;
 constexpr std::size_t kBrainSize = 0x800, kLobe6Neurons = 0x554, kLobe6Count = 0x55c;
 constexpr std::size_t kNeuronSize = 16, kFiring = 2, kActivation = 3;
 // A native object: classifier at +4; "live" for SetAction's event when its
-// +0x134 (timer period) is not -1.
+// +0x134 (the third creature event value of a vehicle, 0x12c + 2 * 4) is
+// not -1.
 constexpr std::size_t kObjectSize = 0x200, kObjectTimer = 0x134;
 
 using NativeUpdate = void(__attribute__((thiscall)) *)(void* creature);
