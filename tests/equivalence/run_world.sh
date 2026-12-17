@@ -23,7 +23,8 @@
 # field that the load puts in the wrong place and the save puts back; this
 # can.
 #
-# The install's Images, Body Data, Palettes, Genetics and Sounds folders, the
+# The install's Images, Body Data, Palettes, Genetics and Sounds folders, its
+# voice files (*.vce), the
 # Genetics and Images folders beside the world (its creatures' genomes and
 # sprites), and the world are copied into a new scratch root under the build
 # directory; nothing in the install or the world's folder is written.
@@ -67,6 +68,11 @@ root=$out/world
 rm -rf "$root"
 mkdir -p "$root"
 for d in Images "Body Data" Palettes Genetics Sounds; do cp -r "$install/$d" "$root/"; done
+# A creature that is born loads its voice (female.vce, male.vce, grendel.vce)
+# from the main directory; without the file the original throws and stops.
+for f in "$install"/*.[vV][cC][eE]; do
+    if [ -f "$f" ]; then cp "$f" "$root/"; fi
+done
 world_dir=$(dirname "$world")
 for d in Genetics Images; do
     if [ -d "$world_dir/$d" ]; then cp -r "$world_dir/$d/." "$root/$d/"; fi
