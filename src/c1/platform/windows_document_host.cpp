@@ -6784,7 +6784,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             }
         };
         // With C1_HEADLESS_SUM=<period>: one OBJ line per period for every
-        // world object that is not a creature: the count and the sum of an
+        // registered object that is not a creature: the count and the sum of an
         // FNV-1a hash per object over its classifier, movement bounds, object
         // variables, timer period and countdown, its bounds and whether it
         // has a bounds reference.  The sum does not depend on the list order.
@@ -6807,8 +6807,8 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             }
             std::uint32_t total = 0;
             int counted = 0;
-            for (std::size_t index = 0; index < world_runtime_->world_object_count(); ++index) {
-                const creatures1::objects::Object* object = world_runtime_->world_object_at(index);
+            for (std::size_t index = 0; index < world_runtime_->object_count(); ++index) {
+                const creatures1::objects::Object* object = world_runtime_->object_at(index);
                 if (object == nullptr || (object->classifier_base() >> 24) == 4) {
                     continue;
                 }
