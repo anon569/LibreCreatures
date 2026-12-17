@@ -3594,7 +3594,10 @@ MacroControlFlowResult Macro::execute_control_flow_command(
         if (!count.has_value()) {
             return MacroControlFlowResult::execution_terminated;
         }
-        if (*count <= 1) {
+        // Native `repe` (0041e764..0041e769) decrements the count and loops
+        // only while the result is above zero as a signed value, so a zero
+        // or negative `reps` count runs the body once.
+        if (static_cast<std::int32_t>(*count) <= 1) {
             if (!pop_value().has_value()) {
                 return MacroControlFlowResult::execution_terminated;
             }
