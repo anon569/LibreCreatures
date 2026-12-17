@@ -1,7 +1,8 @@
 // The status bar's right-hand panes (CEventBar::UpdateStatusPanes
 // @ 004168b0): the selected creature's life force (pane 0x0b), the score
 // (0x0c) and the world clock (0x0d, "%dh:%02dm" @ 0045572c).  Each pane is
-// sized to its text, then given the text.
+// sized to its text, then given the text.  A dead creature's life force is
+// 0%, with the live label.
 
 #include "ui/event_bar.hpp"
 
@@ -111,11 +112,25 @@ void test_panes() {
     assert(alive.text[0x0b] == "Life Force: 1%");
 }
 
+// A dead creature: 0% whatever its glycogen, with the same label.
+void test_dead_creature() {
+    Status status;
+    status.creature = true;
+    status.dead = true;
+    for (const int glycogen : {0, 128, 255}) {
+        status.glycogen = static_cast<std::uint8_t>(glycogen);
+        ui::EventBar().update_status_panes(status);
+        assert(status.text[0x0b] == "Life Force: 0%");
+        assert(status.width[0x0b] == 14 * 7);
+    }
+}
+
 }  // namespace
 
 int main() {
     test_clock();
     test_panes();
+    test_dead_creature();
     std::puts("c1_event_bar_status_test: ok");
     return 0;
 }
