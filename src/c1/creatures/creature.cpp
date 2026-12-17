@@ -4,8 +4,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <iterator>
 #include <limits>
 
@@ -3029,6 +3031,11 @@ bool Creature::can_perceive(const objects::Object& target,
     return std::abs(target_center_x - foot_x) < 500;
 }
 
+namespace {
+void stim_log(std::uint32_t age, const char* kind, unsigned stimulus,
+              std::uint32_t own, std::uint32_t source, unsigned slot, int x, int y);
+} // namespace
+
 void Creature::update_perception(
     const CreaturePerceptionHost& world,
     const StimulusSourceHost& source_host,
@@ -3085,6 +3092,9 @@ void Creature::update_perception(
         }
         record.world_x = current_x;
         record.world_y = source_host.sound_source_y(*record.target);
+        stim_log(age_in_ticks(), "loop", 0, skeleton_.classifier_base(),
+                 record.target->classifier_base(), static_cast<unsigned>(index),
+                 record.world_x, record.world_y);
     }
 
     // Every non-scenery object is offered to the fixed attention-slot table.
@@ -3295,6 +3305,33 @@ namespace {
 std::uint8_t g_built_in_stimulus = 0xff;
 } // namespace
 
+namespace {
+// Debug only: C1_HEADLESS_STIMLOG=<file>|<from age>|<to age>.
+void stim_log(std::uint32_t age, const char* kind, unsigned stimulus,
+              std::uint32_t own, std::uint32_t source, unsigned slot, int x, int y) {
+    static std::FILE* file = nullptr;
+    static std::uint32_t from = 0, to = 0;
+    static bool ready = false;
+    if (!ready) {
+        ready = true;
+        if (const char* setting = std::getenv("C1_HEADLESS_STIMLOG")) {
+            std::string text(setting);
+            const std::size_t a = text.find('|'), b = text.rfind('|');
+            if (a != std::string::npos && b != a) {
+                from = static_cast<std::uint32_t>(std::strtoul(text.c_str() + a + 1, nullptr, 10));
+                to = static_cast<std::uint32_t>(std::strtoul(text.c_str() + b + 1, nullptr, 10));
+                file = std::fopen(text.substr(0, a).c_str(), "w");
+            }
+        }
+    }
+    if (file != nullptr && age >= from && age <= to) {
+        std::fprintf(file, "%u\t%s\tstim=%u\tself=%x\tsource=%x\tslot=%u\tx=%d\ty=%d\n",
+                     age, kind, stimulus, own, source, slot, x, y);
+        std::fflush(file);
+    }
+}
+} // namespace
+
 void Creature::apply_stimulus(
     objects::Object* source_object,
     Creature* source_creature,
@@ -3363,6 +3400,10 @@ void Creature::apply_stimulus(
 
     const AttentionClassifier classifier = source_host.classify(*source_object);
     const std::uint32_t attention_index = get_attention_record_index(classifier);
+    stim_log(age_in_ticks(), "stim", g_built_in_stimulus,
+             skeleton_.classifier_base(), source_object->classifier_base(),
+             attention_index, source_host.sound_source_x(*source_object),
+             source_host.sound_source_y(*source_object));
     // LibreCreatures: a source whose kind has no attention slot changes no
     // attention record and feeds no attention input; its chemicals still
     // apply.  See has_attention_record.
