@@ -3459,6 +3459,11 @@ bool C1WindowsDocument::confirm_script_replacement( creatures1::scripting::Scrip
     // up if it was running, and put back as it was afterwards; only Yes
     // replaces.  This used to answer No unconditionally, so re-injecting an
     // updated COB silently kept the old scripts.
+    // Test option C1_HEADLESS_SCRIPT: nobody can answer the box in a headless
+    // run, so the scripted player's answer is Yes.
+    if (std::getenv("C1_HEADLESS_SCRIPT") != nullptr) {
+        return true;
+    }
     CString prompt;
     prompt.Format(
         "A script for the classifier %d %d %d %d already exists in the "
