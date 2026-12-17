@@ -196,12 +196,6 @@ std::string C1CaosConsoleDialog::command_input_text() const {
     return value.GetString();
 }
 
-void C1CaosConsoleDialog::echo_submitted_command(std::string_view command) {
-    std::string line(command);
-    line += "\r\n";
-    creatures1::ui::append_caos_output(*this, line);
-}
-
 creatures1::ui::CaosExecutionResult C1CaosConsoleDialog::execute_command(
     std::string_view command) {
     creatures1::ui::CaosExecutionResult result;

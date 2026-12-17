@@ -254,7 +254,8 @@ void submit_caos_command(CaosConsoleState& state, CaosConsoleHost& host) {
         }
     }
     state.history_selected_index = state.command_history.size();
-    host.echo_submitted_command(state.command_text);
+    // SubmitCommandText 0x0040f1f0 echoes the command with "> %s\r\n" (0x004548cc).
+    append_caos_output(host, "> " + state.command_text + "\r\n");
     execute_caos_command(host, state.command_text);
     state.command_text.clear();
     host.set_control_text(CaosControl::command_input, {});
