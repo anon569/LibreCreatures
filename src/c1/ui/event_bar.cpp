@@ -253,20 +253,19 @@ std::string status_label_prefix(std::string text, std::size_t placeholder) {
 
 void EventBar::update_status_panes(EventBarStatusApi& status) const {
     if (status.selected_creature_exists()) {
-        std::string life_force_text;
-        if (status.selected_creature_is_dead()) {
-            life_force_text = status.load_string(0xef1b);
-        } else {
-            const auto glycogen =
-                static_cast<std::int32_t>(status.selected_creature_glycogen());
-            const std::int32_t percentage = glycogen * 100 / 255;
-            // 0xef1a is a pane-width template ("Life Force: 100%"), not a
-            // format string: UpdateStatusPanes @004168b0 takes Left(len - 4)
-            // to drop the "100%" placeholder and appends the real value.
-            life_force_text = status_label_prefix(status.load_string(0xef1a), 4);
-            life_force_text += std::to_string(percentage);
-            life_force_text += '%';
-        }
+        // UpdateStatusPanes @004168b0 shows a dead creature's life force as
+        // 0%, with the same label as a live one's.
+        const auto glycogen =
+            static_cast<std::int32_t>(status.selected_creature_glycogen());
+        const std::int32_t percentage =
+            status.selected_creature_is_dead() ? 0 : glycogen * 100 / 255;
+        // 0xef1a is a pane-width template ("Life Force: 100%"), not a
+        // format string: UpdateStatusPanes @004168b0 takes Left(len - 4)
+        // to drop the "100%" placeholder and appends the real value.
+        std::string life_force_text =
+            status_label_prefix(status.load_string(0xef1a), 4);
+        life_force_text += std::to_string(percentage);
+        life_force_text += '%';
         status.set_pane_width(0x0b,
                               status.measure_text(life_force_text).width);
         status.set_pane_text(0x0b, life_force_text);
