@@ -528,9 +528,12 @@ public:
         const world::WorldRect& bounds) = 0;
 };
 
+// Native Creature::UpdateDriveThresholdState @00409110 starts the state at 1
+// and writes 0 at the first drive above its lower threshold
+// (00409120..00409148).
 enum class DriveThresholdState : std::uint8_t {
-    all_at_or_below_lower = 0,
-    some_above_lower = 1,
+    some_above_lower = 0,
+    all_at_or_below_lower = 1,
     some_above_upper = 2,
     // LibreCreatures only (row 88): native never makes this state.
     anger_above_upper = 3,
