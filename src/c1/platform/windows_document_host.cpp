@@ -40,6 +40,27 @@
 
 namespace creatures1::platform {
 
+// The world test hook's hand: with C1_HEADLESS_HAND="<x> <y>" or a script
+// line "hand <x> <y>", the pointer's world position is this point and not
+// the mouse.
+namespace {
+bool g_headless_hand_set = false;
+int g_headless_hand_x = 0;
+int g_headless_hand_y = 0;
+bool headless_hand_set() { return g_headless_hand_set; }
+int headless_hand_x() { return g_headless_hand_x; }
+int headless_hand_y() { return g_headless_hand_y; }
+void set_headless_hand(const char* text) {
+    int x = 0;
+    int y = 0;
+    if (text != nullptr && std::sscanf(text, "%d %d", &x, &y) == 2) {
+        g_headless_hand_set = true;
+        g_headless_hand_x = x;
+        g_headless_hand_y = y;
+    }
+}
+} // namespace
+
 namespace {
 
 class WindowsDibOutputFile final : public creatures1::display::DibOutputFile {
@@ -3711,11 +3732,17 @@ int C1WindowsDocument::mouse_client_y() const {
 // updated, so the pointer never moved as far as any of their callers could
 // tell.
 int C1WindowsDocument::mouse_world_x() const {
+    if (headless_hand_set()) {
+        return headless_hand_x();
+    }
     return mouse_client_x() + renderer_viewport_left();
 }
 
 
 int C1WindowsDocument::mouse_world_y() const {
+    if (headless_hand_set()) {
+        return headless_hand_y();
+    }
     return mouse_client_y() + renderer_viewport_top();
 }
 
@@ -6464,7 +6491,11 @@ void write_field_dump(const char* path,
 //                              pregnancies and removals with their tick, and
 //                              the output of the script lines
 //   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
-//                              that tick as the CAOS console runs a line
+//                              that tick as the CAOS console runs a line;
+//                              "hand <x> <y>" in place of CAOS moves the hand
+//   C1_HEADLESS_HAND="<x> <y>" the hand's world position from the start
+//   C1_HEADLESS_PIN=1          (brain/neuron.cpp) fixed neuron addresses for
+//                              native's address-based migration test
 // A page fault writes its address and the return addresses on the stack to
 // <out>.crash.txt and ends the process with code 99.
 namespace headless {
@@ -6700,6 +6731,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             repair != nullptr && repair[0] == '1') {
             repair_world_data();
         }
+        set_headless_hand(std::getenv("C1_HEADLESS_HAND"));
         const char* sweep_text = std::getenv("C1_HEADLESS_SWEEP");
         const long sweep = sweep_text == nullptr ? 0 : std::strtol(sweep_text, nullptr, 10);
         const char* snap = std::getenv("C1_HEADLESS_SNAP");
@@ -6740,6 +6772,14 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                                  (line.period > 0 && tick > line.tick &&
                                   (tick - line.tick) % line.period == 0);
                 if (!due) {
+                    continue;
+                }
+                if (line.caos.compare(0, 5, "hand ") == 0) {
+                    set_headless_hand(line.caos.c_str() + 5);
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\tHAND\t%d %d\n", tick,
+                                     g_headless_hand_x, g_headless_hand_y);
+                    }
                     continue;
                 }
                 const std::string output = headless::run_caos(*this, line.caos);
