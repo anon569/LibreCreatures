@@ -209,6 +209,9 @@
 #ifndef LC_FIX_92
 #define LC_FIX_92 LC_FIX_DEFAULT  // the shower cools
 #endif
+#ifndef LC_FIX_98
+#define LC_FIX_98 LC_FIX_DEFAULT  // laid eggs get their timer
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28
