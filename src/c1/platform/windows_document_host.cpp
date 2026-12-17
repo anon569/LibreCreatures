@@ -21,6 +21,7 @@
 #include "../creatures/load_dump.hpp"
 #include "../creatures/creature_field_dump.hpp"
 #include "../objects/object_field_dump.hpp"
+#include "../objects/stock_object_fixes.hpp"
 #include "../creatures/load_dump_classes.hpp"
 #include "../creatures/load_dump_lc.hpp"
 #include "../brain/lobe_field_dump.hpp"
@@ -798,6 +799,12 @@ void C1WindowsDocument::repair_world_data() {
             // As CAOS `setv attr` sets it.
             object->set_bounds_flags_for_script(object->script_bounds_flags() |
                                                 kInvisibleToCreatures);
+        }
+        // LibreCreatures deviation: the stock lemons draw on plane 0 and
+        // can land out of sight behind scenery when let go of
+        // (original-bugs.md row 97): objects/stock_object_fixes.cpp.
+        if (object != nullptr) {
+            creatures1::objects::repair_stock_lemon_render_plane(*object);
         }
     }
 
