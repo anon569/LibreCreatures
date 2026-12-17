@@ -67,6 +67,7 @@ tests="biochemistry 200000 10000 -
 brain 20000 1000 g
 stimulus 200000 10000 g
 action 200000 10000 g
+drive_state 200000 10000 -
 dream 20000 1000 g
 perception 200000 10000 g
 attention 200000 10000 g
