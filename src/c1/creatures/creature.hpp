@@ -935,6 +935,9 @@ public:
     // concrete object construction remains an application/runtime service;
     // Creature owns the state transition and classifier event choice.
     void set_sleep_indicator(bool enabled, CreatureAttentionHost& host);
+    // The object half of the disable branch alone: Creature::Die releases
+    // the indicator and leaves the asleep flag as it is.
+    void release_sleep_indicator_object(CreatureAttentionHost& host);
 
     // Implements CAOS DONE's motor transition. The active involuntary action
     // is cancelled, the selected decision neuron is cleared when valid, and

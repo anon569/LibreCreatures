@@ -21,15 +21,14 @@ namespace creatures1::platform {
 
 void WindowsCreatureDeathHost::release_sleep_indicator(
     creatures1::creatures::Creature& creature) {
-    // Creature::Die @ 0040dc30 releases the indicator with the same three
-    // steps as the disable branch of SetSleepIndicator: dispatch event 0,
-    // reinitialise the object, clear the stored identity.  Creature already
-    // owns that sequence, so this drives it rather than repeating it.
-    //
-    // The earlier note here said the port never constructs a sleep indicator.
-    // That stopped being true once create_sleep_indicator was bound.
+    // Creature::Die @0040dc30 (0040dc42..0040dc64) releases the indicator
+    // object with the three steps of SetSleepIndicator's disable branch:
+    // dispatch event 0, reinitialise the object, clear the stored identity.
+    // It does not write the asleep flag (+0x11f), so the stimulus of
+    // NotifyDependentsOnRemoval that follows is still skipped for a creature
+    // that dies asleep (ApplyStimulus @0040b8a0 tests the flag at 0040b97f).
     WindowsCreatureAttentionHost attention(document_);
-    creature.set_sleep_indicator(false, attention);
+    creature.release_sleep_indicator_object(attention);
 }
 
 void WindowsCreatureDeathHost::notify_dependents_on_death(
