@@ -91,7 +91,8 @@ constexpr std::size_t lobe_count(int lobe) { return 8 + 200 * lobe + 164; }
 constexpr std::size_t kNeuronSize = 16, kFiring = 2, kActivation = 3, kExcluded = 14;
 constexpr int kLobes[] = {2, 3, 5, 6, 7};
 // A native object: classifier at +4; "live" for SetAction's event when its
-// +0x134 (timer period) is not -1.
+// +0x134 (the third creature event value of a vehicle, 0x12c + 2 * 4) is
+// not -1.
 constexpr std::size_t kObjectSize = 0x200, kObjectTimer = 0x134;
 
 using NativeUpdate = void(__attribute__((thiscall)) *)(void* creature);

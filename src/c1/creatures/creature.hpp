@@ -237,6 +237,9 @@ public:
     virtual ~CreatureAttentionHost() = default;
     virtual objects::Object* create_sleep_indicator(
         Creature& creature, int render_plane) = 0;
+    // Whether SetAction sends the stop event (2) to the vehicle the creature
+    // rides: native tests the vehicle's third creature event value
+    // (+0x134) against -1 (0040b6b9).
     virtual bool action_event_target_is_live(
         const objects::Object& target) const = 0;
     virtual std::uint32_t classifier_base(
