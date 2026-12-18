@@ -484,6 +484,20 @@ for mode in fixed native rows; do
     $cxx $flags $define -o "$exe" "$here/view_equivalence.cpp" "$here/native_image.cpp" \
         "$out/view_traps_$mode.cpp" $view
 done
+# A saved instinct: instinct.cpp; the brain and biochemistry code that the
+# dream step reaches (not under test) is trap stubs.
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    exe="$out/instinct_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/instinct_equivalence.cpp" \
+        "$here/native_image.cpp" "$src/brain/instinct.cpp" > "$out/instinct_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/instinct_$mode.link" "$out/instinct_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/instinct_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/instinct_traps_$mode.cpp" "$src/brain/instinct.cpp"
+done
 # The world test's native side: the original's own load and save, through
 # the real MFC; no LC code (LC's side is the game, see run_world.sh).
 $cxx $flags -o "$out/world_roundtrip_native.exe" "$here/world_roundtrip_native.cpp" \

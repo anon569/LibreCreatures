@@ -57,6 +57,7 @@ dad6):
 | `Creature::ApplyStimulus` | 0040b8a0 | 200,000 (500,153 stimuli) | 0 cases differ | 43,866 cases differ, all from row 9 |
 | `Creature::UpdateActionSelection` with `Creature::SetAction` | 0040c630, 0040b680 | 200,000 (1,068,397 updates) | 0 cases differ | 10,357 cases differ, all from row 11 |
 | `Creature::ProcessDreaming` with `CInstinct::RunDreamStep` | 00409360, 00407370 | 20,000 (767,905 dream steps) | 0 cases differ | 8,250 cases differ, all from rows 2, 4, 5, 6, 50 and 51 |
+| `CInstinct::Serialize`: an instinct saved with its creature | 00407070 | 200,000 (store, load and each side reading the other's bytes) | 0 cases differ | 0 cases differ (no row in this code) |
 | `Creature::UpdatePerception` with `Creature::CanPerceiveObject` | 0040bf10, 00409750 | 200,000 | 0 cases differ | 82,231 cases differ, all from rows 9, 38 and 73 |
 | `Creature::UpdateGoalDirection` with `Creature::ApplyGoalDirection` | 0040ccc0, 0040abc0 | 200,000 | 0 cases differ | 0 cases differ (no row in this code) |
 | Map geometry: `FindNearestMapRoomBoundsAtPoint`, `MapData::FindRoomContainingPoint`, `GetAmbientTemperatureAtPoint`, `Object::UpdateMovementBounds` | 00422d70, 00422df0, 00422e40, 00426470 | 200,000 (6,400,000 points, 1,600,000 objects) | 0 cases differ | 167,929 cases differ, all from row 22 |
