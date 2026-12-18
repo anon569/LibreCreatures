@@ -37,8 +37,10 @@ void advance_bacterium_service_phase(BacteriumServiceHost& host) {
         const std::size_t target_index =
             host.next_random() % creature_count;
         auto& target_bacterium = host.creature_bacterium(target_index);
+        // Native takes the source roll (004332af) before it tests the
+        // target's state (004332c0), so the roll is spent either way.
+        const std::size_t source_index = host.next_random() % 100;
         if (static_cast<std::uint8_t>(target_bacterium.activity_state()) < 2) {
-            const std::size_t source_index = host.next_random() % 100;
             auto& source_bacterium = host.environment_bacterium(source_index);
             source_bacterium.replicate_and_mutate(
                 target_bacterium, host.bacterium_random_source());
