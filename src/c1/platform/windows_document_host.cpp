@@ -1,5 +1,6 @@
 #include "world_in_use.hpp"
 #include "windows_creature_hosts.hpp"
+#include "windows_creature_transfer_host.hpp"
 #include "windows_object_event_host.hpp"
 #include "windows_pointer_tool_host.hpp"
 #include "windows_macro_host.hpp"
@@ -11,6 +12,7 @@
 #include "../brain/brain_recorder.hpp"
 #include "../common/compat.hpp"
 #include "../common/lab_trace.hpp"
+#include "../scripting/macro_holder.hpp"
 #include "../scripting/stock_script_fixes.hpp"
 #include "../scripting/tables.hpp"
 #include "../display/bitmap.hpp"
@@ -32,6 +34,8 @@
 #include "../brain/lobe_field_dump.hpp"
 
 #include <limits>
+#include <map>
+#include <stdexcept>
 #include <optional>
 #include <cstdio>
 #include <algorithm>
@@ -45,6 +49,27 @@
 #include <vector>
 
 namespace creatures1::platform {
+
+// The world test hook's hand: with C1_HEADLESS_HAND="<x> <y>" or a script
+// line "hand <x> <y>", the pointer's world position is this point and not
+// the mouse.
+namespace {
+bool g_headless_hand_set = false;
+int g_headless_hand_x = 0;
+int g_headless_hand_y = 0;
+bool headless_hand_set() { return g_headless_hand_set; }
+int headless_hand_x() { return g_headless_hand_x; }
+int headless_hand_y() { return g_headless_hand_y; }
+void set_headless_hand(const char* text) {
+    int x = 0;
+    int y = 0;
+    if (text != nullptr && std::sscanf(text, "%d %d", &x, &y) == 2) {
+        g_headless_hand_set = true;
+        g_headless_hand_x = x;
+        g_headless_hand_y = y;
+    }
+}
+} // namespace
 
 namespace {
 
@@ -2950,6 +2975,13 @@ bool C1WindowsDocument::sound_manager_available() const {
 }
 
 creatures1::world::ViewportBounds C1WindowsDocument::sound_viewport() const {
+    if (headless_hand_set()) {
+        // A headless scripted run: a 640 x 480 viewport with the hand at
+        // its top left corner, whatever the window shows, so that what is
+        // "on screen" does not depend on the machine.
+        return {headless_hand_x(), headless_hand_y(), headless_hand_x() + 640,
+                headless_hand_y() + 480};
+    }
     if (renderer_ == nullptr) {
         return {0, 0, creatures1::world::kWorldWidth,
                 creatures1::world::kWorldHeight};
@@ -3480,6 +3512,11 @@ bool C1WindowsDocument::confirm_script_replacement( creatures1::scripting::Scrip
     // up if it was running, and put back as it was afterwards; only Yes
     // replaces.  This used to answer No unconditionally, so re-injecting an
     // updated COB silently kept the old scripts.
+    // Test option C1_HEADLESS_SCRIPT: nobody can answer the box in a headless
+    // run, so the scripted player's answer is Yes.
+    if (std::getenv("C1_HEADLESS_SCRIPT") != nullptr) {
+        return true;
+    }
     CString prompt;
     prompt.Format(
         "A script for the classifier %d %d %d %d already exists in the "
@@ -3766,11 +3803,17 @@ int C1WindowsDocument::mouse_client_y() const {
 // updated, so the pointer never moved as far as any of their callers could
 // tell.
 int C1WindowsDocument::mouse_world_x() const {
+    if (headless_hand_set()) {
+        return headless_hand_x();
+    }
     return mouse_client_x() + renderer_viewport_left();
 }
 
 
 int C1WindowsDocument::mouse_world_y() const {
+    if (headless_hand_set()) {
+        return headless_hand_y();
+    }
     return mouse_client_y() + renderer_viewport_top();
 }
 
@@ -4380,20 +4423,32 @@ void C1WindowsDocument::scroll_renderer_viewport(int& delta_x, int& delta_y) {
 }
 
 int C1WindowsDocument::renderer_viewport_left() const {
+    if (headless_hand_set()) {
+        return sound_viewport().left;
+    }
     return renderer_ == nullptr ? 0 : renderer_->viewport_left();
 }
 
 int C1WindowsDocument::renderer_viewport_top() const {
+    if (headless_hand_set()) {
+        return sound_viewport().top;
+    }
     return renderer_ == nullptr ? 0 : renderer_->viewport_top();
 }
 
 int C1WindowsDocument::renderer_viewport_width() const {
+    if (headless_hand_set()) {
+        return sound_viewport().right - sound_viewport().left;
+    }
     return renderer_ == nullptr
                ? 0
                : renderer_->viewport_right() - renderer_->viewport_left();
 }
 
 int C1WindowsDocument::renderer_viewport_height() const {
+    if (headless_hand_set()) {
+        return sound_viewport().bottom - sound_viewport().top;
+    }
     return renderer_ == nullptr
                ? 0
                : renderer_->viewport_bottom() - renderer_->viewport_top();
@@ -7451,6 +7506,249 @@ void write_field_dump(const char* path,
 
 } // namespace
 
+// Options of the world test hook for long unattended runs, each from the
+// environment and off when unset:
+//   C1_HEADLESS_REPAIR=1       run repair_world_data after the load, as an
+//                              ordinary open does
+//   C1_HEADLESS_SWEEP=<ticks>  every <ticks> ticks do what a save does before
+//                              it writes (free the objects `kill` parked);
+//                              the wall-clock autosave is then off
+//   C1_HEADLESS_SNAP=<prefix>  write <prefix><tick>.sfc after each sweep
+//   C1_HEADLESS_EVENTS=<file>  births, life stage changes, deaths,
+//                              pregnancies and removals with their tick, and
+//                              the output of the script lines
+//   C1_HEADLESS_SUM=<period>   with EVENTS: every <period> ticks a SUM line
+//                              per creature (age, hash of its chemicals,
+//                              down foot position)
+//                              and an OBJ line (count and order-independent
+//                              hash of the objects that are not creatures)
+//   C1_HEADLESS_OBJDUMP=<from>:<to>  with SUM: an OBJD line with the hashed
+//                              fields of each object on those ticks
+//   C1_HEADLESS_OBJ_BUBBLES=1  keep speech bubble bounds in the object hash
+//                              (a bubble is placed from the viewport)
+//   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
+//                              that tick as the CAOS console runs a line, a
+//                              Duplicate Script question answered Yes; in
+//                              place of CAOS: "hand <x> <y>" moves the hand,
+//                              "type <text>" queues typed characters ("\n" =
+//                              Enter), "export <path>" / "import <path>" run
+//                              those menu commands with the file dialog
+//                              answered by the path
+//   C1_HEADLESS_HAND="<x> <y>" the hand's world position from the start; while
+//                              the hand is set, the viewport the game logic
+//                              sees is 640 x 480 with the hand at its top
+//                              left corner
+//   C1_HEADLESS_PIN=1          (brain/neuron.cpp) fixed neuron addresses for
+//                              native's address-based migration test; the
+//                              idle measure of the infection rate reads 0
+//   C1_HEADLESS_SEED=<n>       (windows_application_host.cpp) the random
+//                              seed in place of 1
+// A page fault writes its address and the return addresses on the stack to
+// <out>.crash.txt and ends the process with code 99.
+namespace headless {
+
+std::string g_crash_path;
+long g_tick = 0;
+std::FILE* g_events = nullptr;
+
+LONG WINAPI report_page_fault(EXCEPTION_POINTERS* info) {
+    const EXCEPTION_RECORD* record = info->ExceptionRecord;
+    if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    // Only the game's own code: a system library may probe memory and
+    // handle its own fault.
+    const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleA(nullptr));
+    const auto code = reinterpret_cast<std::uintptr_t>(record->ExceptionAddress);
+    if (code < base || code >= base + 0x1000000) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    std::FILE* file = std::fopen(g_crash_path.c_str(), "w");
+    if (file != nullptr) {
+        std::fprintf(file, "page fault at tick %ld code address %p data address %p module base %p\n",
+                     g_tick, record->ExceptionAddress,
+                     reinterpret_cast<void*>(record->ExceptionInformation[1]),
+                     reinterpret_cast<void*>(base));
+#if defined(_M_IX86)
+        const auto* stack = reinterpret_cast<const std::uintptr_t*>(info->ContextRecord->Esp);
+#else
+        const auto* stack = reinterpret_cast<const std::uintptr_t*>(info->ContextRecord->Rsp);
+#endif
+        MEMORY_BASIC_INFORMATION region{};
+        std::size_t readable = 0;
+        if (::VirtualQuery(stack, &region, sizeof(region)) != 0) {
+            readable = (reinterpret_cast<std::uintptr_t>(region.BaseAddress) + region.RegionSize -
+                        reinterpret_cast<std::uintptr_t>(stack)) / sizeof(std::uintptr_t);
+        }
+        for (std::size_t i = 0; i < readable && i < 2000; ++i) {
+            if (stack[i] >= base + 0x1000 && stack[i] < base + 0x1000000) {
+                std::fprintf(file, "  [sp+%04x] %p\n",
+                             static_cast<unsigned>(i * sizeof(std::uintptr_t)),
+                             reinterpret_cast<void*>(stack[i]));
+            }
+        }
+        std::fclose(file);
+    }
+    ::ExitProcess(99);
+}
+
+struct ScriptLine {
+    long tick = 0;
+    long period = 0;
+    std::string caos;
+};
+
+std::vector<ScriptLine> load_script(const char* path) {
+    std::vector<ScriptLine> lines;
+    std::FILE* file = std::fopen(path, "r");
+    if (file == nullptr) {
+        throw std::runtime_error(std::string("cannot read ") + path);
+    }
+    char text[8192];
+    while (std::fgets(text, sizeof(text), file) != nullptr) {
+        std::string line(text);
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r' || line.back() == ' ')) {
+            line.pop_back();
+        }
+        if (line.empty() || line[0] == '#') {
+            continue;
+        }
+        char* end = nullptr;
+        ScriptLine entry;
+        entry.tick = std::strtol(line.c_str(), &end, 10);
+        if (*end == '+') {
+            entry.period = std::strtol(end + 1, &end, 10);
+        }
+        while (*end == ' ' || *end == '\t') {
+            ++end;
+        }
+        entry.caos = end;
+        lines.push_back(entry);
+    }
+    std::fclose(file);
+    return lines;
+}
+
+std::string one_line(std::string text) {
+    for (char& c : text) {
+        if (c == '\n' || c == '\r' || c == '\t') {
+            c = ' ';
+        }
+    }
+    return text;
+}
+
+// As C1CaosConsoleHost runs a typed line: now, with its output returned.
+std::string run_caos(C1WindowsDocument& document, const std::string& command) {
+    WindowsMacroHost host(document);
+    creatures1::scripting::MacroHolder holder(
+        creatures1::scripting::MacroExecutionMode::execute_to_output, host);
+    creatures1::scripting::Macro* macro = holder.macro();
+    if (macro == nullptr) {
+        return "<no macro>";
+    }
+    macro->load_script_text(command);
+    macro->object_context.script_owner = nullptr;
+    if (creatures1::creatures::Creature* creature = document.selected_creature()) {
+        try {
+            macro->object_context.script_owner = &document.object_for_creature(*creature);
+        } catch (const std::out_of_range&) {
+        }
+    }
+    std::vector<char> output(0x10000, '\0');
+    if (!holder.reset_result_and_invoke_result_entry(output.data(), output.size())) {
+        return "<failed>";
+    }
+    output.back() = '\0';
+    return std::string(output.data());
+}
+
+struct SeenCreature {
+    std::string moniker;
+    unsigned stage = 0;
+    unsigned death = 0;
+    bool pregnant = false;
+    bool live = false;
+};
+std::map<const creatures1::creatures::Creature*, SeenCreature> g_seen;
+
+void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
+    for (auto& entry : g_seen) {
+        entry.second.live = false;
+    }
+    for (std::size_t index = 0; index < document.creature_count(); ++index) {
+        const auto* creature = dynamic_cast<const creatures1::creatures::Creature*>(
+            document.creature_at(index));
+        if (creature == nullptr) {
+            continue;
+        }
+        const std::uint32_t id = creature->skeleton().genome_source_filename;
+        char moniker[5] = {};
+        std::memcpy(moniker, &id, 4);
+        for (char& c : moniker) {
+            if (c != 0 && (c < 32 || c > 126)) {
+                c = '?';
+            }
+        }
+        const unsigned stage = static_cast<unsigned>(creature->genome_life_stage());
+        const unsigned death = creature->death_state();
+        const bool pregnant = creature->has_child_genome_source();
+        const unsigned age = creature->age_in_ticks();
+        const unsigned genus = (creature->skeleton().classifier_base() >> 16) & 255;
+        // C1_HEADLESS_SUM=<period>: age and an FNV-1a hash of the 256
+        // chemical concentrations of each creature every <period> ticks.
+        static const long sum_period =
+            std::getenv("C1_HEADLESS_SUM") ? std::atol(std::getenv("C1_HEADLESS_SUM")) : 0;
+        if (sum_period > 0 && tick % sum_period == 0) {
+            std::uint32_t hash = 2166136261U;
+            for (std::uint32_t chemical = 0; chemical < 256; ++chemical) {
+                hash = (hash ^ (creature->chemical_concentration(chemical) & 255U)) * 16777619U;
+            }
+            std::fprintf(g_events, "%ld\tSUM\t%s\tage=%u\tchems=%08x\tfoot=%d,%d\n", tick, moniker,
+                         age, hash, creature->skeleton().down_foot_x,
+                         creature->skeleton().down_foot_y);
+        }
+        auto found = g_seen.find(creature);
+        if (found == g_seen.end() || found->second.moniker != moniker) {
+            std::fprintf(g_events, "%ld\t%s\t%s\tgenus=%u\tsex=%u\tstage=%u\tage=%u\n", tick,
+                         first ? "HERE" : "BORN", moniker, genus,
+                         static_cast<unsigned>(creature->genome_sex()), stage, age);
+            SeenCreature seen;
+            seen.moniker = moniker;
+            seen.stage = stage;
+            seen.death = death;
+            seen.pregnant = pregnant;
+            seen.live = true;
+            g_seen[creature] = seen;
+            continue;
+        }
+        SeenCreature& seen = found->second;
+        seen.live = true;
+        if (stage != seen.stage) {
+            std::fprintf(g_events, "%ld\tSTAGE\t%s\t%u>%u\tage=%u\n", tick, moniker, seen.stage, stage, age);
+        }
+        if (death != seen.death) {
+            std::fprintf(g_events, "%ld\tDEATH\t%s\t%u>%u\tage=%u\n", tick, moniker, seen.death, death, age);
+        }
+        if (pregnant != seen.pregnant) {
+            std::fprintf(g_events, "%ld\t%s\t%s\tage=%u\n", tick, pregnant ? "PREGNANT" : "LAID", moniker, age);
+        }
+        seen.stage = stage;
+        seen.death = death;
+        seen.pregnant = pregnant;
+    }
+    for (auto it = g_seen.begin(); it != g_seen.end();) {
+        if (!it->second.live) {
+            std::fprintf(g_events, "%ld\tGONE\t%s\n", tick, it->second.moniker.c_str());
+            it = g_seen.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+} // namespace headless
+
 bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                                                   const CString& out_path,
                                                   long ticks,
@@ -7487,8 +7785,210 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         // which this path skips.  Loading a creature makes them too; a world
         // without creatures had none when its first egg hatched.
         ensure_resource_hosts();
+        headless::g_crash_path = std::string(CStringA(out_path).GetString()) + ".crash.txt";
+        ::AddVectoredExceptionHandler(1, headless::report_page_fault);
+        if (const char* repair = std::getenv("C1_HEADLESS_REPAIR");
+            repair != nullptr && repair[0] == '1') {
+            repair_world_data();
+        }
+        set_headless_hand(std::getenv("C1_HEADLESS_HAND"));
+        const char* sweep_text = std::getenv("C1_HEADLESS_SWEEP");
+        const long sweep = sweep_text == nullptr ? 0 : std::strtol(sweep_text, nullptr, 10);
+        const char* snap = std::getenv("C1_HEADLESS_SNAP");
+        std::vector<headless::ScriptLine> script;
+        if (const char* script_path = std::getenv("C1_HEADLESS_SCRIPT")) {
+            script = headless::load_script(script_path);
+        }
+        if (const char* events = std::getenv("C1_HEADLESS_EVENTS")) {
+            headless::g_events = std::fopen(events, "w");
+            if (headless::g_events == nullptr) {
+                throw std::runtime_error(std::string("cannot write ") + events);
+            }
+            headless::scan_creatures(*this, 0, true);
+        }
+        // Document::save's sweep, without the write.
+        const auto sweep_killed_objects = [this]() {
+            clear_sprite_file_cache();
+            for (std::size_t remaining = world_object_count(); remaining != 0; --remaining) {
+                const std::size_t index = remaining - 1;
+                if (!world_object_can_be_destroyed(index)) {
+                    continue;
+                }
+                if (world_object_is_generated(index)) {
+                    initialize_generated_object_runtime(index);
+                    remove_generated_image(generated_image_filename(index));
+                }
+                destroy_world_object(index);
+                remove_world_object(index);
+            }
+        };
+        // With C1_HEADLESS_SUM=<period>: one OBJ line per period for every
+        // registered object that is not a creature: the count and the sum of an
+        // FNV-1a hash per object over its classifier, movement bounds, object
+        // variables, timer period and countdown, its bounds and whether it
+        // has a bounds reference.  The sum does not depend on the list order.
+        // C1_HEADLESS_OBJDUMP=<from>:<to>: an OBJD line per object.
+        const auto object_digest = [this](long tick) {
+            static const long period =
+                std::getenv("C1_HEADLESS_SUM") ? std::atol(std::getenv("C1_HEADLESS_SUM")) : 0;
+            static long dump_from = -1;
+            static long dump_to = -1;
+            static bool parsed = false;
+            if (!parsed) {
+                parsed = true;
+                if (const char* range = std::getenv("C1_HEADLESS_OBJDUMP")) {
+                    std::sscanf(range, "%ld:%ld", &dump_from, &dump_to);
+                }
+            }
+            if (period <= 0 || headless::g_events == nullptr || tick % period != 0 ||
+                world_runtime_ == nullptr) {
+                return;
+            }
+            std::uint32_t total = 0;
+            int counted = 0;
+            for (std::size_t index = 0; index < world_runtime_->object_count(); ++index) {
+                const creatures1::objects::Object* object = world_runtime_->object_at(index);
+                if (object == nullptr || (object->classifier_base() >> 24) == 4) {
+                    continue;
+                }
+                creatures1::world::WorldRect bounds{};
+                object->get_bounds(&bounds);
+                // A speech bubble (2 1 2) is placed from the viewport: its
+                // bounds stay out unless C1_HEADLESS_OBJ_BUBBLES is set.
+                static const bool bubbles = std::getenv("C1_HEADLESS_OBJ_BUBBLES") != nullptr;
+                if (!bubbles && (object->classifier_base() >> 8) == 0x020102U) {
+                    bounds = {};
+                }
+                const creatures1::world::WorldRect& movement = object->movement_bounds();
+                const std::uint32_t fields[] = {
+                    object->classifier_base() >> 8,
+                    static_cast<std::uint32_t>(movement.min_x),
+                    static_cast<std::uint32_t>(movement.min_y),
+                    static_cast<std::uint32_t>(movement.max_x),
+                    static_cast<std::uint32_t>(movement.max_y),
+                    object->object_variable(0),
+                    object->object_variable(1),
+                    object->object_variable(2),
+                    static_cast<std::uint32_t>(
+                        creatures1::objects::ObjectFieldDump::timer_period(*object)),
+                    static_cast<std::uint32_t>(object->timer_countdown_for_script()),
+                    static_cast<std::uint32_t>(bounds.min_x),
+                    static_cast<std::uint32_t>(bounds.min_y),
+                    static_cast<std::uint32_t>(bounds.max_x),
+                    static_cast<std::uint32_t>(bounds.max_y),
+                    object->bounds_reference_object() != nullptr ? 1U : 0U};
+                std::uint32_t hash = 2166136261U;
+                for (const std::uint32_t field : fields) {
+                    for (int byte = 0; byte < 4; ++byte) {
+                        hash = (hash ^ ((field >> (8 * byte)) & 255U)) * 16777619U;
+                    }
+                }
+                total += hash;
+                ++counted;
+                if (tick >= dump_from && tick <= dump_to) {
+                    std::fprintf(headless::g_events, "%ld\tOBJD", tick);
+                    for (const std::uint32_t field : fields) {
+                        std::fprintf(headless::g_events, "\t%d", static_cast<int>(field));
+                    }
+                    std::fprintf(headless::g_events, "\n");
+                }
+            }
+            std::fprintf(headless::g_events, "%ld\tOBJ\tn=%d\thash=%08x\n", tick, counted, total);
+        };
+        if (sweep > 0) {
+            semantic_document_->autosave_blocked = true;
+        }
         for (long tick = 0; tick < ticks; ++tick) {
+            headless::g_tick = tick;
+            for (const headless::ScriptLine& line : script) {
+                const bool due = tick == line.tick ||
+                                 (line.period > 0 && tick > line.tick &&
+                                  (tick - line.tick) % line.period == 0);
+                if (!due) {
+                    continue;
+                }
+                if (line.caos.compare(0, 5, "hand ") == 0) {
+                    set_headless_hand(line.caos.c_str() + 5);
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\tHAND\t%d %d\n", tick,
+                                     g_headless_hand_x, g_headless_hand_y);
+                    }
+                    continue;
+                }
+                if (line.caos.compare(0, 5, "type ") == 0) {
+                    // Typed characters, as SFCView::OnCharQueueTextInput
+                    // @00437270 queues them; "\n" in the text is Enter.
+                    int queued = 0;
+                    for (std::size_t i = 5; i < line.caos.size(); ++i) {
+                        char character = line.caos[i];
+                        if (character == '\\' && i + 1 < line.caos.size() &&
+                            line.caos[i + 1] == 'n') {
+                            character = '\r';
+                            ++i;
+                        }
+                        if (enqueue_text_input(character)) {
+                            ++queued;
+                        }
+                    }
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\tTYPE\t%d\n", tick,
+                                     queued);
+                    }
+                    continue;
+                }
+                if (line.caos.compare(0, 7, "export ") == 0 ||
+                    line.caos.compare(0, 7, "import ") == 0) {
+                    // The Export and Import menu commands
+                    // (OnExportCurrentCreature @00431d20, OnImportCreature
+                    // @00431fb0) with the file dialog answered by the path.
+                    const bool exporting = line.caos[0] == 'e';
+                    g_headless_transfer_path = line.caos.substr(7);
+                    if (exporting) {
+                        WindowsCreatureExportHost host(*this);
+                        creatures1::application::export_current_creature(host);
+                    } else {
+                        WindowsCreatureImportHost host(*this);
+                        creatures1::application::import_creature(host);
+                    }
+                    g_headless_transfer_path.clear();
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\t%s\n", tick,
+                                     exporting ? "EXPORT" : "IMPORT");
+                    }
+                    continue;
+                }
+                const std::string output = headless::run_caos(*this, line.caos);
+                if (headless::g_events != nullptr) {
+                    std::fprintf(headless::g_events, "%ld\tCAOS\t%s\t%s\n", tick,
+                                 line.caos.c_str(), headless::one_line(output).c_str());
+                }
+            }
             update_world_tick();
+            if (headless::g_events != nullptr) {
+                object_digest(tick + 1);
+                headless::scan_creatures(*this, tick + 1, false);
+            }
+            if (sweep > 0 && tick % sweep == sweep - 1) {
+                sweep_killed_objects();
+                if (snap != nullptr && tick + 1 < ticks) {
+                    const CString snap_path(
+                        (std::string(snap) + std::to_string(tick + 1) + ".sfc").c_str());
+                    CFile snap_file(snap_path, CFile::modeCreate | CFile::modeWrite |
+                                                   CFile::shareExclusive);
+                    CArchive snap_store(&snap_file, CArchive::store);
+                    snap_store.m_pDocument = this;
+                    Serialize(snap_store);
+                    snap_store.Close();
+                    snap_file.Close();
+                }
+            }
+        }
+        if (sweep > 0 && ticks > 0) {
+            sweep_killed_objects();
+        }
+        if (headless::g_events != nullptr) {
+            std::fclose(headless::g_events);
+            headless::g_events = nullptr;
         }
         CFile out(out_path, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive);
         CArchive store(&out, CArchive::store);

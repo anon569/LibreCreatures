@@ -93,13 +93,27 @@ std::uint32_t original_pointer_value(const LobeNeuron* neuron) {
         reinterpret_cast<std::uintptr_t>(neuron));
 }
 
+// Test option C1_HEADLESS_PIN: the address of a target neuron is taken as
+// 16 * its index in the lobe's array, which is what native has when the
+// array (16-byte neurons) starts on a 64 KiB boundary.  The harness that
+// runs the original pins its arrays there, so both sides make the same
+// address-based decisions.
+bool pinned_neuron_addresses() {
+    static const bool pinned = std::getenv("C1_HEADLESS_PIN") != nullptr;
+    return pinned;
+}
+
 ConnectionSetSignature connection_set_signature(const Dendrite* begin,
-                                                 std::uint8_t count) {
+                                                 std::uint8_t count,
+                                                 const Lobe& target_lobe) {
     std::uint32_t sum = 0;
     std::uint32_t product = 1;
     for (std::uint8_t index = 0; index < count; ++index) {
         const std::uint32_t target =
-            original_pointer_value(begin[index].source);
+            pinned_neuron_addresses() && begin[index].source != nullptr
+                ? static_cast<std::uint32_t>(
+                      16 * (begin[index].source - target_lobe.neuron_storage()))
+                : original_pointer_value(begin[index].source);
         sum += target;
         product *= target;
     }
@@ -225,7 +239,8 @@ void migrate_rule_connections(LobeNeuron& neuron, Brain& owner_brain,
         }
 
         const ConnectionSetSignature candidate_signature =
-            connection_set_signature(connections, old_connection_count);
+            connection_set_signature(connections, old_connection_count,
+                                     mutable_target_lobe);
         bool duplicate = false;
         for (std::uint32_t index = 0;
              index < source_lobe.active_neuron_count(); ++index) {
@@ -251,7 +266,8 @@ void migrate_rule_connections(LobeNeuron& neuron, Brain& owner_brain,
                 rule_index == 0 ? existing->type0_dendrites
                                 : existing->type1_dendrites;
             const ConnectionSetSignature existing_signature =
-                connection_set_signature(existing_connections, existing_count);
+                connection_set_signature(existing_connections, existing_count,
+                                         mutable_target_lobe);
             // Native compares the packed values (original-bugs.md row 5).
             if (!LC_FIX(5)) {
                 if (existing_signature.packed() == candidate_signature.packed()) {

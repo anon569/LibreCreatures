@@ -807,6 +807,12 @@ int WindowsBacteriumServiceHost::smoothed_idle_cycle_index() const {
     // the application has been idle-cycling freely and 1-in-251 while it is
     // busy or the world is crowded, so a constant here would pick the wrong
     // rate forever.
+    // Test option C1_HEADLESS_PIN: the measure depends on the machine's
+    // speed; a pinned run reads it as 0, as a process without OnIdle does.
+    static const bool pinned = std::getenv("C1_HEADLESS_PIN") != nullptr;
+    if (pinned) {
+        return 0;
+    }
     return g_active_app_state == nullptr
                ? 0
                : g_active_app_state->idle_cadence.smoothed_idle_cycle;
