@@ -48,11 +48,16 @@ void WindowsPointerToolRuntimeHost::update_creature_attention(
 void WindowsPointerToolRuntimeHost::queue_pointer_tool_stimulus(
     creatures1::creatures::Creature& source,
     creatures1::ui::PointerTool& tool) {
-    // The recovered stimulus is the pointer tool acting on the creature; the
-    // immediate ring carries it as the standard interaction event.
-    document_.queue_immediate_object_event(
-        tool, document_.object_for_creature(source),
-        creatures1::objects::ObjectEventId::event_4, 0);
+    // PointerTool::HandleQueuedEvent4 @00429620, creature source (0042964e):
+    // the creature's own built-in stimulus 0 record (+0x26f0), with the
+    // pointer as its source, goes into the creature stimulus queue, as for
+    // every other object that refuses a creature's event.  It is not an
+    // object event sent back to the creature.
+    WindowsCreatureFanoutHost fanout(document_);
+    creatures1::objects::QueuedCreatureStimulus stimulus{};
+    if (fanout.copy_built_in_stimulus(source, 0, tool, stimulus)) {
+        document_.queue_creature_stimulus(stimulus);
+    }
 }
 
 void WindowsPointerToolRuntimeHost::set_edit_object(
