@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include "windows_macro_host.hpp"
 #include "windows_shell.hpp"
 
@@ -10,6 +12,11 @@ namespace creatures1::platform {
 // document's existing dynamic object table, which is the same machinery the
 // world save uses.  Genome payloads travel through the GenomeFileStore the
 // document already owns.
+
+// Test option (C1_HEADLESS_SCRIPT "export <path>" / "import <path>" lines):
+// when not empty, the export and import commands take this path instead of
+// asking with the file dialog.
+extern std::string g_headless_transfer_path;
 
 class WindowsCreatureExportHost final
     : public creatures1::application::CreatureExportHost {

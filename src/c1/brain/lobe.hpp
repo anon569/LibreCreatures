@@ -179,6 +179,10 @@ public:
     // brain recorder's events.
     void reset_runtime_activity(const Brain* brain = nullptr);
 
+    // The start of the neuron array, for the unattended test runs that
+    // give native's address-based migration test fixed addresses.
+    const LobeNeuron* neuron_storage() const { return neurons.get(); }
+
 private:
     friend class Brain;
     // The load equivalence test's dump (load_dump_brain.inc) reads private

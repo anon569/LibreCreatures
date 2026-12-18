@@ -109,6 +109,8 @@ private:
 
 } // namespace
 
+std::string g_headless_transfer_path;
+
 bool WindowsCreatureExportHost::selected_creature_exists() const {
     return document_.selected_creature() != nullptr;
 }
@@ -174,6 +176,10 @@ bool prompt_for_exp_file_path(BOOL open, const char* initial_name,
 
 bool WindowsCreatureExportHost::prompt_for_export_path(
     std::string& output_path) {
+    if (!g_headless_transfer_path.empty()) {
+        output_path = g_headless_transfer_path;
+        return true;
+    }
     // The export caller @ 0x00431d20 starts the dialog at "Creature.exp".
     return prompt_for_exp_file_path(FALSE, "Creature.exp", 0xef17,
                                     output_path);
@@ -466,6 +472,10 @@ private:
 } // namespace
 
 bool WindowsCreatureImportHost::prompt_for_import_path(std::string& path) {
+    if (!g_headless_transfer_path.empty()) {
+        path = g_headless_transfer_path;
+        return true;
+    }
     // The import caller @ 0x00431fb0 starts the dialog with no name.  A name
     // that does not exist is accepted, as in the original; the file then
     // fails to open and nothing is imported.
