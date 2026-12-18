@@ -1122,6 +1122,44 @@ changes, 17,650 calls to die.
 - LC native: 0 differing cases.
 - LC as shipped: 0 differing cases. The function has no switch.
 
+## Death: `Creature::Die` @0040dc30 (CE 10.3)
+
+What a creature's death does, in order: the sleep indicator object is
+released (event 0, its initialize slot, the pointer cleared) while the
+asleep byte stays as it is, `NotifyDependentsOnRemoval` @00408420, the dream
+countdown cleared, `PurgeDestroyWhenFinishedMacrosForOwner` @00419d50, event
+0x48 to the creature, 0xff in the death byte, the eyes closed,
+`RebuildCreatureSelectionMenu` @00422250. A creature whose death byte is set
+is left as it is.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_die.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+Each case gives an LC creature and a native Creature-shaped block the same
+death byte (+0x2ccc), asleep byte (+0x11f), sleep indicator object
+(+0x2c14) or none, eyes-open byte (+0x11e) and dream countdown (+0x2cbc).
+The three callees are redirected to recorders and the two vtable slots the
+function calls (+0x88, +0x40) are recorders, so the order of the steps is
+compared with LC's host calls; the recorder of NotifyDependentsOnRemoval
+also notes the asleep byte it sees, which `ApplyStimulus` @0040b8a0 tests
+for the stimulus that callee gives. LC's host releases the indicator through
+`Creature::release_sleep_indicator_object`, as the Windows host does. After
+the call the steps and the five fields must match. The function has no
+switch, so both builds must match on every case.
+
+- Not generated: the selected creature (the branch at 0040dccb closes its
+  eye view and broadcasts the control state) and an open debug console (the
+  log calls).
+
+First run (2026-12-18): 200,000 cases, 25,206 of them creatures already
+dead, 87,414 deaths asleep, 87,558 with a sleep indicator object.
+- LC native and LC as shipped: 0 differing cases.
+- Before the fixes of rows L65 and L67 of docs/our-bugs.md every one of the
+  174,794 deaths differed: the death byte was 1 (L65) in all of them, and
+  in 131,238 the steps differed, because the host released the indicator
+  through `set_sleep_indicator(false)`, which clears the asleep byte first
+  and does nothing for an indicator whose creature is not asleep (L67).
+
 ## Gene expression: `Creature::LoadGenome` @00408960 (CE 10.3)
 
 The creature genes of a genome at one life stage:
