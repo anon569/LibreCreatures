@@ -2,6 +2,7 @@
 #include "../common/compat.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -9,8 +10,35 @@
 #include "../common/lab_trace.hpp"
 #include "../objects/object.hpp"
 
+#ifdef _WIN32
+extern "C" __declspec(dllimport) void* __stdcall GetModuleHandleA(const char*);
+#endif
+
 namespace creatures1::scripting {
 namespace {
+
+// Probe: lists the stack words that point into the program image when a
+// chosen script starts, so the caller chain can be read from the link map.
+void trace_stack_words(const char* label) {
+#ifdef _WIN32
+    volatile std::uintptr_t marker = 0;
+    const std::uintptr_t base =
+        reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
+    const std::uintptr_t* words =
+        reinterpret_cast<const std::uintptr_t*>(&marker);
+    common::lab_trace(common::LabTrace::scheduler, "%s image=%p", label,
+                      reinterpret_cast<void*>(base));
+    for (int index = 0; index < 600; ++index) {
+        const std::uintptr_t value = words[index];
+        if (value >= base + 0x1000 && value < base + 0x800000) {
+            common::lab_trace(common::LabTrace::scheduler, "%s +%d %p", label,
+                              index, reinterpret_cast<void*>(value));
+        }
+    }
+#else
+    (void)label;
+#endif
+}
 
 bool classifier_matches(ScriptClassifier entry, ScriptClassifier query) {
     return entry.family == query.family && entry.genus == query.genus &&
@@ -250,6 +278,11 @@ bool execute_script_for_classifier(objects::Object* script_owner,
                       static_cast<unsigned>(classifier.event),
                       static_cast<void*>(macro->object_context.script_owner),
                       force_restart ? 1 : 0);
+    if (classifier.family == 2 && classifier.genus == 3 &&
+        classifier.species == 13 &&
+        static_cast<unsigned>(classifier.event) == 0) {
+        trace_stack_words("probe");
+    }
     runtime.start_macro_execution(*macro);
     return true;
 }
