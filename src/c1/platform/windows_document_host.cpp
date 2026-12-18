@@ -7752,7 +7752,34 @@ std::string run_caos(C1WindowsDocument& document, const std::string& command) {
         return "<failed>";
     }
     output.back() = '\0';
-    return std::string(output.data());
+    // The callback result is the reply length; its last byte is the NUL that
+    // replaced the final separator.  A binary reply (dde: lobe, gene, cell)
+    // can hold NUL bytes before that, so it is reported in hex.
+    std::size_t length = holder.callback_result();
+    if (length > output.size() - 1) {
+        length = output.size() - 1;
+    }
+    if (length > 0 && output[length - 1] == '\0') {
+        --length;
+    }
+    bool text = true;
+    for (std::size_t i = 0; i < length; ++i) {
+        const unsigned char c = static_cast<unsigned char>(output[i]);
+        if ((c < 0x20 || c >= 0x7f) && c != '\n' && c != '\r' && c != '\t') {
+            text = false;
+            break;
+        }
+    }
+    if (text) {
+        return std::string(output.data(), length);
+    }
+    std::string hex_text("hex:");
+    char hex[4];
+    for (std::size_t i = 0; i < length; ++i) {
+        std::snprintf(hex, sizeof hex, " %02x", static_cast<unsigned char>(output[i]));
+        hex_text += hex;
+    }
+    return hex_text;
 }
 
 struct SeenCreature {
