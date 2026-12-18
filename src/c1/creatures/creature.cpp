@@ -1688,6 +1688,13 @@ void Creature::update_action_selection(
 }
 
 void Creature::set_sleep_indicator(bool enabled, CreatureAttentionHost& host) {
+    common::lab_trace(common::LabTrace::scheduler,
+                      "probe set moniker=%08lx enabled=%d asleep=%d indicator=%p",
+                      static_cast<unsigned long>(
+                          skeleton_.genome_source_filename),
+                      enabled ? 1 : 0,
+                      skeleton_.sleep_indicator_active ? 1 : 0,
+                      static_cast<void*>(sleep_indicator_object_));
     if (enabled == skeleton_.sleep_indicator_active) {
         return;
     }
@@ -2370,6 +2377,12 @@ void Creature::update(CreatureUpdateHost& world,
         }
     }
 
+    common::lab_trace(common::LabTrace::scheduler,
+                      "probe update moniker=%08lx asleep=%d indicator=%p",
+                      static_cast<unsigned long>(
+                          skeleton_.genome_source_filename),
+                      skeleton_.sleep_indicator_active ? 1 : 0,
+                      static_cast<void*>(sleep_indicator_object_));
     if (is_dead()) {
         if (sleep_indicator_object_ != nullptr) {
             objects::Object* indicator = sleep_indicator_object_;
@@ -4472,6 +4485,12 @@ void Creature::serialize(
         // after it, the moment one is not.
         sleep_indicator_object_ = static_cast<objects::Object*>(
             archive.read_object_reference("SimpleObject"));
+        common::lab_trace(common::LabTrace::scheduler,
+                          "probe load moniker=%08lx asleep=%d indicator=%p",
+                          static_cast<unsigned long>(
+                              skeleton_.genome_source_filename),
+                          skeleton_.sleep_indicator_active ? 1 : 0,
+                          static_cast<void*>(sleep_indicator_object_));
         CreatureVoiceArchive voice_archive(archive);
         voice_.serialize(voice_archive);
 
