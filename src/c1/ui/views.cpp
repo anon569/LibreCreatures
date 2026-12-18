@@ -51,8 +51,13 @@ void initialize_view(SfcViewState& state, WorldViewSettings& settings,
     state.sound_plays_when_unfocused = true;
     state.has_focus = true;
 
-    settings.half_width = kInfiniteWorldHalfWidth;
-    settings.half_height = 0x15e;
+    // The original keeps the scroll half-extents in two globals that start
+    // at the small world's 400 x 250 (.data @ 00466474/00466478); only a
+    // privileged session (below, SFCView::SFCView @ 004365bf) or the
+    // View > Infinite scroll handler @ 004374e0 moves them to 0x1050 x 0x4b0.
+    // 700 x 350 is the renderer's default MaxViewSize, not a scroll extent.
+    settings.half_width = kSmallWorldHalfWidth;
+    settings.half_height = kSmallWorldHalfHeight;
     settings.application_privilege_level = application_privilege_level;
     settings.smooth_scrolling_enabled = false;
     host.load_view_settings(settings, state);
@@ -226,26 +231,21 @@ int clamp_scroll_position(int requested, int world_half_extent) {
 void on_horizontal_scroll(SfcViewState& state, WorldViewSettings& settings,
                           SfcViewHost& host, std::uint32_t scroll_command,
                           int thumb_position) {
+    // SFCView::OnHScroll @ 00437320 clamps the request to 0..2 * half_width
+    // in both world sizes; the infinite world's bar stops at its ends like
+    // the small world's.
     const int current_position = host.scroll_position(0);
     set_viewport_navigation_mode(state, host, true);
     const int requested = requested_scroll_position(
         scroll_command, current_position, thumb_position, settings.half_width);
-    const bool infinite = settings.half_width != kSmallWorldHalfWidth;
-    const int clamped = infinite
-                            ? requested
-                            : clamp_scroll_position(requested, settings.half_width);
+    const int clamped = clamp_scroll_position(requested, settings.half_width);
     if (clamped == current_position) {
         return;
     }
     int delta_x = clamped - current_position;
     int delta_y = 0;
     host.scroll_viewport(delta_x, delta_y);
-    int position = current_position + delta_x;
-    if (infinite) {
-        const int range = settings.half_width * 2;
-        position = ((position % range) + range) % range;
-    }
-    host.set_scroll_position(0, position, true);
+    host.set_scroll_position(0, current_position + delta_x, true);
 }
 
 void on_vertical_scroll(SfcViewState& state, WorldViewSettings& settings,

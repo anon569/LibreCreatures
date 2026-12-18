@@ -21,8 +21,8 @@ void C1WindowsView::toggle_camera_tracking() {
 
 creatures1::ui::WorldViewSettings C1WindowsView::scroll_settings() const {
     // neorender: the vertical scroll bar moves the view up to half_height
-    // world pixels either way from where it was last centred -- 350 for a
-    // player, sized for a 1x view about 358 high.  Zoomed in, the view shows
+    // world pixels either way from where it was last centred -- 250 for a
+    // player, the original's small world.  Zoomed in, the view shows
     // fewer world pixels, so that range stops short of the world's top and
     // bottom; widen it to the world height less what is on screen.  At 1x
     // nothing changes.

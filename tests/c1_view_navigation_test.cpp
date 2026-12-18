@@ -377,6 +377,73 @@ void test_move_without_the_button() {
     assert(held.position[0] == 420);
 }
 
+// SFCView::OnHScroll @ 00437320 clamps to 0..2 * half_width in the infinite
+// world too: the bar stops at its ends and does not wrap.
+void test_infinite_world_scroll_bar_stops_at_its_ends() {
+    Host host;
+    ui::SfcViewState state;
+    ui::WorldViewSettings settings = infinite_world();
+    host.position[0] = kInfiniteHalfWidth * 2 - 100;
+    ui::on_horizontal_scroll(state, settings, host, 3, 0);  // SB_PAGEDOWN
+    assert(host.position[0] == kInfiniteHalfWidth * 2);
+    assert(host.scrolls.size() == 1 && host.scrolls.back().delta_x == 100);
+    ui::on_horizontal_scroll(state, settings, host, 1, 0);  // SB_LINEDOWN
+    assert(host.position[0] == kInfiniteHalfWidth * 2);
+    assert(host.scrolls.size() == 1);
+    ui::on_horizontal_scroll(state, settings, host, 7, 0);  // SB_BOTTOM
+    assert(host.position[0] == kInfiniteHalfWidth * 2);
+    ui::on_horizontal_scroll(state, settings, host, 6, 0);  // SB_TOP
+    assert(host.position[0] == 0);
+    ui::on_horizontal_scroll(state, settings, host, 0, 0);  // SB_LINEUP
+    assert(host.position[0] == 0);
+    ui::on_horizontal_scroll(state, settings, host, 5, -40);  // SB_THUMBTRACK
+    assert(host.position[0] == 0);
+    ui::on_horizontal_scroll(state, settings, host, 5, kInfiniteHalfWidth * 2 + 40);
+    assert(host.position[0] == kInfiniteHalfWidth * 2);
+}
+
+// A player's view starts in the small world, as the original's scroll
+// half-extent globals do (400 x 250); only a privileged session or
+// View > Infinite scroll uses the infinite world.  A scroll-bar page is half
+// the half-extent and the small world stops at its edges.
+void test_initial_world_size() {
+    Host host;
+    ui::SfcViewState state;
+    ui::WorldViewSettings settings;
+    ui::initialize_view(state, settings, host, 0);
+    assert(settings.half_width == kSmallHalfWidth);
+    assert(settings.half_height == kSmallHalfHeight);
+
+    host.position[0] = kSmallHalfWidth;
+    host.position[1] = kSmallHalfHeight;
+    ui::on_horizontal_scroll(state, settings, host, 3, 0);  // SB_PAGEDOWN
+    assert(host.position[0] == kSmallHalfWidth + 200);
+    ui::on_horizontal_scroll(state, settings, host, 3, 0);
+    assert(host.position[0] == kSmallHalfWidth * 2);
+    ui::on_horizontal_scroll(state, settings, host, 3, 0);
+    assert(host.position[0] == kSmallHalfWidth * 2);
+    ui::on_horizontal_scroll(state, settings, host, 2, 0);  // SB_PAGEUP
+    assert(host.position[0] == kSmallHalfWidth * 2 - 200);
+    ui::on_vertical_scroll(state, settings, host, 3, 0);
+    assert(host.position[1] == kSmallHalfHeight + 125);
+    ui::on_vertical_scroll(state, settings, host, 3, 0);
+    assert(host.position[1] == kSmallHalfHeight * 2);
+
+    ui::toggle_infinite_scroll_world_size(host, settings);
+    assert(settings.half_width == kInfiniteHalfWidth);
+    assert(settings.half_height == kInfiniteHalfHeight);
+    ui::toggle_infinite_scroll_world_size(host, settings);
+    assert(settings.half_width == kSmallHalfWidth);
+    assert(settings.half_height == kSmallHalfHeight);
+
+    Host privileged_host;
+    ui::SfcViewState privileged_state;
+    ui::WorldViewSettings privileged;
+    ui::initialize_view(privileged_state, privileged, privileged_host, 1);
+    assert(privileged.half_width == kInfiniteHalfWidth);
+    assert(privileged.half_height == kInfiniteHalfHeight);
+}
+
 }  // namespace
 
 int main() {
@@ -385,6 +452,8 @@ int main() {
     test_no_drag_without_the_press();
     test_small_world_edges();
     test_infinite_world_wraps();
+    test_initial_world_size();
+    test_infinite_world_scroll_bar_stops_at_its_ends();
     test_navigation_mode();
 #if defined(LC_COMPAT_RUNTIME)
     creatures1::common::set_compat_fixed(94, false);

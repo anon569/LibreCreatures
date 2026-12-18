@@ -484,6 +484,20 @@ for mode in fixed native rows; do
     $cxx $flags $define -o "$exe" "$here/view_equivalence.cpp" "$here/native_image.cpp" \
         "$out/view_traps_$mode.cpp" $view
 done
+# The world view's scroll bars and world sizes: views.cpp, as above.  No
+# row switches these functions, so there is no rows build.
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    exe="$out/scroll_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/scroll_equivalence.cpp" \
+        "$here/native_image.cpp" $view > "$out/scroll_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/scroll_$mode.link" "$out/scroll_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/scroll_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/scroll_traps_$mode.cpp" $view
+done
 # The world test's native side: the original's own load and save, through
 # the real MFC; no LC code (LC's side is the game, see run_world.sh).
 $cxx $flags -o "$out/world_roundtrip_native.exe" "$here/world_roundtrip_native.cpp" \
