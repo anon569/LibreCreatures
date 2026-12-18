@@ -76,6 +76,11 @@ private:
     bool show_at_startup_ = true;
 };
 
+// The tips file's TipTimeStamp value from the text _ctime64_s gives for its
+// modification time ("Wed Dec 16 18:12:50 2026\n"): the original keeps it
+// with CString::TrimRight, so the trailing white space goes.
+std::string tip_timestamp_from_ctime(std::string_view ctime_text);
+
 void show_startup_tip_dialog(TipDialogPlatform& platform);
 void show_tip_dialog_if_enabled_at_startup(TipDialogPlatform& platform);
 

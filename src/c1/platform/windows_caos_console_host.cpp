@@ -34,6 +34,7 @@ BEGIN_MESSAGE_MAP(C1CaosConsoleDialog, CDialog)
                   &C1CaosConsoleDialog::OnLoad)
     ON_BN_CLICKED(C1CaosConsoleDialog::kAlwaysOnTopCheckBox,
                   &C1CaosConsoleDialog::OnToggleAlwaysOnTop)
+    ON_WM_CLOSE()
     ON_WM_SIZE()
     ON_WM_GETMINMAXINFO()
 END_MESSAGE_MAP()
@@ -193,12 +194,6 @@ std::string C1CaosConsoleDialog::command_input_text() const {
     const_cast<C1CaosConsoleDialog*>(this)->GetDlgItemTextA(kCommandInputEdit,
                                                             value);
     return value.GetString();
-}
-
-void C1CaosConsoleDialog::echo_submitted_command(std::string_view command) {
-    std::string line(command);
-    line += "\r\n";
-    creatures1::ui::append_caos_output(*this, line);
 }
 
 creatures1::ui::CaosExecutionResult C1CaosConsoleDialog::execute_command(
@@ -383,6 +378,28 @@ void C1CaosConsoleDialog::select_all_script_editor_text() {
 
 void C1CaosConsoleDialog::OnSend() {
     creatures1::ui::submit_caos_command(state_, *this);
+}
+
+void C1CaosConsoleDialog::OnOK() {
+    // CAOSConsoleDlg's OnOK (vtable slot 98) is a thunk @ 0x0040f1e0 to
+    // SubmitCommandText @ 0x0040f1f0, the Send button's handler: Enter in the
+    // command line sends the command and the console stays open.
+    creatures1::ui::submit_caos_command(state_, *this);
+}
+
+void C1CaosConsoleDialog::OnCancel() {
+    // CAOSConsoleDlg::ClearCommandInput @ 0x0040f1c0 is its OnCancel (vtable
+    // slot 99): SetWindowText("") on the command line (DDX member +0x128,
+    // control 1036, DoDataExchange @ 0x0040ef00).  Escape clears the command
+    // and the console stays open.
+    creatures1::ui::clear_caos_command_input(*this);
+}
+
+void C1CaosConsoleDialog::OnClose() {
+    // The WM_CLOSE entry of the console's message map (@ 0x0040f1b0) calls
+    // DestroyWindow, as Ctrl+Shift+C from inside the console does.  Without
+    // it, the dialog's default close goes through OnCancel above.
+    DestroyWindow();
 }
 
 void C1CaosConsoleDialog::OnClear() {

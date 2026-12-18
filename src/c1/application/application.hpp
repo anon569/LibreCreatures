@@ -282,6 +282,15 @@ public:
         creatures1::creatures::Creature& creature) = 0;
 };
 
+// PromptForExpFilePath @ 0x00417d70 shows the file dialog of File > Import
+// and File > Export (filter string 0xef15, title 0xef16 or 0xef17, flags
+// 0x2000e) and checks the path the dialog returns.  A path of 256 characters
+// or more is refused: the original shows string 0xef18 and the dialog again.
+// Otherwise the spaces just before the last '.' (with no '.', at the end of
+// the path) are dropped.  False when the path is refused.
+constexpr std::size_t kMaximumExpFilePathLength = 255;
+bool accept_exp_file_path(std::string_view chosen, std::string& path);
+
 class CreatureImportHost {
 public:
     virtual ~CreatureImportHost() = default;

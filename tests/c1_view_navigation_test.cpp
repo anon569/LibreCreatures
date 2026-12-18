@@ -6,6 +6,10 @@
 // release ends the drag.  With row 94, a move without the middle button
 // ends the drag too; the runtime build (-DLC_COMPAT_RUNTIME) checks the row
 // both ways, the native build (-DLC_NATIVE_MODE) the original's way.
+//
+// View > Show coordinates (the coordinate branch of SFCView::OnMouseMove,
+// "X: %d  Y: %d" @ 00436b9a) prints world coordinates: the viewport origin
+// plus the client point, with x wrapped once at the world's width.
 
 #include "common/compat.hpp"
 #include "ui/views.hpp"
@@ -35,6 +39,9 @@ public:
     std::vector<Scroll> scrolls;
     std::vector<std::string> calls;
     int pointer_updates = 0;
+    int origin_x = 0;
+    int origin_y = 0;
+    std::vector<std::string> coordinates;
 
     void initialize_view_base() override {}
     void load_view_settings(ui::WorldViewSettings&, ui::SfcViewState&) override {}
@@ -78,9 +85,11 @@ public:
         position[axis] = value;
     }
     void set_default_arrow_cursor() override {}
-    void set_coordinate_status(std::string_view) override {}
-    int viewport_left() const override { return 0; }
-    int viewport_top() const override { return 0; }
+    void set_coordinate_status(std::string_view text) override {
+        coordinates.emplace_back(text);
+    }
+    int viewport_left() const override { return origin_x; }
+    int viewport_top() const override { return origin_y; }
     std::size_t non_scenery_object_count() const override { return 0; }
     creatures1::objects::Object* non_scenery_object_at(std::size_t) const override {
         return nullptr;
@@ -444,9 +453,56 @@ void test_initial_world_size() {
     assert(privileged.half_height == kInfiniteHalfHeight);
 }
 
+void test_coordinate_display() {
+    const ui::WorldViewSettings settings = infinite_world();
+    ui::SfcViewState state;
+    Host host;
+    host.origin_x = 2196;
+    host.origin_y = 463;
+
+    // Off: nothing is printed.
+    move(state, settings, host, 298, 249, 0);
+    assert(host.coordinates.empty());
+
+    state.show_coordinates = true;
+    move(state, settings, host, 298, 249, 0);
+    move(state, settings, host, 0, 0, 0);
+    assert((host.coordinates ==
+            std::vector<std::string>{"X: 2494  Y: 712", "X: 2196  Y: 463"}));
+
+    // x wraps once at the world's width (0x20a0 = 8352): just inside, on,
+    // and past the edge.  y never wraps.
+    host.coordinates.clear();
+    host.origin_x = 8000;
+    host.origin_y = 1100;
+    move(state, settings, host, 351, 0, 0);
+    move(state, settings, host, 352, 0, 0);
+    move(state, settings, host, 353, 300, 0);
+    assert((host.coordinates ==
+            std::vector<std::string>{"X: 8351  Y: 1100", "X: 0  Y: 1100",
+                                     "X: 1  Y: 1400"}));
+
+    // A point left of or above the client area is printed as it comes.
+    host.coordinates.clear();
+    host.origin_x = 0;
+    host.origin_y = 0;
+    move(state, settings, host, -5, -7, 0);
+    assert((host.coordinates == std::vector<std::string>{"X: -5  Y: -7"}));
+
+    // The coordinates are printed during a drag as well.
+    host.coordinates.clear();
+    host.origin_x = 100;
+    host.origin_y = 50;
+    press(state, host, 300, 200);
+    move(state, settings, host, 290, 200);
+    assert((host.coordinates == std::vector<std::string>{"X: 390  Y: 250"}));
+    assert(host.scrolls.size() == 1);
+}
+
 }  // namespace
 
 int main() {
+    test_coordinate_display();
     test_press_and_release();
     test_first_move_starts_from_the_press();
     test_no_drag_without_the_press();

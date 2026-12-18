@@ -1,5 +1,10 @@
 #include "windows_shell.hpp"
 
+#include <sys/stat.h>
+
+#include <cstdio>
+#include <ctime>
+
 namespace creatures1::platform {
 namespace {
 
@@ -60,13 +65,20 @@ std::int32_t C1NativeTipFile::position() const {
 }
 
 std::string C1NativeTipFile::modification_timestamp() const {
-    WIN32_FILE_ATTRIBUTE_DATA attributes{};
-    if (!GetFileAttributesExA(path_.c_str(), GetFileExInfoStandard,
-                              &attributes)) {
-        return "NULL";
+    // CTipDlg::CTipDlg 0x00443620 stores the open file's _fstat64i32
+    // modification time as _ctime64_s text, trimmed on the right, so CE and
+    // LC sharing one registry key agree on it.  On failure _ctime64_s leaves
+    // an empty buffer, which is stored as it is.
+    if (file_ == nullptr) {
+        return {};
     }
-    return std::to_string(attributes.ftLastWriteTime.dwHighDateTime) +
-           ":" + std::to_string(attributes.ftLastWriteTime.dwLowDateTime);
+    struct _stat64i32 status {};
+    char text[26] = {};
+    if (_fstat64i32(_fileno(file_), &status) != 0 ||
+        _ctime64_s(text, sizeof text, &status.st_mtime) != 0) {
+        return {};
+    }
+    return creatures1::ui::tip_timestamp_from_ctime(text);
 }
 
 C1TipDialogPlatform::C1TipDialogPlatform(std::string primary_directory, CWnd* owner) : primary_directory_(std::move(primary_directory)), owner_(owner) {}

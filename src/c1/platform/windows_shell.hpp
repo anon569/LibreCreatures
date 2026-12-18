@@ -2011,7 +2011,6 @@ public:
     void apply_always_on_top(bool enabled) override;
     void focus_command_input() override;
     std::string command_input_text() const override;
-    void echo_submitted_command(std::string_view command) override;
     creatures1::ui::CaosExecutionResult execute_command(
         std::string_view command) override;
     void set_control_text(creatures1::ui::CaosControl control,
@@ -2044,7 +2043,10 @@ protected:
     BOOL OnInitDialog() override;
     BOOL PreTranslateMessage(MSG* message) override;
     void PostNcDestroy() override;
+    void OnOK() override;
+    void OnCancel() override;
     afx_msg void OnSend();
+    afx_msg void OnClose();
     afx_msg void OnClear();
     afx_msg void OnLoad();
     afx_msg void OnToggleAlwaysOnTop();
