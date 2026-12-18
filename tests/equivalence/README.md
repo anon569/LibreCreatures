@@ -1007,6 +1007,37 @@ killed, 11,128 activated), 0 differing (native and as shipped). Controls:
 the thresholds swapped, or the state, input or outputs moved, make 1,091 to
 3,303 of 5,000 cases differ.
 
+## Infection attempt: the world's bacterium phase @00433250 (CE 10.3)
+
+The attempt to infect a creature from the environment's bacteria, phase 1
+of the eight bacterium phases: the roll that lets it go on (1 in 251, or 1
+in 501 while the idle measure is 100 or more and fewer than 25 creatures
+are in the selection list), the target creature, the environment bacterium,
+and the replication into a creature whose bacterium state is below 2.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_infection.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+Each case gives the original's globals (creature list @004704bc and count
+@004704c0, idle measure @00468d90, selection count @004704d4) and LC's host
+the same creature count, bacterium states (creature +0x2cd4), idle measure
+and selection count, and both sides the same rand seed (the MSVC formula,
+one state per side). `Bacterium::ReplicateAndMutate` @00401c70 is
+redirected to a recorder of the source and target; LC's host records the
+same. The rand state after the call, so the number of rolls, and the
+recorded replication must match. In half of the cases the seed is chosen so
+that the first roll passes. The code has no switch, so both builds must
+match on every case.
+
+First run (2026-12-18): 200,000 cases, 20,079 of them worlds with no
+creature, 90,345 attempts past the first roll: 45,257 replications, 45,088
+on a creature already infected.
+- LC native and LC as shipped: 0 differing cases.
+- Before the fix of row L68 of docs/our-bugs.md the 45,088 attempts on a
+  creature already infected differed: the original takes the roll for the
+  environment bacterium (004332af) before it tests the target's state
+  (004332c0), LC took it after, so it was one roll short.
+
 ## The status for kits: `Creature::FormatStatusForExternalQuery` @0040e520 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_status.sh \
