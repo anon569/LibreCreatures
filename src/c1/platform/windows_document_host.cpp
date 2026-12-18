@@ -1,5 +1,6 @@
 #include "world_in_use.hpp"
 #include "windows_creature_hosts.hpp"
+#include "windows_creature_transfer_host.hpp"
 #include "windows_object_event_host.hpp"
 #include "windows_pointer_tool_host.hpp"
 #include "windows_macro_host.hpp"
@@ -6913,6 +6914,27 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                     if (headless::g_events != nullptr) {
                         std::fprintf(headless::g_events, "%ld\tTYPE\t%d\n", tick,
                                      queued);
+                    }
+                    continue;
+                }
+                if (line.caos.compare(0, 7, "export ") == 0 ||
+                    line.caos.compare(0, 7, "import ") == 0) {
+                    // The Export and Import menu commands
+                    // (OnExportCurrentCreature @00431d20, OnImportCreature
+                    // @00431fb0) with the file dialog answered by the path.
+                    const bool exporting = line.caos[0] == 'e';
+                    g_headless_transfer_path = line.caos.substr(7);
+                    if (exporting) {
+                        WindowsCreatureExportHost host(*this);
+                        creatures1::application::export_current_creature(host);
+                    } else {
+                        WindowsCreatureImportHost host(*this);
+                        creatures1::application::import_creature(host);
+                    }
+                    g_headless_transfer_path.clear();
+                    if (headless::g_events != nullptr) {
+                        std::fprintf(headless::g_events, "%ld\t%s\n", tick,
+                                     exporting ? "EXPORT" : "IMPORT");
                     }
                     continue;
                 }

@@ -109,6 +109,8 @@ private:
 
 } // namespace
 
+std::string g_headless_transfer_path;
+
 bool WindowsCreatureExportHost::selected_creature_exists() const {
     return document_.selected_creature() != nullptr;
 }
@@ -136,6 +138,10 @@ WindowsCreatureExportHost::selected_creature_for_export() const {
 
 bool WindowsCreatureExportHost::prompt_for_export_path(
     std::string& output_path) {
+    if (!g_headless_transfer_path.empty()) {
+        output_path = g_headless_transfer_path;
+        return true;
+    }
     // PromptForExpFilePath @ 0x00417d70 passes 0x2000e: OFN_NOCHANGEDIR keeps
     // the dialog from moving the process's current directory away from the
     // Main Directory that relative paths are resolved against.
@@ -438,6 +444,10 @@ private:
 } // namespace
 
 bool WindowsCreatureImportHost::prompt_for_import_path(std::string& path) {
+    if (!g_headless_transfer_path.empty()) {
+        path = g_headless_transfer_path;
+        return true;
+    }
     // PromptForExpFilePath @ 0x00417d70 passes 0x2000e: OFN_NOCHANGEDIR keeps
     // the dialog from moving the process's current directory away from the
     // Main Directory that relative paths are resolved against.
