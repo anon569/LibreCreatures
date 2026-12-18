@@ -217,8 +217,9 @@ public:
     virtual void write_document_state_word_count(std::uint32_t count) = 0;
     virtual std::uint32_t read_document_state_word() = 0;
     virtual void write_document_state_word(std::uint32_t word) = 0;
-    virtual bool viewport_navigation_requires_manual_reset() const = 0;
-    virtual void reset_viewport_navigation_after_load() = 0;
+    // The view leaves Track Creature for manual navigation
+    // (ui::set_viewport_navigation_mode, manual mode requested).
+    virtual void leave_follow_navigation_after_load() = 0;
     virtual void request_viewport_origin(std::int32_t origin_x,
                                          std::int32_t origin_y) = 0;
     virtual void load_default_first_favourite_place_name(

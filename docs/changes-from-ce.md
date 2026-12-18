@@ -200,8 +200,6 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 
 - Deleting a creature deselects it only if it was the selected creature,
   so the player's norn stays selected and its kits stay open.  (row 30)
-- A loaded world with Track Creature on opens on the selected creature,
-  not at the saved origin with a pan down from the sky.
 - Clicking an object on the event bar scrolls to it even with Smooth
   Scrolling on.  (row 68)
 - A middle-button drag of the view ends when the middle button is no
