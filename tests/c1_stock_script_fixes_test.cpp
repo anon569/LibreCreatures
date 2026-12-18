@@ -1,6 +1,6 @@
 // The repairs of the shipped world's scripts
-// (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to 72
-// and 92.
+// (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to 72,
+// 92 and 98.
 // Build: c++ -std=c++20 -I src/c1 -I include
 //            tests/c1_stock_script_fixes_test.cpp
 //            src/c1/scripting/stock_script_fixes.cpp
@@ -217,6 +217,115 @@ void test_changed_scripts_kept() {
             assert(script(other_event) == stock);
         }
     }
+}
+
+// A script's commands, as CAOS reads them: the stock Lay Egg script has
+// "pose 0" after "new: simp"'s operands with no comma before it.
+std::vector<std::string> commands_of(std::string_view text) {
+    std::vector<std::string> commands;
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t comma = (std::min)(text.find(',', start), text.size());
+        std::string command(text.substr(start, comma - start));
+        const std::size_t pose = command.find(" pose ");
+        if (command.rfind("new: ", 0) == 0 && pose != std::string::npos) {
+            commands.push_back(command.substr(0, pose));
+            command.erase(0, pose + 1);
+        }
+        commands.push_back(command);
+        start = comma + 1;
+    }
+    return commands;
+}
+
+// The commands from "new: simp" to the first "mvto", both included.
+std::vector<std::string> egg_setup(const std::vector<std::string>& commands) {
+    auto first = std::find_if(commands.begin(), commands.end(),
+                              [](const std::string& command) {
+                                  return command.rfind("new: simp", 0) == 0;
+                              });
+    auto last = std::find_if(first, commands.end(),
+                             [](const std::string& command) {
+                                 return command.rfind("mvto ", 0) == 0;
+                             });
+    assert(first != commands.end() && last != commands.end());
+    return {first, last + 1};
+}
+
+const StockScriptFix& lay_egg() {
+    const StockScriptFix* fix = fix_for(classifier_of(4, 0, 0, 65));
+    assert(fix != nullptr && fix->row == 98);
+    return *fix;
+}
+
+// Row 98 reorders the Lay Egg script and changes nothing else: the same
+// commands, but between "new: simp" and the "mvto" that places the egg
+// only setv, subv and the egg's "tick 900", so nothing there ends the
+// mother's turn.  The stock text ends a turn at "pose 0" there, and starts
+// the timer only after the "mvto".
+void test_lay_egg_order() {
+    const auto stock = commands_of(lay_egg().stock);
+    const auto fixed = commands_of(lay_egg().fixed);
+    auto stock_sorted = stock;
+    auto fixed_sorted = fixed;
+    std::sort(stock_sorted.begin(), stock_sorted.end());
+    std::sort(fixed_sorted.begin(), fixed_sorted.end());
+    assert(stock_sorted == fixed_sorted);
+    assert(std::count(stock.begin(), stock.end(), "tick 900") == 1);
+    assert(std::count(stock.begin(), stock.end(), "pose 0") == 1);
+
+    const auto only_setup = [](const std::vector<std::string>& setup) {
+        for (std::size_t i = 1; i + 1 < setup.size(); ++i) {
+            const std::string& command = setup[i];
+            if (command.rfind("setv ", 0) != 0 &&
+                command.rfind("subv ", 0) != 0 && command != "tick 900") {
+                return false;
+            }
+        }
+        return true;
+    };
+    const auto stock_setup = egg_setup(stock);
+    const auto fixed_setup = egg_setup(fixed);
+    assert(!only_setup(stock_setup));
+    assert(std::count(stock_setup.begin(), stock_setup.end(), "tick 900") == 0);
+    assert(only_setup(fixed_setup));
+    assert(std::count(fixed_setup.begin(), fixed_setup.end(), "tick 900") == 1);
+    // The new egg's image is the one "new: simp" chose; "pose 0" now
+    // follows the "mvto", still before the script targets the mother again.
+    const auto pose = std::find(fixed.begin(), fixed.end(), "pose 0");
+    const auto mvto = std::find(fixed.begin(), fixed.end(), fixed_setup.back());
+    const auto ownr = std::find(fixed.begin(), fixed.end(), "targ ownr");
+    assert(pose == mvto + 1 && pose < ownr);
+    assert(c1::scripting::kLaidEggTimerTicks == 900);
+}
+
+// Which eggs a load gives their timer (row 98): a laid egg (2 5 2, any
+// object number in the classifier's low byte) at pose 0, never picked up,
+// with no timer and no script running for it.  Anything else is left alone.
+void test_laid_egg_without_timer() {
+    using c1::scripting::laid_egg_without_timer;
+    constexpr std::uint32_t egg = 0x02050200u;
+    assert(laid_egg_without_timer(egg, 0, 0, 0, false));
+    assert(laid_egg_without_timer(egg | 0x7fu, 0, 0, 0, false));
+    // Other eggs and objects: the first egg (2 5 1), the grendel egg
+    // (2 5 6), another genus or family.
+    for (std::uint32_t other : {0x02050100u, 0x02050600u, 0x02040200u,
+                                0x03050200u, 0x04000000u, 0u}) {
+        assert(!laid_egg_without_timer(other, 0, 0, 0, false));
+    }
+    // Grown, picked up (by a creature or the hand), timed, or a script
+    // running for it (its own timer script part way, or a load in the
+    // middle of laying): each sets or keeps its timer itself.
+    for (int pose : {1, 2, 3, 7}) {
+        assert(!laid_egg_without_timer(egg, pose, 0, 0, false));
+    }
+    for (std::uint32_t obv2 : {1u, 2u}) {
+        assert(!laid_egg_without_timer(egg, 0, obv2, 0, false));
+    }
+    for (std::int32_t timer : {1, 100, 900, -1}) {
+        assert(!laid_egg_without_timer(egg, 0, 0, timer, false));
+    }
+    assert(!laid_egg_without_timer(egg, 0, 0, 0, true));
 }
 
 const StockScriptFix& shower() {
@@ -499,6 +608,8 @@ int main(int argc, char** argv) {
     test_rows();
     test_changed_scripts_kept();
     test_shower_dose();
+    test_lay_egg_order();
+    test_laid_egg_without_timer();
     if (argc > 1) {
         test_world_files(argv[1]);
         test_genomes(argv[1]);

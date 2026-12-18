@@ -243,6 +243,16 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   distillery stays in sight instead of landing behind it.  Only a lemon
   on plane 0 is moved; a world saved with the row on keeps the new plane
   after the row is switched off.  (row 97)
+- With LibreFixes row 98 on (it is off by default), a laid egg gets its
+  timer in the same turn that places it: the Lay Egg script starts the
+  timer before its `mvto` and sets the egg's pose after it, if the script
+  is still the shipped text.  An egg the stock script left without a
+  timer (pose 0, never picked up, no timer, no script running) gets the
+  script's 900 ticks when a world loads, and grows and hatches as usual.
+  With row 18 on, the shipped script still ended a turn at the `pose 0`
+  after `new: simp`, with the egg unclassified at the world origin; with
+  row 98 also on, the egg is made, timed and placed in one turn.
+  (row 98)
 
 ### Files and windows
 
