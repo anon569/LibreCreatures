@@ -54,6 +54,10 @@ native_error.doif_bracket_endi: inst,doif 1 eq 2,dde: puts [ending],dde: puts [a
 # --- loops and subroutines
 reps: inst,setv var0 0,reps 5,addv var0 2,repe,dde: putv var0
 reps.nested: inst,setv var0 0,reps 3,reps 4,addv var0 1,repe,repe,dde: putv var0
+reps.one: inst,setv var0 0,setv var1 1,reps var1,addv var0 1,repe,dde: putv var0
+reps.zero: inst,setv var0 0,setv var1 0,reps var1,addv var0 1,repe,dde: putv var0
+reps.negative: inst,setv var0 0,setv var1 -5,reps var1,addv var0 1,repe,dde: putv var0
+reps.nested_zero_negative: inst,setv var0 0,reps 0,reps -3,addv var0 1,repe,repe,dde: putv var0
 loop.untl: inst,setv var0 0,loop,addv var0 3,untl var0 gt 10,dde: putv var0
 gsub: inst,setv var0 1,gsub dubl,gsub dubl,dde: putv var0,stop,subr dubl,mulv var0 2,retn
 gsub.nested: inst,setv var0 1,gsub aaaa,dde: putv var0,stop,subr aaaa,addv var0 10,gsub bbbb,retn,subr bbbb,mulv var0 3,retn
