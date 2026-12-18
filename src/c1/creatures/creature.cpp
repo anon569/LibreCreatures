@@ -1741,9 +1741,17 @@ void Creature::stop_current_involuntary_action() {
     constexpr std::uint32_t kQuiescentAction = 0;
     constexpr std::uint8_t kNoActiveInvoluntaryAction = 0xff;
 
-    // Native DONE stores the signed -1 sentinel in the active involuntary
-    // action byte before touching the selected decision-lobe neuron.
-    active_involuntary_action_index_ = kNoActiveInvoluntaryAction;
+    // Native `done` (the arm at 0041e7cd of Macro::ExecuteInterpreter) does
+    // one of two things.  While an involuntary action plays (the active
+    // index, a signed byte, is 0 or more; 0041e7ee) it only stores the -1
+    // sentinel and leaves the decision lobe and the boost alone, so the
+    // voluntary action the creature was on keeps its neuron.  Otherwise it
+    // clears the selected action's neuron and the boost and leaves the
+    // index as it is.
+    if (static_cast<std::int8_t>(active_involuntary_action_index_) >= 0) {
+        active_involuntary_action_index_ = kNoActiveInvoluntaryAction;
+        return;
+    }
     clear_selected_decision_neuron();
 
     // C1 stores the quiescent action-activation value in the byte adjacent to
