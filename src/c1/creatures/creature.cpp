@@ -2882,6 +2882,12 @@ void Creature::select_walk_gait() {
         best_gait = gait;
         best_level = gait_levels[gait];
     }
+    // LibreCreatures deviation (row 99): the original's test for "has a
+    // target" (0040837e, cmp byte ptr [ebx+0x7f0], 0) reads only the low
+    // byte of the target pointer, so a target whose address ends in 0x00
+    // counts as none and gait 7 is not chosen.  That depends on where the
+    // heap put the object, which cannot be reproduced; this tests the
+    // whole pointer in every build.
     if (skeleton_.motion_link != nullptr &&
         (!LC_FIX(12) ||
          skeleton_.gait_animation_table[kGaitTableEntryCount - 1][0] != '\0') &&
