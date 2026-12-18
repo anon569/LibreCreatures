@@ -2133,9 +2133,10 @@ void WindowsMacroHost::speak_learned_word(
     }
     if (learned_word_index >=
         creatures1::creatures::Creature::kLearnedWordRecordCount) {
-        // Native indexes learned_word_records unchecked and would read past
-        // the fixed 0x50-entry table.  The port refuses and says so rather
-        // than reproducing the overread.
+        // LibreCreatures deviation (original-bugs row 101, a guard): native
+        // indexes learned_word_records unchecked (0041de11) and reads past
+        // the fixed 0x50-entry table.  Refuse instead of reproducing the
+        // overread.
         OutputDebugStringA("'say#' learned-word index out of range\n");
         return;
     }
@@ -2406,6 +2407,10 @@ void WindowsNewObjectHost::create_part(
     // ExecuteNewCommand @ 0041d130 reads Object::gallery_ptr, creates the
     // Entity at the origin, stores the requested offsets in CompoundPart,
     // and extends part_count. Movement applies the offsets later.
+    // LibreCreatures deviation (original-bugs row 102, a guard): native
+    // checks neither the target nor the part index (fault at 0041d7f6 with
+    // no target); a missing or non-compound target, or an index past the
+    // ten part records, makes no part.
     auto* raw_target = macro.object_context.target_object;
     if (raw_target == nullptr || !document_.is_live_object(raw_target) ||
         request.part_index >= creatures1::objects::CompoundObject::kPartCapacity) {
@@ -2477,11 +2482,12 @@ WindowsBlackboardHost::redraw_host() {
 
 namespace {
 
+// LibreCreatures deviation (original-bugs row 100, a guard):
 // ExecuteBlackboardCAOSCommand @ 0041d8a0 admits the macro target when its
-// classifier FAMILY is 3 and then treats it as a Blackboard outright.  The
-// port additionally requires it to really be one: a family-3 object that is
-// not a Blackboard would have the native reading another class's storage as
-// word banks, which is not behaviour worth reproducing.
+// classifier FAMILY is 3 and then treats it as a Blackboard outright, so on
+// any other compound object it reads and writes that object's storage as
+// word records.  Here the target must really be a Blackboard; on a
+// blackboard every command behaves as native.
 creatures1::brain::Blackboard* blackboard_target(
     const creatures1::scripting::Macro& macro, C1WindowsDocument& document) {
     creatures1::objects::Object* target = macro.object_context.target_object;
@@ -3263,6 +3269,11 @@ std::string WindowsMacroHost::render_cell_values(
     // strength -- and prints seven "%d|" fields.  The trailing bar is
     // the sacrificial byte the reply terminator overwrites, so the caller
     // appends this verbatim.
+    //
+    // LibreCreatures deviation (original-bugs row 103, a guard): native
+    // checks none of the three (ExecuteDDECommand @0041bcb0; a lobe past the
+    // brain faults at 0041c5b9, the rest read other memory).  A lobe, neuron
+    // or rule that does not exist answers nothing.
     const std::uint32_t lobe_index = cell;
     const std::uint32_t neuron_index = variable;
     const std::uint32_t rule_index = field;

@@ -149,6 +149,16 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   (rows 20, 58)
 - `evnt` with no object, and a bad value used as an object, no longer crash
   the game.  (rows 19, 21)
+- `bbd:` acts only on a learning computer; on another family-3 object it
+  does nothing.  CE took any compound object for one and wrote into its
+  memory.  (row 100)
+- `say#` with an index of 80 or more says nothing.  CE read past the
+  creature's learned words.  (row 101)
+- `new: part` with no target, a part index of 10 or more, or a target that
+  is not a compound object does nothing.  CE wrote the part where it
+  pointed, and crashed or corrupted the target.  (row 102)
+- `scor` with an index other than 0 to 4 gives 0.  CE read the memory
+  around the score record.  (row 104)
 - A syntax error is written to the debug log and the script carries on.
   CE showed a modal "OK / Cancel" box from inside the running script, and
   Cancel on a script a kit had sent ended the game.  (row 65)
@@ -271,6 +281,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   game no longer waits on it.  (row 64)
 - A snapshot (`dde: pict`, the Owner's Kit photograph) copies the right
   rows.  (row 66)
+- `dde: cell` with a lobe, neuron or rule that does not exist answers
+  nothing.  CE crashed on a lobe past the ninth and summed other memory
+  for the rest.  (row 103)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
 - A kit that cannot be started is reported with its ProgID and the COM
   error code when Windows has no text for the error.  CE said only "No

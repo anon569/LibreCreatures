@@ -61,7 +61,7 @@ Some rows are not switched:
 
 - **Guards** against native crashes, memory corruption or reads past a
   buffer: rows 3, 10, 19, 20, 21, 34, 46, 47, 48, 58, 60, 63, 66, 77, 78, 79, 80,
-  81, 82, 84, 85, 86, 87 and 89.  On
+  81, 82, 84, 85, 86, 87, 89, 100, 101, 102, 103 and 104.  On
   any input where native does not crash or corrupt memory they behave as
   native does; a crash cannot be compared.
 - **Row 25:** native's plane depends on heap addresses, so it cannot be
@@ -147,6 +147,10 @@ files; **test** = seen in a function test that runs the native code
 | 61 | A script that ends is removed by shifting the later scripts down a slot, but the scheduler still steps to the next slot, so the script after it loses its turn that tick and its `wait` runs a tick long. | `SFCDoc::UpdateWorld` @004324e0, `RemoveFromRunningSchedulerAndDestroy` @0041a3e0 | 0d4dcf4 | code, lab |
 | 65 | A syntax error in a script shows a modal box, "Press OK to continue, or Cancel to kill the macro", from inside the running script. Cancel on a script a kit sent through the pipe ends the game: the C runtime aborts while a string is released. | `Macro::ReportSyntaxError` @0041daa0, `MsvcBasicString_Reset` @00406420 | 71431ba, 02dea96 | code, lab |
 | 85 | A saved script cursor between the end of the script text and the script's capacity is kept on load, so the script then runs on from bytes after the text that the load never set. | `Macro::Serialize` @004195f0 | cb549ba | code, test |
+| 100 | `bbd:` treats any object of family 3 as a learning computer, so on another compound object it reads and writes that object's memory as word records. In a lab run `rtar 3 0 0,bbd: word 0 42 [hello]` moved one of Eden's compound objects (3 2 1) far outside the world, and the next save of the world crashed. | `ExecuteBlackboardCAOSCommand` @0041d8a0 | 71431ba | code, lab (CE) |
+| 101 | `say#` does not check its index, so 80 or more reads past a creature's 80 learned words and the creature says whatever text is there (in a lab run, `say# 999` made a speech bubble). | `say#` (ExecuteInterpreter, 0041de11) | 71431ba | code, lab (CE) |
+| 102 | `new: part` checks neither its target nor the part index: with no target it writes near address 0 and crashes, a part index of 10 or more writes past the target's ten part records (`new: part 99` on a compound object crashes), and on a simple object it writes a part record into the simple object's memory. | `ExecuteNewCommand` @0041d130 (fault at 0041d7f6) | 71431ba | code, lab (CE) |
+| 104 | `scor` reads any index from the score record, so an index other than 0 to 4 reads the memory around it: `scor -1` gives the address of the document's virtual table, `scor 5` the next field. | `scor` (rvalue parser @0041a9d0, read at 0041b4ed) | 71431ba | code, lab (CE) |
 
 ### World, objects and vehicles
 
@@ -208,6 +212,7 @@ files; **test** = seen in a function test that runs the native code
 | 74 | A macro that writes no output leaves the kit holding the script it sent instead of an empty reply, so the Observation Kit, polling `getb ovvd` with no creatures in the world, reads its own script as creature data. **Fixed by lisdude in Creatures 1 Community Edition 10.4** ([changelog](https://lisdude.com/Creatures/Community/C1/)); LibreCreatures ports that fix. | `CMacroHolder::ExecuteAndPublishMacroOutput` @00419340 (10.4: @004191f0) | 0ffa948 | code (10.3 and 10.4), lab |
 | 75 | A kit opened from the Tools menu is left to Windows' foreground rules, so on modern Windows it often opens behind the game window. **Fixed by lisdude in Creatures 1 Community Edition 10.4** ([changelog](https://lisdude.com/Creatures/Community/C1/)): the game raises the kit's window itself; LibreCreatures ports that fix. A kit whose window is not yet visible when the launch returns is still not raised, as in 10.4. | `ExecuteEmbeddedKitTool` @004444e0 (10.4: @00444af0, raise @004449b0) | 809243d | code (10.3 and 10.4), lab |
 | 76 | Under Wine the game sends to a kit through its named pipe, and tries three times 50 ms apart, taking a missing pipe to mean the kit has closed. Straight after one message the pipe can be missing for a moment, so the message after a kit starts is lost: clicking a dead creature opens the Funeral Kit, which never hears of the death. The game now waits up to a second for the pipe. | `CPipeDispatchProxy::Invoke` @00449950 (SendToKit) | 6714a65 | code, lab |
+| 103 | `dde: cell` checks none of its lobe, neuron and rule numbers: a lobe past the brain's nine crashes, and a neuron past its lobe or a rule other than 0 or 1 sums whatever memory follows (`dde: cell 0 112 0` on a 112-neuron lobe gives seven zeros). | `ExecuteDDECommand` @0041bcb0 (fault at 0041c5b9) | 71431ba | code, lab (CE) |
 
 ## Kits
 
