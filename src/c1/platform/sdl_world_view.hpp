@@ -108,6 +108,17 @@ private:
         C1WindowsDocument& document, const objects::Entity& entity);
     SDL_Texture* upload(const std::uint8_t* rgba, int width, int height,
                         std::size_t& bytes);
+    // Scene items [first, last) in order, `scale` target pixels per world
+    // pixel; `zoom` picks each image's tier.  Speech-bubble words are drawn
+    // `text_scale` pixels per pixel, centred on the balloon.
+    void draw_scene(C1WindowsDocument& document,
+                    const std::vector<display::SceneItem>& scene,
+                    std::size_t first, std::size_t last,
+                    const world::WorldRect& viewport, float zoom, float scale,
+                    float text_scale);
+    // The off-screen picture a fractional zoom is drawn into, kept while
+    // its size holds; null when the renderer cannot make one that large.
+    SDL_Texture* composition_target(int width, int height);
     void evict_to_budget();
 
     SDL_Window* window_ = nullptr;
@@ -116,6 +127,9 @@ private:
     std::size_t texture_bytes_ = 0;
     std::uint64_t frame_number_ = 0;
     std::vector<std::uint8_t> scratch_rgba_;
+    SDL_Texture* composed_ = nullptr;
+    int composed_width_ = 0;
+    int composed_height_ = 0;
 };
 
 } // namespace creatures1::platform
