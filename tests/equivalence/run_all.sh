@@ -69,6 +69,7 @@ stimulus 200000 10000 g
 action 200000 10000 g
 drive_state 200000 10000 -
 dream 20000 1000 g
+instinct 200000 10000 -
 perception 200000 10000 g
 attention 200000 10000 g
 goal 200000 10000 g
