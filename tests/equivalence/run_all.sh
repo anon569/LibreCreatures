@@ -92,6 +92,7 @@ initialize 500 50 i
 words 50000 2500 -
 heard 50000 2500 g
 life 20000 1000 -
+die 200000 10000 -
 express 20000 1000 g
 biogenes 20000 1000 g
 braingenes 5000 250 g

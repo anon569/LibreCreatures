@@ -401,10 +401,9 @@ std::uint32_t WindowsMacroHost::creature_value(
                    ? 2u
                    : 1u;
     case creatures1::scripting::MacroCreatureValue::death_state:
-        return creature->life_state() ==
-                       creatures1::creatures::CreatureLifeState::dead
-                   ? 1u
-                   : 0u;
+        // The native `dead` rvalue (0041ad9a) is the death byte itself, 0xff
+        // once Creature::Die has run.
+        return creature->death_state();
     case creatures1::scripting::MacroCreatureValue::asleep:
         // Native ParseRValue `aslp` reads the byte updated by
         // SetSleepIndicator, not the high byte of Object sound metadata.
