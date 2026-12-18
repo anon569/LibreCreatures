@@ -8,8 +8,8 @@
 //
 // Every import is bound to the real DLL: MFC and the C++ runtime from the
 // install folder, the rest from Wine.  <root> holds the game's data folders
-// (Images, Body Data, Palettes, Genetics, Sounds) as copies; the world
-// names are relative to it.  Nothing is drawn: the view, the renderer and
+// (Images, Body Data, Palettes, Genetics, Sounds) and its voice files (*.vce)
+// as copies; the world names are relative to it.  Nothing is drawn: the view, the renderer and
 // its window are zeroed fakes, and the few calls that would reach a window
 // are stubbed (below).
 #include "native_image.hpp"
@@ -300,6 +300,16 @@ int main(int argc, char** argv) {
     make_return_pop(image, 0x004131a0, 8);  // CWorldRenderer::RequestViewportOrigin
     image.make_return(0x00418000);          // DebugLog
     image.make_return(0x004168b0);          // CEventBar::UpdateStatusPanes: the panes' text
+    // A birth adds the creature to the event bar's list, and
+    // CEventBar::RefreshObjectDisplayPanes sets a pane's text
+    // (CStatusBar::SetPaneText) in a bar that has no window: a page fault.
+    image.make_return(0x004166c0);
+    // UpdateMainWindowTitleForSelectedCreature sets the main frame's title,
+    // and MFC throws for a frame without a window.  When the selected
+    // creature is deleted, the throw left DeleteObjectAndPurgeRuntimeReferences
+    // @0040e9f0 at 0040ea78, before it purged the references, took the
+    // creature off the registries and deleted it; the run went on with it.
+    image.make_return(0x00422720);
     // No autosave in the tick: the interval (g_SFCApp+0xd8) is the longest.
     *reinterpret_cast<std::uint32_t*>(app + 0xd8) = 0xffffffffu;
     // A zeroed view and renderer, so the hand is placed at mouse (0, 0); the
