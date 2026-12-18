@@ -209,6 +209,9 @@
 #ifndef LC_FIX_92
 #define LC_FIX_92 LC_FIX_DEFAULT  // the shower cools
 #endif
+#ifndef LC_FIX_97
+#define LC_FIX_97 LC_FIX_DEFAULT  // lemons draw on the carrot's plane
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28

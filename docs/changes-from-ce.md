@@ -240,6 +240,11 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   a world loads, and a world saved with the row on keeps the changed
   script after the row is switched off.  See [shower.md](shower.md).
   (row 92)
+- Lemons draw on the carrot's plane when a world loads, so a lemon let
+  go of in front of a plant, a mushroom or the scenery under the
+  distillery stays in sight instead of landing behind it.  Only a lemon
+  on plane 0 is moved; a world saved with the row on keeps the new plane
+  after the row is switched off.  (row 97)
 
 ### Files and windows
 
