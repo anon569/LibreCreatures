@@ -407,6 +407,20 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/voice_equivalence.cpp" "$here/native_image.cpp" \
         "$out/voice_traps_$mode.cpp" $creature
 done
+# The infection attempt of the world's bacterium phase: tick.cpp with the
+# creature closure, rand shared by formula.
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    exe="$out/infection_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/infection_equivalence.cpp" \
+        "$here/native_image.cpp" "$src/world/tick.cpp" $creature > "$out/infection_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/infection_$mode.link" "$out/infection_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/infection_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/infection_traps_$mode.cpp" "$src/world/tick.cpp" $creature
+done
 # A creature's bacterium: the creature closure.
 for mode in fixed native; do
     case $mode in
