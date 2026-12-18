@@ -24,8 +24,7 @@ void trace_stack_words(const char* label) {
     volatile std::uintptr_t marker = 0;
     const std::uintptr_t base =
         reinterpret_cast<std::uintptr_t>(GetModuleHandleA(nullptr));
-    const std::uintptr_t* words =
-        reinterpret_cast<const std::uintptr_t*>(&marker);
+    const volatile std::uintptr_t* words = &marker;
     common::lab_trace(common::LabTrace::scheduler, "%s image=%p", label,
                       reinterpret_cast<void*>(base));
     for (int index = 0; index < 600; ++index) {
