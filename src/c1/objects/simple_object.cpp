@@ -5,6 +5,7 @@
 #include "compound_object.hpp"
 #include "debug.hpp"
 #include "events.hpp"
+#include "stock_object_fixes.hpp"
 #include "../creatures/events.hpp"
 #include "../scripting/tables.hpp"
 #include "../world/map.hpp"
@@ -166,6 +167,9 @@ void SimpleObject::tick(SimpleObjectTickHost& host) {
         const std::int32_t next_countdown = timer_countdown() - 1;
         set_timer_countdown(next_countdown);
         if (next_countdown < 1) {
+            // Row 97: a lemon's timer puts it back on the tree, on the
+            // shipped world's plane: objects/stock_object_fixes.cpp.
+            return_stock_lemon_to_tree_plane(*this);
             dispatch_script_event(ObjectEventId::event_9, this, false, host);
             set_timer_countdown(timer_period());
         }
