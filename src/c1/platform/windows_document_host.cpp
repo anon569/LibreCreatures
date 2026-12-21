@@ -6630,7 +6630,8 @@ void write_field_dump(const char* path,
 //   C1_HEADLESS_SCRLOG=<from>:<to>  with EVENTS: after each of those ticks a
 //                              SCR line per running script (owner class or
 //                              creature moniker, cursor offset, wait ticks,
-//                              hash and start of the script text)
+//                              hash and start of the script text, the text
+//                              around the cursor)
 // A page fault writes its address and the return addresses on the stack to
 // <out>.crash.txt and ends the process with code 99.
 namespace headless {
@@ -7129,12 +7130,22 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                         c = ' ';
                     }
                 }
-                std::fprintf(headless::g_events, "%ld\tSCR\t%s\tip=%u\twait=%u\t%08x\t%s\n",
-                             tick, owner_text,
-                             static_cast<unsigned>((std::min)(macro->script_cursor_offset,
-                                                            macro->script_buffer.size())),
+                // The text around the cursor: 16 characters before it, ^, 28 after.
+                const std::size_t cursor =
+                    (std::min)(macro->script_cursor_offset, macro->script_buffer.size());
+                const std::size_t before = cursor < 16 ? cursor : 16;
+                std::string at = macro->script_buffer.substr(cursor - before, before) + "^" +
+                                 macro->script_buffer.substr(cursor, 28);
+                for (char& c : at) {
+                    if (c == '\t' || c == '\n' || c == '\r') {
+                        c = ' ';
+                    }
+                }
+                std::fprintf(headless::g_events,
+                             "%ld\tSCR\t%s\tip=%u\twait=%u\t%08x\t%s\tat=%s\n", tick, owner_text,
+                             static_cast<unsigned>(cursor),
                              static_cast<unsigned>(macro->wait_ticks_remaining), hash,
-                             start.c_str());
+                             start.c_str(), at.c_str());
             }
         };
         if (sweep > 0) {
