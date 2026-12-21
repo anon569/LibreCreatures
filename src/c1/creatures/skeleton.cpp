@@ -1065,19 +1065,27 @@ char* Skeleton::parse_animation_sequence(char* sequence_text,
     std::size_t write_index = 0;
     char* read_cursor = sequence_text + 1;
 
-    // The original stores at most 31 characters in its 32-byte sequence
-    // buffer.  Valid C1 gait strings terminate with ']' before that limit,
-    // so the write cap alone already kept this from writing out of bounds.
-    // sequence_end additionally rejects a missing ']' explicitly instead of
-    // silently truncating at whatever 31 bytes followed it.
-    while (read_cursor < sequence_end && *read_cursor != ']' &&
-           write_index + 1 < animation_sequence.size()) {
+    // Skeleton::ParseAnimationSequence @0043beb0 copies up to the ']' into
+    // the 32-byte buffer at +0xa8 without a limit, then writes the
+    // terminator.  32 characters fill the buffer and the terminator lands on
+    // the cursor field that follows it (+0xc8), which the parser then resets,
+    // so a 32-character sequence works.  From 33 characters the original
+    // writes sequence bytes over its own cursor and the object beyond it;
+    // here such a sequence is refused, as is a missing ']'.  A full buffer
+    // has no terminator: the end of the buffer ends the sequence
+    // (is_animation_sequence_complete).
+    while (read_cursor < sequence_end && *read_cursor != ']') {
+        if (write_index == animation_sequence.size()) {
+            return nullptr;
+        }
         animation_sequence[write_index++] = *read_cursor++;
     }
     if (read_cursor >= sequence_end) {
         return nullptr;
     }
-    animation_sequence[write_index] = '\0';
+    if (write_index < animation_sequence.size()) {
+        animation_sequence[write_index] = '\0';
+    }
     animation_cursor = 0;
 
     // Keep the native parser's delimiter-stepping convention for callers
