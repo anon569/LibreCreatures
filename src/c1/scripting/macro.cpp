@@ -2960,8 +2960,9 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
         return;
     }
     default:
-        // The native dispatcher leaves unknown DDE subcommands without an
-        // output mutation.  Truncated commands are the syntax-error case.
+        // An unknown subcommand is a syntax error in the original too
+        // (0041c9b0, "'dde:' command"); the output is left as it is.
+        report_syntax_error(host, "'dde:' command");
         return;
     }
 }
