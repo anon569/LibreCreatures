@@ -187,10 +187,20 @@ public:
     // 32-byte destination write. Malformed CAOS -- reachable from any
     // third-party COB, not just a corrupted save -- used to read past
     // sequence_end looking for a ']' that was never coming, and to write
-    // past image_sequence_'s fixed capacity with no check at all once past
-    // 31 characters. Returns nullptr on either failure instead of scanning
-    // or writing out of bounds; the caller must stop executing the macro
-    // rather than dereference a null cursor.
+    // past image_sequence_'s fixed capacity with no check at all. Returns
+    // nullptr on either failure instead of scanning or writing out of
+    // bounds; the caller must stop executing the macro rather than
+    // dereference a null cursor.
+    //
+    // The original (SimpleObject::ParseImageSequence @00429420, the
+    // compound part's @0042b8b0) copies without a limit into its 32-byte
+    // buffer and then writes the terminator. A sequence of exactly 32
+    // characters therefore works there, with only the terminator landing
+    // one byte past the buffer, and community COBs use that length. It is
+    // stored here without a terminator: the end of the buffer ends the
+    // sequence, as image_sequence_is_empty already treats it. From 33
+    // characters the original writes sequence bytes past its buffer, and
+    // that stays refused.
     char* parse_image_sequence(char* sequence_text, const char* sequence_end) {
         char* read_cursor = sequence_text + 1;
         if (image_sequence_ == nullptr) {
@@ -198,7 +208,7 @@ public:
         }
         char* write_cursor = image_sequence_->data();
         const char* write_limit =
-            image_sequence_->data() + (image_sequence_->size() - 1);
+            image_sequence_->data() + image_sequence_->size();
         while (read_cursor < sequence_end && *read_cursor != ']') {
             if (write_cursor >= write_limit) {
                 return nullptr;
@@ -209,7 +219,9 @@ public:
         if (read_cursor >= sequence_end) {
             return nullptr;
         }
-        *write_cursor = '\0';
+        if (write_cursor < write_limit) {
+            *write_cursor = '\0';
+        }
         image_sequence_cursor_ = 0;
         return read_cursor + 2;
     }
