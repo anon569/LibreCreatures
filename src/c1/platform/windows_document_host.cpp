@@ -7590,6 +7590,10 @@ void write_field_dump(const char* path,
 //   C1_HEADLESS_RANDLOG=<from>:<to>  with EVENTS: a RAND line per rand() call
 //                              in those ticks (the caller's return address
 //                              relative to the image base, the value)
+//   C1_HEADLESS_SCRLOG=<from>:<to>  with EVENTS: after each of those ticks a
+//                              SCR line per running script (owner class or
+//                              creature moniker, cursor offset, wait ticks,
+//                              hash and start of the script text)
 // A page fault writes its address and the return addresses on the stack to
 // <out>.crash.txt and ends the process with code 99.
 namespace headless {
@@ -8036,6 +8040,66 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             }
             std::fprintf(headless::g_events, "%ld\tOBJ\tn=%d\thash=%08x\n", tick, counted, total);
         };
+        // C1_HEADLESS_SCRLOG=<from>:<to>: a SCR line per running script.
+        const auto script_log = [this](long tick) {
+            static long log_from = 0;
+            static long log_to = -1;
+            static bool parsed = false;
+            if (!parsed) {
+                parsed = true;
+                if (const char* range = std::getenv("C1_HEADLESS_SCRLOG")) {
+                    std::sscanf(range, "%ld:%ld", &log_from, &log_to);
+                }
+            }
+            if (headless::g_events == nullptr || tick < log_from || tick > log_to) {
+                return;
+            }
+            for (const creatures1::scripting::Macro* macro :
+                 creatures1::scripting::g_running_macros) {
+                if (macro == nullptr) {
+                    continue;
+                }
+                const creatures1::objects::Object* owner = macro->object_context.script_owner;
+                char owner_text[16] = "none";
+                if (owner != nullptr) {
+                    std::snprintf(owner_text, sizeof owner_text, "%u",
+                                  static_cast<unsigned>(owner->classifier_base() >> 8));
+                    for (std::size_t index = 0; index < creature_count(); ++index) {
+                        const auto* creature =
+                            dynamic_cast<const creatures1::creatures::Creature*>(
+                                creature_at(index));
+                        if (creature == nullptr || &creature->skeleton() != owner) {
+                            continue;
+                        }
+                        const std::uint32_t id = creature->skeleton().genome_source_filename;
+                        char moniker[5] = {};
+                        std::memcpy(moniker, &id, 4);
+                        for (char& c : moniker) {
+                            if (c != 0 && (c < 32 || c > 126)) {
+                                c = '?';
+                            }
+                        }
+                        std::snprintf(owner_text, sizeof owner_text, "%s", moniker);
+                    }
+                }
+                std::uint32_t hash = 2166136261U;
+                for (const char c : macro->script_buffer) {
+                    hash = (hash ^ static_cast<unsigned char>(c)) * 16777619U;
+                }
+                std::string start = macro->script_buffer.substr(0, 60);
+                for (char& c : start) {
+                    if (c == '\t' || c == '\n' || c == '\r') {
+                        c = ' ';
+                    }
+                }
+                std::fprintf(headless::g_events, "%ld\tSCR\t%s\tip=%u\twait=%u\t%08x\t%s\n",
+                             tick, owner_text,
+                             static_cast<unsigned>(std::min(macro->script_cursor_offset,
+                                                            macro->script_buffer.size())),
+                             static_cast<unsigned>(macro->wait_ticks_remaining), hash,
+                             start.c_str());
+            }
+        };
         if (sweep > 0) {
             semantic_document_->autosave_blocked = true;
         }
@@ -8111,6 +8175,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                              headless::g_rand_calls, headless::g_rand_last);
             }
             if (headless::g_events != nullptr) {
+                script_log(tick + 1);
                 object_digest(tick + 1);
                 headless::scan_creatures(*this, tick + 1, false);
             }
