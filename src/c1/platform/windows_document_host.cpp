@@ -8219,7 +8219,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                 }
                 std::fprintf(headless::g_events, "%ld\tSCR\t%s\tip=%u\twait=%u\t%08x\t%s\n",
                              tick, owner_text,
-                             static_cast<unsigned>(std::min(macro->script_cursor_offset,
+                             static_cast<unsigned>((std::min)(macro->script_cursor_offset,
                                                             macro->script_buffer.size())),
                              static_cast<unsigned>(macro->wait_ticks_remaining), hash,
                              start.c_str());
