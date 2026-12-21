@@ -29,6 +29,7 @@
 #include "../creatures/load_dump_lc.hpp"
 #include "../brain/lobe_field_dump.hpp"
 
+#include <intrin.h>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -6621,6 +6622,11 @@ void write_field_dump(const char* path,
 //                              idle measure of the infection rate reads 0
 //   C1_HEADLESS_SEED=<n>       (windows_application_host.cpp) the random
 //                              seed in place of 1
+//   C1_HEADLESS_RND=1          with EVENTS: a RND line per tick (how many
+//                              rand() calls the tick took, the last value)
+//   C1_HEADLESS_RANDLOG=<from>:<to>  with EVENTS: a RAND line per rand() call
+//                              in those ticks (the caller's return address
+//                              relative to the image base, the value)
 // A page fault writes its address and the return addresses on the stack to
 // <out>.crash.txt and ends the process with code 99.
 namespace headless {
@@ -6628,6 +6634,63 @@ namespace headless {
 std::string g_crash_path;
 long g_tick = 0;
 std::FILE* g_events = nullptr;
+
+int(__cdecl* g_real_rand)() = nullptr;
+long g_rand_calls = 0;
+int g_rand_last = 0;
+long g_rand_from = 0;
+long g_rand_to = -1;
+
+int __cdecl counted_rand() {
+    const int value = g_real_rand();
+    ++g_rand_calls;
+    g_rand_last = value;
+    if (g_events != nullptr && g_tick >= g_rand_from && g_tick <= g_rand_to) {
+        const auto base = reinterpret_cast<std::uintptr_t>(::GetModuleHandleA(nullptr));
+        const auto caller = reinterpret_cast<std::uintptr_t>(_ReturnAddress());
+        std::fprintf(g_events, "%ld\tRAND\t%08x\t%d\n", g_tick,
+                     static_cast<unsigned>(caller - base), value);
+    }
+    return value;
+}
+
+// Routes this module's rand() import through counted_rand.  Returns whether
+// an import slot was found.
+bool count_rand_calls() {
+    const HMODULE runtime = ::GetModuleHandleA("ucrtbase.dll");
+    void* real =
+        runtime == nullptr ? nullptr : reinterpret_cast<void*>(::GetProcAddress(runtime, "rand"));
+    if (real == nullptr) {
+        return false;
+    }
+    auto* base = reinterpret_cast<std::uint8_t*>(::GetModuleHandleA(nullptr));
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& imports =
+        nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (imports.VirtualAddress == 0) {
+        return false;
+    }
+    bool found = false;
+    for (auto* descriptor =
+             reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + imports.VirtualAddress);
+         descriptor->Name != 0; ++descriptor) {
+        for (auto** slot = reinterpret_cast<void**>(base + descriptor->FirstThunk);
+             *slot != nullptr; ++slot) {
+            if (*slot != real) {
+                continue;
+            }
+            DWORD protection = 0;
+            if (::VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &protection)) {
+                *slot = reinterpret_cast<void*>(&counted_rand);
+                ::VirtualProtect(slot, sizeof *slot, protection, &protection);
+                g_real_rand = reinterpret_cast<int(__cdecl*)()>(real);
+                found = true;
+            }
+        }
+    }
+    return found;
+}
 
 LONG WINAPI report_page_fault(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* record = info->ExceptionRecord;
@@ -6911,6 +6974,16 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
             }
             headless::scan_creatures(*this, 0, true);
         }
+        const bool rnd_lines = std::getenv("C1_HEADLESS_RND") != nullptr;
+        if (headless::g_events != nullptr &&
+            (rnd_lines || std::getenv("C1_HEADLESS_RANDLOG") != nullptr)) {
+            if (const char* range = std::getenv("C1_HEADLESS_RANDLOG")) {
+                std::sscanf(range, "%ld:%ld", &headless::g_rand_from, &headless::g_rand_to);
+            }
+            if (!headless::count_rand_calls()) {
+                std::fprintf(headless::g_events, "0\tNOTE\tno rand import slot found\n");
+            }
+        }
         // Document::save's sweep, without the write.
         const auto sweep_killed_objects = [this]() {
             clear_sprite_file_cache();
@@ -7005,6 +7078,7 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         }
         for (long tick = 0; tick < ticks; ++tick) {
             headless::g_tick = tick;
+            headless::g_rand_calls = 0;
             for (const headless::ScriptLine& line : script) {
                 const bool due = tick == line.tick ||
                                  (line.period > 0 && tick > line.tick &&
@@ -7069,6 +7143,10 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
                 }
             }
             update_world_tick();
+            if (headless::g_events != nullptr && rnd_lines && headless::g_real_rand != nullptr) {
+                std::fprintf(headless::g_events, "%ld\tRND\tn=%ld\tlast=%d\n", tick + 1,
+                             headless::g_rand_calls, headless::g_rand_last);
+            }
             if (headless::g_events != nullptr) {
                 object_digest(tick + 1);
                 headless::scan_creatures(*this, tick + 1, false);
