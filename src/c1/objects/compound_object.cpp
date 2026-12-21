@@ -92,7 +92,7 @@ void CompoundObject::initialize_part_storage() {
     for (world::WorldRect& bounds : part_bounds_) {
         bounds.min_x = -1;
     }
-    creature_event_config.event_config_value = {{-1, -1, -1}};
+    creature_event_config.event_config_value = {{-1, -1, -1, -1, -1, -1}};
     click_event_bounds_index.part_bounds_index = {{-1, -1, -1}};
 }
 
