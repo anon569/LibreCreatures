@@ -814,6 +814,16 @@ std::uint32_t classifier_family(const objects::Object& object) {
     return (object.classifier_base() >> 24) & 0xffu;
 }
 
+// Native admits `knob`, `spot`, `cabn`, `gpas` and `dpas` by the family byte
+// of the target's classifier word (+4), not by the object's class: `setv
+// clas` rewrites that whole word, so a compound object scripted into another
+// family no longer accepts them, and any object scripted into family 3 does.
+// The class check stays beside this test because the native writes would
+// land outside an object of the wrong class.
+bool has_compound_family(const objects::Object& object) {
+    return classifier_family(object) == 3u;
+}
+
 std::uint32_t classifier_genus(const objects::Object& object) {
     return (object.classifier_base() >> 16) & 0xffu;
 }
@@ -1924,7 +1934,7 @@ bool Macro::execute_compound_geometry_command(
 
     objects::Object* target = object_context.target_object;
     if (target != nullptr && part_bounds_index < 6 &&
-        runtime.is_compound_object(*target)) {
+        has_compound_family(*target) && runtime.is_compound_object(*target)) {
         runtime.set_compound_part_bounds(
             *target, part_bounds_index, min_x, min_y, max_x, max_y);
     }
@@ -1946,7 +1956,7 @@ bool Macro::execute_compound_knob_command(
     const std::uint32_t hotspot_index = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
     if (target != nullptr && function_index < 6u &&
-        runtime.is_compound_object(*target)) {
+        has_compound_family(*target) && runtime.is_compound_object(*target)) {
         runtime.set_compound_knob_function(*target, function_index,
                                             hotspot_index);
     }
@@ -1961,7 +1971,8 @@ bool Macro::execute_vehicle_command(MacroCommand command,
         // is a Vehicle; Vehicle owns the local-bounds predicate, creature
         // registry, and immediate event production.
         objects::Object* target = object_context.target_object;
-        if (target != nullptr && runtime.is_vehicle_object(*target)) {
+        if (target != nullptr && has_compound_family(*target) &&
+            runtime.is_vehicle_object(*target)) {
             runtime.grab_vehicle_passengers(*target);
         }
         return true;
@@ -2648,7 +2659,8 @@ bool Macro::execute_vehicle_bounds_command(
         parse_rvalue(runtime, diagnostics));
 
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_vehicle_object(*target)) {
+    if (target != nullptr && has_compound_family(*target) &&
+        runtime.is_vehicle_object(*target)) {
         runtime.set_vehicle_creature_event_bounds(
             *target, min_x, min_y, max_x, max_y);
     }
@@ -4599,7 +4611,8 @@ bool Macro::execute_drive_presentation_command(MacroCommand command,
     // to queue event 5 for each Creature whose bounds reference is that
     // target.  The adapter preserves the native full-ring drop behavior.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_vehicle_object(*target)) {
+    if (target != nullptr && has_compound_family(*target) &&
+        runtime.is_vehicle_object(*target)) {
         runtime.drive_presentation_for_bound_creatures(*target);
     }
     return true;
