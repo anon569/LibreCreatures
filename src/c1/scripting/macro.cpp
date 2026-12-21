@@ -2429,6 +2429,25 @@ bool Macro::execute_event_command(MacroCommand command,
     return true;
 }
 
+ScriptClassifier Macro::parse_script_classifier_operands(
+    MacroRuntimeHost& runtime, MacroCommandHost& diagnostics) {
+    // `scrp` (0041fdfc), `scrx` (00420a1d) and `dde: scrp` (0041c467) build
+    // the registry key as family << 24 | genus << 16 | species << 8 | event
+    // from the four full 32-bit operands, so a value above 255 spills into
+    // the field above it:
+    // `scrp 2 6 502 9` is the script of 2 7 246.  Truncating each operand to
+    // a byte instead stored it under 2 6 246, and an object of class
+    // 2 7 246 never ran it.
+    std::uint32_t key = parse_rvalue(runtime, diagnostics) << 24;
+    key |= parse_rvalue(runtime, diagnostics) << 16;
+    key |= parse_rvalue(runtime, diagnostics) << 8;
+    key |= parse_rvalue(runtime, diagnostics);
+    return ScriptClassifier{static_cast<ScriptEvent>(key & 0xffu),
+                            static_cast<std::uint8_t>(key >> 8),
+                            static_cast<std::uint8_t>(key >> 16),
+                            static_cast<std::uint8_t>(key >> 24)};
+}
+
 MacroControlFlowResult Macro::execute_script_command(
     MacroCommand command, ScriptDefinitionInstallHost& scripts,
     MacroRuntimeHost& runtime, MacroCommandHost& diagnostics) {
@@ -2441,22 +2460,16 @@ MacroControlFlowResult Macro::execute_script_command(
     // registry with replacement confirmation enabled.  The string view is
     // bounded by the same readable-capacity rule used by the Macro parser;
     // the registry owns copying the text into its fixed-capacity table.
-    const auto family = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto genus = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto species = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto event = static_cast<ScriptEvent>(
-        parse_rvalue(runtime, diagnostics));
+    const ScriptClassifier classifier =
+        parse_script_classifier_operands(runtime, diagnostics);
 
     const std::size_t readable_capacity = std::min<std::size_t>(
         script_capacity_bytes, script_buffer.size());
     const std::size_t cursor = std::min(script_cursor_offset,
                                         readable_capacity);
     install_script_text_for_classifier(
-        ScriptClassifier{event, species, genus, family},
-        std::string_view(script_buffer).substr(cursor), true, scripts);
+        classifier, std::string_view(script_buffer).substr(cursor), true,
+        scripts);
 
     // Native `scrp` removes this macro from the running scheduler and returns
     // from ExecuteInterpreter immediately.  The eventual dispatcher owns
@@ -2477,16 +2490,8 @@ MacroControlFlowResult Macro::execute_script_extended_command(
     // removes the exact classifier record, and returns directly from the
     // interpreter rather than joining ordinary command finalization. Keep
     // that early-return result explicit for the eventual dispatcher.
-    const auto family = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto genus = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto species = static_cast<std::uint8_t>(
-        parse_rvalue(runtime, diagnostics));
-    const auto event = static_cast<ScriptEvent>(
-        parse_rvalue(runtime, diagnostics));
     system.remove_script_definition(
-        ScriptClassifier{event, species, genus, family});
+        parse_script_classifier_operands(runtime, diagnostics));
     return MacroControlFlowResult::interpreter_returned;
 }
 
@@ -2891,10 +2896,9 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
         return;
     }
     case kScrp: {
-        const std::uint32_t family = parse_rvalue(runtime, host);
-        const std::uint32_t genus = parse_rvalue(runtime, host);
-        const std::uint32_t species = parse_rvalue(runtime, host);
-        const std::uint32_t event = parse_rvalue(runtime, host);
+        // The operands make one key, as for the `scrp` command (0041c467).
+        const ScriptClassifier classifier =
+            parse_script_classifier_operands(runtime, host);
         // The script table is the C1 layer's own, so the lookup belongs here
         // rather than behind a platform binding that had nothing platform
         // about it.  A miss yields a bare separator, which the reply
@@ -2903,11 +2907,10 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
              ++index) {
             const ScriptDefinitionEntry& entry =
                 g_script_definition_entries[index];
-            if (entry.classifier_event.family == family &&
-                entry.classifier_event.genus == genus &&
-                entry.classifier_event.species == species &&
-                static_cast<std::uint32_t>(entry.classifier_event.event) ==
-                    event) {
+            if (entry.classifier_event.family == classifier.family &&
+                entry.classifier_event.genus == classifier.genus &&
+                entry.classifier_event.species == classifier.species &&
+                entry.classifier_event.event == classifier.event) {
                 append_output_field(entry.script_text);
                 return;
             }
