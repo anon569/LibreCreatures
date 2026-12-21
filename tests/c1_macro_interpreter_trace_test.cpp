@@ -6,8 +6,11 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -618,9 +621,210 @@ void run_drop_disappointment_save_load_probe() {
     std::fflush(stdout);
 }
 
+// Records what `scrp` installs; nothing is replaced and the table never fills
+// in these probes.
+class RecordingScriptInstall final
+    : public c1::scripting::ScriptDefinitionInstallHost {
+public:
+    void report_archive_not_loading() override {}
+    bool confirm_script_replacement(c1::scripting::ScriptClassifier,
+                                    std::string_view,
+                                    std::string_view) override {
+        return true;
+    }
+    void report_script_table_full() override {}
+};
+
+// Records the classifier `scrx` asks the registry to remove.
+class RecordingScriptRemoval final : public c1::scripting::MacroSystemHost {
+public:
+    void report_syntax_error(Macro&, const MacroSyntaxDiagnostic&) override {}
+    void move_main_window(int, int, int, int) override {}
+    void send_main_frame_command(std::uint32_t) override {}
+    void enable_viewport_navigation() override {}
+    void set_viewport_origin(int, int) override {}
+    void open_world_file(std::string_view) override {}
+    void set_ground_height(std::uint32_t, std::uint32_t) override {}
+    void set_room_definition(std::uint32_t, int, int, int, int,
+                             std::uint32_t) override {}
+    void bring_main_window_to_front() override {}
+    void report_unsupported_language_version(Macro&, std::uint32_t,
+                                             std::uint32_t) override {}
+    void follow_macro_target(Macro&) override {}
+    void set_dirty_world_rect(int, int, int, int) override {}
+    void remove_script_definition(
+        c1::scripting::ScriptClassifier classifier) override {
+        removed.push_back(classifier);
+    }
+    std::vector<c1::scripting::ScriptClassifier> removed;
+};
+
+std::uint32_t packed(const c1::scripting::ScriptClassifier& classifier) {
+    return static_cast<std::uint32_t>(classifier.family) << 24 |
+           static_cast<std::uint32_t>(classifier.genus) << 16 |
+           static_cast<std::uint32_t>(classifier.species) << 8 |
+           static_cast<std::uint32_t>(classifier.event);
+}
+
+// Runs `scrp <operands>,setv obv0 7` and returns the classifier the script
+// was stored under, packed as family/genus/species/event bytes.
+std::uint32_t scrp_key(const char* operands) {
+    c1::scripting::g_script_definition_count = 0;
+    NullRuntime runtime;
+    NullDiagnostics diagnostics;
+    RecordingScriptInstall scripts;
+    Macro macro;
+    macro.load_script_text(std::string("scrp ") + operands + ",setv obv0 7");
+
+    c1::scripting::MacroInterpreterBindings bindings;
+    bindings.runtime = &runtime;
+    bindings.diagnostics = &diagnostics;
+    bindings.scripts = &scripts;
+    const MacroControlFlowResult result = macro.execute_interpreter(bindings);
+    assert(result == MacroControlFlowResult::interpreter_returned);
+    assert(c1::scripting::g_script_definition_count == 1);
+    const c1::scripting::ScriptDefinitionEntry& entry =
+        c1::scripting::g_script_definition_entries[0];
+    assert(entry.script_text.rfind("setv obv0 7", 0) == 0);
+    const std::uint32_t key = packed(entry.classifier_event);
+    c1::scripting::g_script_definition_count = 0;
+    return key;
+}
+
+std::uint32_t scrx_key(const char* operands) {
+    NullRuntime runtime;
+    RecordingScriptRemoval system;
+    Macro macro;
+    macro.load_script_text(std::string("scrx ") + operands);
+
+    c1::scripting::MacroInterpreterBindings bindings;
+    bindings.runtime = &runtime;
+    bindings.diagnostics = &system;
+    bindings.system = &system;
+    const MacroControlFlowResult result = macro.execute_interpreter(bindings);
+    assert(result == MacroControlFlowResult::interpreter_returned);
+    assert(system.removed.size() == 1);
+    return packed(system.removed[0]);
+}
+
+// A DDE host whose answers the probe sets; it records nothing else.
+class ScriptedDde : public c1::scripting::MacroDdeHost {
+public:
+    void report_syntax_error(Macro&, const MacroSyntaxDiagnostic&) override {}
+    void adjust_score(c1::scripting::DdeScoreCounter, std::int32_t) override {}
+    void notify_score_changed() override {}
+    void pan_view_to_selected_creature() override {}
+    std::optional<std::string> query_getb(
+        Macro&, c1::scripting::DdeGetBQuery query) override {
+        const auto found = getb.find(static_cast<int>(query));
+        if (found == getb.end()) {
+            return std::nullopt;
+        }
+        return found->second;
+    }
+    bool update_putb(Macro&, c1::scripting::DdePutBCommand,
+                     std::string_view) override {
+        return false;
+    }
+    std::string render_learned_words(Macro&, std::uint32_t) override {
+        return word;
+    }
+    std::string render_brain_lobe(Macro&) override { return lobe; }
+    std::string render_gene_counts(Macro&) override { return gene; }
+    std::string render_cell_values(Macro&, std::uint32_t, std::uint32_t,
+                                   std::uint32_t) override {
+        return cell;
+    }
+    void record_creature_death(Macro&) override {}
+    std::string render_ecology(Macro&) override { return {}; }
+    std::string render_dendrites(Macro&, std::uint32_t, std::uint32_t,
+                                 std::uint32_t) override {
+        return {};
+    }
+    bool capture_picture(Macro&, std::uint8_t, std::uint8_t,
+                         std::string& output_path) override {
+        if (picture.empty()) {
+            return false;
+        }
+        output_path = picture;
+        return true;
+    }
+
+    std::map<int, std::string> getb;
+    std::string word;
+    std::string lobe;
+    std::string gene;
+    std::string cell;
+    std::string picture;
+};
+
+// Runs `script` as a kit's macro and returns the reply: the bytes
+// execute_to_output_buffer hands the caller, terminator included.
+std::string dde_reply(const std::string& script, ScriptedDde& dde) {
+    NullRuntime runtime;
+    NullExecutionHost execution_host;
+    TestInterpreterHost interpreter_host;
+    interpreter_host.bindings.runtime = &runtime;
+    interpreter_host.bindings.diagnostics = &dde;
+    interpreter_host.bindings.dde = &dde;
+    c1::scripting::MacroSchedulerHostAdapter scheduler_host(
+        execution_host, interpreter_host);
+    Macro macro;
+    macro.load_script_text(script);
+    std::string reply;
+    const std::size_t length =
+        macro.execute_to_output_buffer(scheduler_host, reply);
+    assert(length == reply.size());
+    return reply;
+}
+
+// `scrp` and `scrx` (ExecuteInterpreter 0041fdfc / 00420a1d) key a script
+// as family << 24 | genus << 16 | species << 8 | event over the full
+// operands, so an operand above 255 sets bits of the field above it.  It is
+// an OR, not a sum: `2 7 502` is still genus 7.
+void run_script_classifier_key_probe() {
+    for (const auto scrp_or_scrx : {&scrp_key, &scrx_key}) {
+        const auto key = scrp_or_scrx;
+        // In range: each operand is its own byte.
+        assert(key("2 7 246 9") == 0x0207f609u);
+        assert(key("0 0 0 0") == 0x00000000u);
+        assert(key("255 255 255 255") == 0xffffffffu);
+        // Species 256 sets genus bit 0; 255 does not spill.
+        assert(key("2 6 256 9") == 0x02070009u);
+        assert(key("2 6 255 9") == 0x0206ff09u);
+        // The COB case and its OR-not-sum checks.
+        assert(key("2 6 502 9") == 0x0207f609u);   // 6 | 1 = 7
+        assert(key("2 5 758 9") == 0x0207f609u);   // 5 | 2 = 7
+        assert(key("2 7 502 9") == 0x0207f609u);   // 7 | 1 = 7, not 8
+        // Event and genus spill the same way.
+        assert(key("2 7 246 265") == 0x0207f709u);
+        assert(key("2 263 0 0") == 0x03070000u);
+        // A negative operand fills every field above it.
+        assert(key("2 8 -10 9") == 0xfffff609u);
+    }
+    // `dde: scrp` (0041c467) looks the script up by the same key.
+    c1::scripting::ScriptDefinitionEntry& entry =
+        c1::scripting::g_script_definition_entries[0];
+    entry.script_text = "setv obv0 7,endm";
+    entry.classifier_event = {};
+    entry.classifier_event.family = 2;
+    entry.classifier_event.genus = 7;
+    entry.classifier_event.species = 246;
+    entry.classifier_event.event = static_cast<c1::scripting::ScriptEvent>(9);
+    c1::scripting::g_script_definition_count = 1;
+    ScriptedDde dde;
+    const std::string found = std::string("setv obv0 7,endm") + '\0';
+    assert(dde_reply("dde: scrp 2 7 246 9", dde) == found);
+    assert(dde_reply("dde: scrp 2 6 502 9", dde) == found);
+    assert(dde_reply("dde: scrp 2 6 246 9", dde) == std::string(1, '\0'));
+    c1::scripting::g_script_definition_count = 0;
+    std::printf("trace_probe case=script_classifier_key ok\n");
+}
+
 } // namespace
 
 int main() {
+    run_script_classifier_key_probe();
     run_drop_disappointment_save_load_probe();
     run_mate_synonym_dispatch_probe("mate,endm");
     run_mate_synonym_dispatch_probe("f**k,endm");

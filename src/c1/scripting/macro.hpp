@@ -1258,6 +1258,8 @@ public:
     bool execute_event_command(MacroCommand command,
                                MacroRuntimeHost& runtime,
                                MacroCommandHost& diagnostics);
+    ScriptClassifier parse_script_classifier_operands(
+        MacroRuntimeHost& runtime, MacroCommandHost& diagnostics);
     MacroControlFlowResult execute_script_command(
         MacroCommand command, ScriptDefinitionInstallHost& scripts,
         MacroRuntimeHost& runtime, MacroCommandHost& diagnostics);
