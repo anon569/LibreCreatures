@@ -692,6 +692,13 @@ void run_dde_output_position_probe() {
     // gids with an unknown granularity still prints the empty set's bar.
     assert(kit_reply("dde: gids zzzz", dde) == N);
     assert(kit_reply("dde: putv 5,dde: gids zzzz", dde) == "5|" + N);
+    // An unknown subcommand is a syntax error and leaves the output alone;
+    // an unknown getb query is silent.
+    dde.syntax_errors = 0;
+    assert(kit_reply("dde: putv 5,dde: zzzz,dde: putv 6", dde) == "5|6" + N);
+    assert(dde.syntax_errors == 1);
+    assert(kit_reply("dde: putv 5,dde: getb zzzz", dde) == "5" + N);
+    assert(dde.syntax_errors == 1);
     // No output at all is an empty reply.
     assert(kit_reply("setv var0 1", dde).empty());
     std::printf("trace_probe case=dde_output_position ok\n");
