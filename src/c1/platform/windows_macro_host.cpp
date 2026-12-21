@@ -3027,12 +3027,9 @@ std::optional<std::string> WindowsMacroHost::query_getb(
         if (written >= 2 && formatted[written - 2] == ' ') {
             formatted[written - 2] = '0';
         }
-        // ExecuteDDECommand @0041bcb0 counts the wsprintfA length + 2
-        // (0041c162): the text, its NUL, and one byte more, which the reply
-        // terminator overwrites.  Keeping the NUL in the field makes the
-        // caller's trailing separator that last byte, so the reply is the
-        // text and two NULs, as native sends it.
-        return std::string(formatted, static_cast<std::size_t>(written) + 1);
+        // The macro adds the wsprintfA length + 2 to the reply length
+        // (0041c162), so the reply is the text and two NULs.
+        return std::string(formatted, static_cast<std::size_t>(written));
     }
     case creatures1::scripting::DdeGetBQuery::selected_creature_status: {
         // `getb ovvd` walks the creature SELECTION array -- not the registry --
