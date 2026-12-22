@@ -195,6 +195,9 @@
 #ifndef LC_FIX_107
 #define LC_FIX_107 LC_FIX_DEFAULT  // the spinning top's even pixels
 #endif
+#ifndef LC_FIX_110
+#define LC_FIX_110 LC_FIX_DEFAULT  // moving vehicle redraws all that goes along
+#endif
 
 // World data (repaired on load).
 #ifndef LC_FIX_26
