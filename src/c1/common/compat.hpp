@@ -212,6 +212,9 @@
 #ifndef LC_FIX_92
 #define LC_FIX_92 LC_FIX_DEFAULT  // the shower cools
 #endif
+#ifndef LC_FIX_108
+#define LC_FIX_108 LC_FIX_DEFAULT  // the spinning top picked up while it spins
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28

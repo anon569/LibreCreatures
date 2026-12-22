@@ -1,6 +1,6 @@
 // The repairs of the shipped world's scripts
-// (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to 72
-// and 92.
+// (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to
+// 72, 92 and 108.
 // Build: c++ -std=c++20 -I src/c1 -I include
 //            tests/c1_stock_script_fixes_test.cpp
 //            src/c1/scripting/stock_script_fixes.cpp

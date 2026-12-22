@@ -95,6 +95,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {95, "the hand keeps its hold while the view is dragged", "The hand and the interface", FixTier::locked},
     {96, "typing survives a push of the learning computer", "The hand and the interface", FixTier::default_on},
     {107, "the spinning top's even pixels", "World, objects and vehicles", FixTier::default_on},
+    {108, "the spinning top picked up while it spins", "World data (repaired on load)", FixTier::locked},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
