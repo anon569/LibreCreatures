@@ -1,7 +1,8 @@
 #!/bin/sh
-# Runs the world view's middle-button drag equivalence test against an
-# original Creatures.exe (only read), and attributes LC's differences to
-# docs/original-bugs.md rows.
+# Runs the world view's equivalence test (the middle-button drag, and the
+# camera commands of CAOS) against an original Creatures.exe (only read), and
+# attributes LC's differences to docs/original-bugs.md rows.  The camera
+# commands have no row: every build must match on them.
 #
 #   tests/equivalence/run_view.sh <Creatures.exe> <cases> <build-dir>
 # WINEPREFIX is used as set; a throwaway prefix is best.
@@ -14,9 +15,10 @@ winexe=$(winepath -w "$exe")
 status=0
 wine "$out/view_equivalence_native.exe" "$winexe" -cases "$cases" \
     > "$out/view-native.txt" || status=1
-tail -2 "$out/view-native.txt"
+tail -3 "$out/view-native.txt"
 for build in fixed rows; do
-    wine "$out/view_equivalence_$build.exe" "$winexe" -cases "$cases" > "$out/view-$build.txt"
+    wine "$out/view_equivalence_$build.exe" "$winexe" -cases "$cases" > "$out/view-$build.txt" || status=1
+    grep '^script camera: ' "$out/view-$build.txt" | sed "s/^/$build: /"
     tail -1 "$out/view-$build.txt" | sed "s/^/$build: /"
 done
 # The native build matches on every case, so each difference of LC as

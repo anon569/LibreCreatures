@@ -298,8 +298,8 @@ void import_egg(C1WindowsDocument& document) {
     document.move_to_and_redraw(*egg, kSpawnX + slot * kSpawnSlotSpacing,
                                 kSpawnY);
 
-    document.request_event_bar_viewport_origin(document.viewport_left(),
-                                               document.renderer_viewport_top());
+    document.set_world_view_navigation_mode(
+        creatures1::ui::ViewportNavigationMode::manual);
     document.set_renderer_viewport_origin(kSpawnCameraX, kSpawnCameraY);
 
     // The egg is in the world now, so the file is used up, as importing a

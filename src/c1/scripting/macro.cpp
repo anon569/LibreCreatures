@@ -4940,7 +4940,7 @@ void Macro::execute_system_caos_command(MacroSystemHost& host,
         host.send_main_frame_command(parse_rvalue(runtime, host));
         return;
     case kCamera: {
-        host.enable_viewport_navigation();
+        host.set_manual_viewport_navigation();
         // The operands must be consumed from the script in source order.  As
         // arguments to one call their evaluation order is unspecified, so the
         // x and y rvalues could be read back to front.
@@ -4964,7 +4964,7 @@ void Macro::execute_system_caos_command(MacroSystemHost& host,
         host.bring_main_window_to_front();
         return;
     case kFollow:
-        host.enable_viewport_navigation();
+        host.set_manual_viewport_navigation();
         host.follow_macro_target(*this);
         return;
     case kDirty: {

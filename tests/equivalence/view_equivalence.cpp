@@ -30,9 +30,25 @@
 // and the rows build (native with row 94 fixed) report how many differing
 // cases first differ at such a move; run_view.sh checks that they differ
 // on the same cases.
+//
+// Then the camera commands of CAOS, on the same view:
+//
+//   Macro::ExecuteSystemCAOSCommand @0041cd30, `cmra` and `camt`
+//       - Macro::execute_system_caos_command
+//
+// The original's Macro is a byte block with the script text (+0xc start,
+// +0x10 cursor, +0x14 length) and TARG (+0xa8); the target's position comes
+// from its vtable (+0x78, +0x7c).  The renderer's SetViewportOrigin
+// (00413810) is a recorder.  The original's `camt` computes the origin
+// inline and LC's does in the renderer, which is not under test here, so
+// for `camt` the test compares that the view is placed, not where.  Each
+// case picks a navigation mode and a safe frame count and runs `cmra` with
+// random operands, `camt` with a target in or outside the world, or `camt`
+// without one.
 
 #include "native_image.hpp"
 
+#include "../script_camera_hosts.hpp"
 #include "common/compat.hpp"
 #include "ui/views.hpp"
 
@@ -172,6 +188,26 @@ void __attribute__((thiscall)) native_pointer_update(void* tool) {
     g_native_calls.push_back(tool == g_native_pointer ? "pointer" : "pointer (other)");
 }
 
+// The camera commands of CAOS.
+constexpr std::uint32_t kNativeSystemCommand = 0x0041cd30, kNativeSetViewportOrigin = 0x00413810,
+                        kView = 0x00468d84;
+struct NativeRect {
+    std::int32_t left, top, right, bottom;
+};
+int __stdcall native_pt_in_rect(const NativeRect* rect, int x, int y) {
+    return x >= rect->left && x < rect->right && y >= rect->top && y < rect->bottom;
+}
+bool g_origin_as_target = false;  // `camt`: record that the view is placed
+void __attribute__((thiscall)) native_set_viewport_origin(void* renderer, int x, int y) {
+    const std::string other = renderer == g_native_renderer ? "" : "(other) ";
+    g_native_calls.push_back(other + (g_origin_as_target
+                                          ? std::string("target")
+                                          : "origin " + std::to_string(x) + " " + std::to_string(y)));
+}
+int g_target_x = 0, g_target_y = 0;
+int __attribute__((thiscall)) native_target_x(void*) { return g_target_x; }
+int __attribute__((thiscall)) native_target_y(void*) { return g_target_y; }
+
 // ---- LC's side ----
 class Host final : public ui::SfcViewHost {
 public:
@@ -273,6 +309,84 @@ int scroll_start(Random& random, int half) {
     }
 }
 
+// The camera commands; the number of differing cases.
+long compare_script_camera(const equivalence::NativeImage& image, long cases, std::uint64_t seed) {
+    using SystemCommand = void(__attribute__((thiscall)) *)(void*);
+    const auto native_command = image.at<SystemCommand>(kNativeSystemCommand);
+    void* target_vtable[0x80 / 4] = {};
+    target_vtable[0x78 / 4] = reinterpret_cast<void*>(&native_target_x);
+    target_vtable[0x7c / 4] = reinterpret_cast<void*>(&native_target_y);
+    void* native_target[4] = {target_vtable};
+
+    Random random{seed};
+    long differing = 0, placed = 0, targets = 0, outside = 0, untargeted = 0, switched = 0;
+    for (long index = 0; index < cases; ++index) {
+        const std::uint32_t mode = random.below(3), safe_frames = random.below(5);
+        std::memset(g_native_view, 0, sizeof g_native_view);
+        std::memset(g_native_renderer, 0, sizeof g_native_renderer);
+        std::memset(g_native_toolbar, 0, sizeof g_native_toolbar);
+        arm_renderer_navigation();
+        field<void*>(g_native_toolbar, kWindow) = kToolbarWindow;
+        field<void*>(g_native_view, kRenderer) = g_native_renderer;
+        field<std::uint32_t>(g_native_view, kMode) = mode;
+        field<std::uint32_t>(g_native_view, kSafeFrames) = safe_frames;
+        *image.at<void**>(kToolbar) = g_native_toolbar;
+        *image.at<void**>(kView) = g_native_view;
+
+        std::string text = "camt";
+        bool has_target = false, target_in_world = true;
+        if (random.chance(2)) {
+            text = "cmra " + std::to_string(random.range(-500, 9000)) + " " + std::to_string(random.range(-500, 1500));
+            ++placed;
+        } else if (!random.chance(4)) {
+            has_target = true;
+            g_target_x = random.range(-200, 8600);
+            g_target_y = random.range(-200, 1400);
+            target_in_world = g_target_x >= 0 && g_target_x < 0x20a0 && g_target_y >= 0 && g_target_y < 0x4b0;
+            ++(target_in_world ? targets : outside);
+        } else {
+            ++untargeted;
+        }
+
+        std::string script = text + ",endm";
+        std::vector<std::uint8_t> macro(0x400, 0);
+        field<char*>(macro.data(), 0xc) = script.data();
+        field<char*>(macro.data(), 0x10) = script.data();
+        field<std::int32_t>(macro.data(), 0x14) = static_cast<std::int32_t>(script.size());
+        field<void*>(macro.data(), 0xa8) = has_target ? native_target : nullptr;
+        g_native_calls.clear();
+        g_origin_as_target = text == "camt";
+        native_command(macro.data());
+
+        ui::SfcViewState state;
+        state.viewport_navigation_mode = static_cast<ui::ViewportNavigationMode>(mode);
+        state.manual_navigation_safe_frame_count = safe_frames;
+        Host host;
+        creatures1::objects::Object target;
+        script_camera::run_system_command(text, has_target ? &target : nullptr, state, host, host.calls);
+        // The original returns before the origin call without a target or
+        // with one outside the world; LC's host is told and decides there.
+        if (text == "camt" && !(has_target && target_in_world) && !host.calls.empty()) host.calls.pop_back();
+
+        if (field<std::uint32_t>(g_native_view, kMode) != mode) ++switched;
+        if (g_native_calls != host.calls ||
+            field<std::uint32_t>(g_native_view, kMode) !=
+                static_cast<std::uint32_t>(state.viewport_navigation_mode) ||
+            field<std::uint32_t>(g_native_view, kSafeFrames) != state.manual_navigation_safe_frame_count) {
+            if (++differing <= 10) {
+                std::printf("script camera case %ld (%s, mode %u)\n  native: %s; mode %u\n  lc:     %s; mode %u\n",
+                            index, text.c_str(), static_cast<unsigned>(mode), joined(g_native_calls).c_str(),
+                            static_cast<unsigned>(field<std::uint32_t>(g_native_view, kMode)),
+                            joined(host.calls).c_str(), static_cast<unsigned>(state.viewport_navigation_mode));
+            }
+        }
+    }
+    std::printf("script camera: %ld cases (%ld cmra, %ld camt in the world, %ld outside it, %ld without a target; "
+                "%ld switches to manual navigation): %ld differ -> %s\n",
+                cases, placed, targets, outside, untargeted, switched, differing, differing == 0 ? "OK" : "FAILED");
+    return differing;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -300,6 +414,7 @@ int main(int argc, char** argv) {
         {"!InvalidateRect", reinterpret_cast<void*>(&native_invalidate_rect)},
         {"!LoadCursorA", reinterpret_cast<void*>(&native_load_cursor)},
         {"!SetCursor", reinterpret_cast<void*>(&native_set_cursor)},
+        {"!PtInRect", reinterpret_cast<void*>(&native_pt_in_rect)},
         {"!#4870", reinterpret_cast<void*>(&native_from_handle)},       // CWnd::FromHandle
         {"!#3825", reinterpret_cast<void*>(&native_default)},           // CWnd::Default
         {"!#6853", reinterpret_cast<void*>(&native_get_scroll_pos)},    // CWnd::GetScrollPos
@@ -313,6 +428,8 @@ int main(int argc, char** argv) {
     }
     image.redirect(kNativeRendererScroll, reinterpret_cast<const void*>(&native_renderer_scroll));
     image.redirect(kNativePointerUpdate, reinterpret_cast<const void*>(&native_pointer_update));
+
+    image.redirect(kNativeSetViewportOrigin, reinterpret_cast<const void*>(&native_set_viewport_origin));
 
     using Handler = void(__attribute__((thiscall)) *)(void*, std::uint32_t, int, int);
     const auto native_begin = image.at<Handler>(kNativeBeginDrag);
@@ -453,16 +570,17 @@ int main(int argc, char** argv) {
         if (!mismatch.empty() && ++differing <= 10) std::printf("case %ld: %s\n", index, mismatch.c_str());
         else if (!mismatch.empty()) std::printf("case %ld\n", index);
     }
+    const bool camera_matches = compare_script_camera(image, cases, seed) == 0;
     std::printf("covered: %ld operations: %ld presses, %ld releases, %ld moves (%ld during a drag, %ld of them "
                 "without the middle button); %ld scrolls (%ld with a scroll limit), %ld switches to manual navigation\n",
                 operations, presses, releases, moves, moves_dragging, moves_without_middle, scrolled, clamped,
                 switched);
 #if defined(LC_NATIVE_MODE) && !defined(EQUIVALENCE_EXPECT)
     std::printf("%ld cases: %ld differ -> %s\n", cases, differing, differing == 0 ? "OK" : "FAILED");
-    return differing == 0 ? 0 : 1;
+    return differing == 0 && camera_matches ? 0 : 1;
 #else
     std::printf("%ld cases: %ld differ, %ld of them first at a move without the middle button during a drag\n",
                 cases, differing, differing_at_row94_move);
-    return 0;
+    return camera_matches ? 0 : 1;
 #endif
 }

@@ -2618,11 +2618,11 @@ void WindowsMacroHost::send_main_frame_command(std::uint32_t command) {
     frame->PostMessageA(WM_COMMAND, static_cast<WPARAM>(command), 0);
 }
 
-void WindowsMacroHost::enable_viewport_navigation() {
-    // SetViewportNavigationMode(1) is the manual mode the document already
-    // models as "navigation not disabled".
-    document_.request_event_bar_viewport_origin(document_.viewport_left(),
-                                                document_.renderer_viewport_top());
+void WindowsMacroHost::set_manual_viewport_navigation() {
+    // ExecuteSystemCAOSCommand calls SetViewportNavigationMode(1) @00437610
+    // on the view for `cmra` (@0041cdff) and `camt` (@0041cff2).
+    document_.set_world_view_navigation_mode(
+        creatures1::ui::ViewportNavigationMode::manual);
 }
 
 void WindowsMacroHost::set_viewport_origin(int x, int y) {

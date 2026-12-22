@@ -225,7 +225,7 @@ public:
     // renderer viewport, MapData and the script-definition table.
     void move_main_window(int left, int top, int right, int bottom) override;
     void send_main_frame_command(std::uint32_t command) override;
-    void enable_viewport_navigation() override;
+    void set_manual_viewport_navigation() override;
     void set_viewport_origin(int x, int y) override;
     void open_world_file(std::string_view path) override;
     void set_ground_height(std::uint32_t x_block,
