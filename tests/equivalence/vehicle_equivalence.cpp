@@ -31,7 +31,8 @@
 // queued object events and the queued stimuli must match.
 //
 // Not generated: part animation sequences, and vehicles beyond one world
-// width (row 52).  Not compared: dirty rectangles.
+// width (row 52).  Not compared: dirty rectangles (row 110 changes only
+// those).
 
 #include "native_image.hpp"
 

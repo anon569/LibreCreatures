@@ -7,6 +7,8 @@
 
 #include "../world/geometry.hpp"
 
+#include <array>
+
 namespace creatures1::objects {
 
 namespace {
@@ -37,6 +39,15 @@ int wrap_vehicle_x_once(int x) {
 std::size_t ground_block_for_x(int x) {
     // x is normalized into the C1 world before this helper is called.
     return static_cast<std::size_t>(x >> 5);
+}
+
+// What moved from `old_bounds` to `new_bounds` is drawn anew in one piece.
+void queue_moved_bounds(Vehicle& vehicle, const world::WorldRect& old_bounds,
+                        const world::WorldRect& new_bounds,
+                        CompoundObjectMoveRedrawHost& renderer) {
+    world::WorldRect dirty_bounds{};
+    world::union_wrapped_world_rects(dirty_bounds, old_bounds, new_bounds);
+    renderer.queue_compound_object_dirty_rect(vehicle, dirty_bounds);
 }
 
 } // namespace
@@ -295,7 +306,19 @@ void Vehicle::tick(VehicleTickHost& host) {
                 continue;
             }
         }
+        world::WorldRect old_bounds{};
+        candidate->get_bounds(&old_bounds);
         candidate->move_by(delta_x, delta_y);
+        // LibreCreatures deviation.  Native moves the passengers and the
+        // vehicle's parts, then draws anew only part 0's old and new place,
+        // 32 pixels wider on every side (CompoundObject::MoveByAndRedraw
+        // @0042aad0).  What reaches farther stayed on the screen where the
+        // ride began, and did not show where it was.
+        if (LC_FIX(110)) {  // original-bugs.md row 110
+            world::WorldRect new_bounds{};
+            candidate->get_bounds(&new_bounds);
+            queue_moved_bounds(*this, old_bounds, new_bounds, host);
+        }
         if (index >= host.object_count()) {
             host.report_invalid_index();
             continue;
@@ -306,7 +329,29 @@ void Vehicle::tick(VehicleTickHost& host) {
         }
     }
 
+    // Row 110 again: the vehicle's own parts beside part 0.
+    std::array<world::WorldRect, kPartCapacity> old_part_bounds{};
+    if (LC_FIX(110)) {
+        for (int index = 1; index < part_count(); ++index) {
+            const auto slot = static_cast<std::size_t>(index);
+            if (part(slot).entity != nullptr) {
+                part(slot).entity->get_current_image_bounds(
+                    old_part_bounds[slot]);
+            }
+        }
+    }
     move_by_and_redraw(delta_x, delta_y, host);
+    if (LC_FIX(110)) {
+        for (int index = 1; index < part_count(); ++index) {
+            const auto slot = static_cast<std::size_t>(index);
+            if (part(slot).entity != nullptr) {
+                world::WorldRect new_bounds{};
+                part(slot).entity->get_current_image_bounds(new_bounds);
+                queue_moved_bounds(*this, old_part_bounds[slot], new_bounds,
+                                   host);
+            }
+        }
+    }
 }
 
 namespace {

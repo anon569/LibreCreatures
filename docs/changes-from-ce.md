@@ -179,6 +179,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - `mvto`, `mvby` and `mcrt` move a vehicle for good; it no longer jumps
   back.  (row 57)
 - A moving vehicle shows lowercase animation frames correctly.  (row 59)
+- A tall object on a moving vehicle is drawn whole; its upper part no
+  longer stays behind on the screen.  (row 110)
 - A carried object's drawing plane no longer depends on memory addresses.
   (row 25)
 
