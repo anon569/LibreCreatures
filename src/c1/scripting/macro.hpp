@@ -905,7 +905,10 @@ public:
     virtual void move_main_window(int left, int top, int right,
                                   int bottom) = 0;
     virtual void send_main_frame_command(std::uint32_t command) = 0;
-    virtual void enable_viewport_navigation() = 0;
+    // `sys: cmra` and `sys: camt` leave Track Creature for manual navigation
+    // (ui::set_viewport_navigation_mode, manual mode requested) before they
+    // place the view, so the view stays where the script put it.
+    virtual void set_manual_viewport_navigation() = 0;
     virtual void set_viewport_origin(int x, int y) = 0;
     virtual void open_world_file(std::string_view path) = 0;
     virtual void set_ground_height(std::uint32_t x_block,
