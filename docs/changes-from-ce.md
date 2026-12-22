@@ -149,6 +149,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   (rows 20, 58)
 - `evnt` with no object, and a bad value used as an object, no longer crash
   the game.  (rows 19, 21)
+- A command for one class of object does nothing on an object of another
+  class that `setv clas` has put into that class's family.  CE used it as
+  that class and wrote into, or past, its memory.  (row 106)
 - A syntax error is written to the debug log and the script carries on.
   CE showed a modal "OK / Cancel" box from inside the running script, and
   Cancel on a script a kit had sent ended the game.  (row 65)
