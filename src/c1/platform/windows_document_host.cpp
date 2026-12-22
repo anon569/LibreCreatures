@@ -838,6 +838,20 @@ void C1WindowsDocument::repair_world_data() {
             }
         }
     }
+
+    // LibreCreatures deviation: a creature that teleported in the original
+    // game, or with row 105 off, is saved on the teleporter's plane.  Give it
+    // its own back.
+    if (LC_FIX(105)) {  // original-bugs.md row 105
+        for (std::size_t index = 0; index < creature_count(); ++index) {
+            auto* creature = dynamic_cast<creatures1::creatures::Creature*>(
+                creature_at(index));
+            if (creature != nullptr &&
+                creature->skeleton().is_stranded_on_foreign_render_plane()) {
+                creature->skeleton().restore_normal_render_plane();
+            }
+        }
+    }
 }
 
 std::string C1WindowsDocument::world_directory() const {

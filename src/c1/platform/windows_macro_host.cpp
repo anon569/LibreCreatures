@@ -1002,6 +1002,15 @@ void WindowsMacroHost::teleport_target_and_refresh_selection(
         }
 
         skeleton.set_bounds_reference_object(nullptr);
+        // LibreCreatures deviation: boarding puts the creature on a plane
+        // beside the vehicle's, and every other way off gives it its own
+        // plane back (Creature::HandleDropEvent @00409ae0).  Native `tele`
+        // (Macro::ExecuteInterpreter @0041dc40, 0041e672 to 0041e727) does
+        // not, so the creature stays on the teleporter's plane, behind what
+        // it should stand in front of.
+        if (LC_FIX(105)) {  // original-bugs.md row 105
+            skeleton.restore_normal_render_plane();
+        }
         skeleton.set_bounds_mode(
             static_cast<std::uint32_t>(
                 creatures1::objects::Object::BoundsMode::unbounded_2),

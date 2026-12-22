@@ -186,6 +186,9 @@
 #ifndef LC_FIX_57
 #define LC_FIX_57 LC_FIX_DEFAULT  // mvto/mvby/mcrt move a vehicle's position
 #endif
+#ifndef LC_FIX_105
+#define LC_FIX_105 LC_FIX_DEFAULT  // teleported creature gets its own plane back
+#endif
 #ifndef LC_FIX_59
 #define LC_FIX_59 LC_FIX_DEFAULT  // moving vehicle frame codes
 #endif
