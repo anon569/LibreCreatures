@@ -191,6 +191,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The hand is drawn over everything, including objects made after it.
 - The hand lets go of an object that is killed or deleted while carried,
   instead of freezing.  (row 31)
+- The hand keeps a creature it lifts off a vehicle at the moment the
+  vehicle lets its passengers out, instead of freezing.  (row 109)
 - A held object hangs in the hand's grip, centred between the fingers
   and the thumb, not off to one side; it drops where it is drawn.  From
   LibreC2e, by Jeff Dehut.  (row 91)

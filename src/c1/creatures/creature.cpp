@@ -2505,6 +2505,22 @@ void Creature::handle_drop_event(
 
     objects::Object& source = *event.source;
     if (source.has_bounds_flag(objects::Object::kIsVehicle)) {
+        // LibreCreatures deviation: `dpas` only queues this event, so
+        // something else can take the creature off the vehicle before the
+        // event is handled.  HandleDropEvent @00409ae0 does not check.  With
+        // the creature just picked up by the hand, it stands it on the floor
+        // but does not tell the hand, whose own pickup event then hides the
+        // hand for something that no longer follows the mouse: the hand is
+        // frozen until the world is loaded again.  A creature that another
+        // vehicle took would lose its ride the same way.
+        if (LC_FIX(109)) {  // original-bugs.md row 109
+            const objects::Object* carrier =
+                skeleton_.bounds_reference_object();
+            if (skeleton_.uses_unbounded_world_position() ||
+                (carrier != nullptr && carrier != &source)) {
+                return;
+            }
+        }
         skeleton_.previous_sprite_bounds = skeleton_.sprite_bounds;
         if (skeleton_.body != nullptr) {
             if (skeleton_.body != nullptr) {

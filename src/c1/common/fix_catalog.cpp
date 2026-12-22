@@ -93,7 +93,8 @@ const FixCatalogEntry kFixCatalog[] = {
      sizeof(kReachChoices) / sizeof(kReachChoices[0])},
     {94, "middle-button drag ends with the button", "The hand and the interface", FixTier::locked},
     {95, "the hand keeps its hold while the view is dragged", "The hand and the interface", FixTier::locked},
-    {96, "typing survives a push of the learning computer", "The hand and the interface", FixTier::default_on},};
+    {96, "typing survives a push of the learning computer", "The hand and the interface", FixTier::default_on},
+    {109, "hand keeps a creature its vehicle lets out", "The hand and the interface", FixTier::locked},};
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
 
