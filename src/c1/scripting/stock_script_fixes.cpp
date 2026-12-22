@@ -64,6 +64,13 @@ namespace {
 // placed in one turn.  An egg left without its timer by the stock script is
 // given it on load (laid_egg_without_timer, C1WindowsDocument::
 // repair_world_data).
+//
+// Spinning top (2 13 1 4): Activate 1 sets actv 1, spins and clears it at
+// its end.  Picking the top up runs event 4 in its place, which stops the
+// spin but leaves actv 1, so a top picked up while it spins refuses every
+// creature's push until something else spins it to the end.  Event 4 now
+// clears actv too, and a top whose script is patched has actv cleared
+// (C1WindowsDocument::repair_world_data).
 constexpr StockScriptFix kStockScriptFixes[] = {
     {69, 4, 0, 0, 21,
      "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
@@ -164,6 +171,9 @@ constexpr StockScriptFix kStockScriptFixes[] = {
      "setv obv0 var0,setv obv1 0,tick 900,subv var2 hght,mvto var1 var2,"
      "pose 0,slim,evnt targ,dde: negg,targ ownr,stm# writ ownr 29,wait 60,"
      "endi,done,endm"},
+    {108, 2, 13, 1, 4,
+     "setv obv0 1,fade,pose 0,endm",
+     "setv obv0 1,setv actv 0,fade,pose 0,endm"},
 };
 
 } // namespace
@@ -188,6 +198,8 @@ bool stock_script_row_fixed(int row) {
         return LC_FIX(92);
     case 98:
         return LC_FIX(98);
+    case 108:
+        return LC_FIX(108);
     default:
         return false;
     }

@@ -221,6 +221,9 @@
 #ifndef LC_FIX_98
 #define LC_FIX_98 LC_FIX_DEFAULT  // laid eggs get their timer
 #endif
+#ifndef LC_FIX_108
+#define LC_FIX_108 LC_FIX_DEFAULT  // the spinning top picked up while it spins
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28

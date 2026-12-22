@@ -255,6 +255,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   animation, and Say Need gives sleepiness the tired pose.  (rows 69, 70)
 - Norns can play the drum: it no longer loads stuck in the active state,
   and playing it clears that state again.  (row 71)
+- A spinning top picked up while it spins can be played with again: the
+  pick-up script now clears the active state of the spin it stops, if it is
+  still the shipped text.  (row 108)
 - The island boat runs on a working timer, as the rafts and the cart do:
   the timer docks it at each end and sends it back.  (row 72)
 - With LibreFixes row 92 on (it is off by default), the shower can cool a
