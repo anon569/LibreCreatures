@@ -202,6 +202,12 @@ public:
                      SkeletonRenderPlaneHost& render_plane_host,
                      objects::ObjectSoundPlaybackHost& sound_host);
     void update_limb_frames_for_pose();
+    // Puts the body back on the creature's own plane and the limbs around it,
+    // as Creature::HandleDropEvent @00409ae0 does when a vehicle lets it go.
+    void restore_normal_render_plane();
+    // Whether the creature stands free in the world but is still drawn on
+    // the plane a vehicle or the hand gave it (original-bugs.md row 105).
+    bool is_stranded_on_foreign_render_plane() const;
 
     // Reads a bracketed animation sequence such as "[13141516R]".  The
     // returned pointer preserves the executable's caller contract: it points

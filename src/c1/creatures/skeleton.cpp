@@ -853,6 +853,20 @@ void Skeleton::update_limb_frames_for_pose() {
     }
 }
 
+void Skeleton::restore_normal_render_plane() {
+    if (body == nullptr) {
+        return;
+    }
+    body->set_render_plane(normal_render_plane);
+    update_limb_frames_for_pose();
+}
+
+bool Skeleton::is_stranded_on_foreign_render_plane() const {
+    return body != nullptr && bounds_mode() == BoundsMode::default_world &&
+           bounds_reference_object() == nullptr &&
+           body->render_plane() != normal_render_plane;
+}
+
 void Skeleton::clear_body_parts_and_gallery(
     SkeletonLifetimeHost& lifetime_host) {
     for (LimbPart*& chain_head : limb_chain_heads) {

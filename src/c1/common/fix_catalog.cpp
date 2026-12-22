@@ -96,6 +96,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {96, "typing survives a push of the learning computer", "The hand and the interface", FixTier::default_on},
     {97, "dropped lemons land just below the carrot's plane", "World data (repaired on load)", FixTier::default_on},
     {98, "laid eggs get their timer", "World data (repaired on load)", FixTier::default_off},
+    {105, "teleported creature gets its own plane back", "World, objects and vehicles", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
