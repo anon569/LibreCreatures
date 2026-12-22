@@ -2944,6 +2944,51 @@ objects::ObjectEventId Creature::click_event_id_at_world_position(
     return objects::ObjectEventId::no_event;
 }
 
+void Creature::trace_click_parts() const {
+    // Lab trace (category "parts"): the two rectangles
+    // click_event_id_at_world_position tests, in its order, and the down
+    // foot.  Written when any of them changed since this creature's last line.
+    struct Parts {
+        world::WorldRect head{};
+        world::WorldRect body{};
+        int foot_x = 0;
+        int foot_y = 0;
+    };
+    static std::unordered_map<unsigned long, Parts> last_parts;  // by moniker
+    const unsigned long moniker =
+        trace_moniker(skeleton_.genome_source_filename);
+
+    Parts now;
+    if (skeleton_.limb_chain_heads[0] != nullptr) {
+        image_bounds(*skeleton_.limb_chain_heads[0], now.head);
+    }
+    if (skeleton_.body != nullptr) {
+        image_bounds(*skeleton_.body, now.body);
+    }
+    now.foot_x = skeleton_.down_foot_x;
+    now.foot_y = skeleton_.down_foot_y;
+
+    const auto same = [](const world::WorldRect& a, const world::WorldRect& b) {
+        return a.min_x == b.min_x && a.min_y == b.min_y &&
+               a.max_x == b.max_x && a.max_y == b.max_y;
+    };
+    const auto found = last_parts.find(moniker);
+    if (found != last_parts.end() && same(found->second.head, now.head) &&
+        same(found->second.body, now.body) &&
+        found->second.foot_x == now.foot_x &&
+        found->second.foot_y == now.foot_y) {
+        return;
+    }
+    last_parts[moniker] = now;
+    common::lab_trace(common::LabTrace::parts,
+                      "moniker=%08lx parts head=%d,%d,%d,%d body=%d,%d,%d,%d "
+                      "foot=%d,%d",
+                      moniker,
+                      now.head.min_x, now.head.min_y, now.head.max_x,
+                      now.head.max_y, now.body.min_x, now.body.min_y,
+                      now.body.max_x, now.body.max_y, now.foot_x, now.foot_y);
+}
+
 void Creature::get_part_center(int* out_x, int* out_y, int part_index) const {
     if (out_x == nullptr || out_y == nullptr) {
         return;

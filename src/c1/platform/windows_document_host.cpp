@@ -3131,6 +3131,10 @@ void C1WindowsDocument::dispatch_world_tick_phase(std::uint32_t phase) {
     //   7           -> UpdateAllCreatureDriveThresholdStates   @ 00432ce0
     //   15          -> AdvanceBacteriumServicePhase            @ 00433310
     //   3, 6, 11, 14 -> idle
+    {
+        WindowsCreatureWorldUpdateHost trace_host(*this);
+        creatures1::creatures::trace_all_creature_click_parts(trace_host);
+    }
     const auto start = std::chrono::steady_clock::now();
     switch (phase) {
     case 0:

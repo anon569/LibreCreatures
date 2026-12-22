@@ -392,7 +392,7 @@ Off unless set; none changes the game's behaviour.
 
 | Environment variable | Build | Effect |
 | --- | --- | --- |
-| `C1_LAB_TRACE`, `C1_LAB_TRACE_CATEGORIES` | both | An event trace for the c1-lab harness: kits, kit pipe, selection, camera, scripts, sound, lifecycle, attention, rides, actions, goals, touch, lifts, sprites, dendrites. |
+| `C1_LAB_TRACE`, `C1_LAB_TRACE_CATEGORIES` | both | An event trace for the c1-lab harness: kits, kit pipe, selection, camera, scripts, sound, lifecycle, attention, rides, actions, goals, touch, lifts, sprites, dendrites, timing, parts. |
 | `C1_BRAIN_RECORD`, `C1_BRAIN_RECORD_MONIKERS` | both | Records creatures' brains (every neuron and dendrite, with each frame's action and attention) to compressed files in a folder, for study with `scripts/brain_record.py`. |
 | `C1_TRACE_TICK` | both | World tick timing to `Creatures.tick.log`. |
 | `C1_TRACE_CREATURE` | both | Per-creature placement and movement probes. |

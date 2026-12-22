@@ -1108,6 +1108,7 @@ public:
     // Lab trace (category "rides"): this creature boarding or leaving a
     // vehicle or lift.
     void trace_ride(const char* what, const objects::Object& vehicle) const;
+    void trace_click_parts() const;
     // Lab trace (category "actions"): an action's script run, through its
     // target's script ("it"), the creature's own ("own"), or none.
     void trace_action_run(std::uint32_t action_id,
