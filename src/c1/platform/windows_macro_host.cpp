@@ -693,8 +693,59 @@ void WindowsMacroHost::stop_creature_involuntary_action(
     }
 }
 
+namespace {
+
+// The drawing plane an object or creature has when nothing carries it, as
+// EndInteractionWithSource @00428bb0 and Creature::HandleDropEvent @00409ae0
+// give it back.
+void restore_own_render_plane(creatures1::objects::Object& object,
+                              creatures1::creatures::Creature* creature) {
+    if (creature != nullptr) {
+        creatures1::creatures::Skeleton& skeleton = creature->skeleton();
+        if (skeleton.body != nullptr) {
+            skeleton.body->set_render_plane(skeleton.normal_render_plane);
+            skeleton.update_limb_frames_for_pose();
+        }
+    } else if (auto* simple =
+                   dynamic_cast<creatures1::objects::SimpleObject*>(&object)) {
+        if (simple->entity() != nullptr) {
+            simple->entity()->set_render_plane(
+                simple->saved_entity_render_plane);
+        }
+    }
+}
+
+} // namespace
+
 void WindowsMacroHost::set_object_bounds_mode(
     creatures1::objects::Object& object, std::uint32_t mode) {
+    // LibreCreatures deviation.  `mcrt` (Macro::ExecuteInterpreter @0041dc40)
+    // and the other commands that write the bounds mode do not ask who has
+    // the object.  Taken from the hand, it no longer followed the mouse, and
+    // the hand, which is placed on what it carries, froze until the world
+    // was loaded again.  The hand lets go first.  `mcrt` also left what it
+    // took from the hand or off a vehicle on the drawing plane it had there;
+    // it gets its own back, as from a drop.
+    if (LC_FIX(111)) {  // original-bugs.md row 111
+        using BoundsMode = creatures1::objects::Object::BoundsMode;
+        const auto requested =
+            static_cast<BoundsMode>(static_cast<std::uint8_t>(mode));
+        const bool leaves_hand = object.uses_unbounded_world_position() &&
+                                 requested != BoundsMode::unbounded_1 &&
+                                 &object != document_.pointer_tool();
+        // `mcrt` has already cut the tie to the carrier.
+        const bool leaves_carrier =
+            (object.bounds_mode() == BoundsMode::vehicle_local ||
+             object.bounds_mode() == BoundsMode::explicit_rectangle) &&
+            requested == BoundsMode::unbounded_2 &&
+            object.bounds_reference_object() == nullptr;
+        if (leaves_hand) {
+            document_.release_from_pointer_tool(object);
+        }
+        if (leaves_hand || leaves_carrier) {
+            restore_own_render_plane(object, creature_of(object));
+        }
+    }
     object.set_bounds_mode(mode, document_.renderables());
 }
 
