@@ -694,6 +694,9 @@ public:
     void OnCloseDocument() override;
 
     void set_full_redraw_pending(bool pending) override;
+    // LibreCreatures (row 107): reads the spinning top's pictures again after
+    // Options > LibreFixes switched their repair.
+    void reload_spinning_top();
 
     bool open_framework_document(creatures1::application::Document& /*document*/, std::string_view path) override;
 

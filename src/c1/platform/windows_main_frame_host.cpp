@@ -1345,7 +1345,14 @@ void C1MainFrame::OnLibreFixes() {
 #if defined(LC_COMPAT_RUNTIME)
     creatures1::common::lab_trace(creatures1::common::LabTrace::timing,
                                   "OnLibreFixes: command handler entered");
+    const bool spinning_top_repaired = LC_FIX(107);
     creatures1::platform::show_fixes_dialog(this);
+    if (LC_FIX(107) != spinning_top_repaired) {
+        if (auto* document =
+                DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument())) {
+            document->reload_spinning_top();
+        }
+    }
 #else
     AfxMessageBox(
         _T("LibreFixes needs a build with the live fix toggles ")

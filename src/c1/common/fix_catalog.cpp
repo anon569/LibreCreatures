@@ -97,6 +97,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {97, "dropped lemons land just below the carrot's plane", "World data (repaired on load)", FixTier::default_on},
     {98, "laid eggs get their timer", "World data (repaired on load)", FixTier::default_off},
     {105, "teleported creature gets its own plane back", "World, objects and vehicles", FixTier::default_on},
+    {107, "the spinning top's even pixels", "World, objects and vehicles", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

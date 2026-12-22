@@ -192,6 +192,9 @@
 #ifndef LC_FIX_59
 #define LC_FIX_59 LC_FIX_DEFAULT  // moving vehicle frame codes
 #endif
+#ifndef LC_FIX_107
+#define LC_FIX_107 LC_FIX_DEFAULT  // the spinning top's even pixels
+#endif
 
 // World data (repaired on load).
 #ifndef LC_FIX_26

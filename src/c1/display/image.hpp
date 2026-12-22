@@ -66,6 +66,11 @@ public:
     Image& operator=(const Image&) = delete;
 
     void release_pixel_data(PixelCacheState& cache);
+    // Not native: the sprite file now reads differently (a fix to its
+    // pictures was switched).  The pixels are read again when next needed.
+    // An image the game owns or has drawn into keeps its pixels.
+    void forget_file_pixels(PixelCacheState& cache);
+
     std::uint8_t* get_pixel_data(
         PixelCacheState& cache,
         SpriteFileCache& sprite_files,

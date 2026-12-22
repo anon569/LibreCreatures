@@ -56,6 +56,14 @@ void Image::configure(Gallery* gallery,
     pixel_data_.reset();
 }
 
+void Image::forget_file_pixels(PixelCacheState& cache) {
+    if (has_flag(ImageCacheFlag::owns_pixel_data_directly) ||
+        is_cache_protected() || pixel_version_ != 0) {
+        return;
+    }
+    release_pixel_data(cache);
+}
+
 void Image::release_pixel_data(PixelCacheState& cache) {
     // An Image can only be unlinked from the cache that loaded it.  In
     // particular, do not let a mismatched caller corrupt a second cache.

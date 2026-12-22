@@ -19,6 +19,7 @@
 #include "../world/viewport.hpp"
 #include "../archive/funeral_kit.hpp"
 #include "../creatures/egg.hpp"
+#include "../display/spinning_top.hpp"
 #include "../objects/object_handle.hpp"
 #include "../creatures/load_dump.hpp"
 #include "../creatures/creature_field_dump.hpp"
@@ -773,6 +774,28 @@ void C1WindowsDocument::set_full_redraw_pending(bool pending) {
     if (renderer_ != nullptr) {
         renderer_->set_full_redraw_pending(pending);
     }
+}
+
+void C1WindowsDocument::reload_spinning_top() {
+    sprite_files_.clear();
+    if (world_runtime_ != nullptr) {
+        for (std::size_t index = 0; index < world_runtime_->gallery_count();
+             ++index) {
+            creatures1::display::Gallery* gallery =
+                world_runtime_->gallery_at(index);
+            if (gallery == nullptr || gallery->images == nullptr ||
+                !creatures1::display::is_spinning_top_file(
+                    creatures1::display::sprite_file_name(
+                        gallery->sprite_file_id))) {
+                continue;
+            }
+            world_runtime_->forget_retired_galleries(gallery->sprite_file_id);
+            for (std::uint32_t image = 0; image < gallery->image_count; ++image) {
+                gallery->images[image].forget_file_pixels(pixel_cache_);
+            }
+        }
+    }
+    set_full_redraw_pending(true);
 }
 
 bool C1WindowsDocument::open_framework_document( creatures1::application::Document& /*document*/, std::string_view path) {
