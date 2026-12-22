@@ -824,6 +824,16 @@ bool has_compound_family(const objects::Object& object) {
     return classifier_family(object) == 3u;
 }
 
+// Native admits every creature command (and the rvalues `chem`, `driv`,
+// `drv!` and `gend`) by the same family byte, here 4.  The class check stays
+// beside it: a native command on another class scripted into family 4 reads
+// and writes Creature fields past the object.  `cage`, `dead`, `aslp` and
+// `baby` as rvalues have no family test in the original, only the read.
+bool is_family_four_creature(const MacroRuntimeHost& runtime,
+                             const objects::Object& object) {
+    return classifier_family(object) == 4u && runtime.is_creature_object(object);
+}
+
 std::uint32_t classifier_genus(const objects::Object& object) {
     return (object.classifier_base() >> 16) & 0xffu;
 }
@@ -940,7 +950,7 @@ std::uint32_t Macro::parse_rvalue(MacroRuntimeHost& runtime,
         return object_pointer_value(object_context.it_object);
     }
     if (token == kRvalueWinningDrive) {
-        return target == nullptr || !runtime.is_creature_object(*target)
+        return target == nullptr || !is_family_four_creature(runtime, *target)
                    ? 0
                    : runtime.creature_value(
                          *target, MacroCreatureValue::winning_drive, 0);
@@ -1010,7 +1020,7 @@ std::uint32_t Macro::parse_rvalue(MacroRuntimeHost& runtime,
     }
     if (token == kRvalueOwnerGender) {
         objects::Object* owner = object_context.script_owner;
-        return owner == nullptr || !runtime.is_creature_object(*owner)
+        return owner == nullptr || !is_family_four_creature(runtime, *owner)
                    ? 0
                    : runtime.creature_value(
                          *owner, MacroCreatureValue::gender, 0);
@@ -1028,7 +1038,7 @@ std::uint32_t Macro::parse_rvalue(MacroRuntimeHost& runtime,
     if (token == kRvalueChemical) {
         const std::uint32_t index = parse_rvalue(runtime, diagnostics);
         return target == nullptr || index > 0xffu ||
-                       !runtime.is_creature_object(*target)
+                       !is_family_four_creature(runtime, *target)
                    ? 0
                    : runtime.creature_value(
                          *target, MacroCreatureValue::chemical_concentration,
@@ -1163,7 +1173,7 @@ std::uint32_t Macro::parse_rvalue(MacroRuntimeHost& runtime,
     if (token == kRvalueDrive) {
         const std::uint32_t index = parse_rvalue(runtime, diagnostics);
         return target == nullptr || index > 0xfu ||
-                       !runtime.is_creature_object(*target)
+                       !is_family_four_creature(runtime, *target)
                    ? 0
                    : runtime.creature_value(
                          *target, MacroCreatureValue::drive_level, index);
@@ -1406,7 +1416,7 @@ void Macro::execute_aim_prefix_command(MacroObjectMotionHost& host,
     // is a no-op after parsing; it is not a syntax failure.
     const std::uint32_t part_index = parse_rvalue(runtime, host);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         host.set_motion_target_part_index(*target, part_index);
     }
 }
@@ -1480,7 +1490,7 @@ void Macro::execute_stimulus_prefix_command(MacroStimulusHost& host,
         return;
     }
     if (source != nullptr && target != nullptr &&
-        runtime.is_creature_object(*target)) {
+        is_family_four_creature(runtime, *target)) {
         host.queue_built_in_stimulus(*source, *target, stimulus_index);
     }
 }
@@ -1561,7 +1571,7 @@ void Macro::execute_stimulus_command(MacroStimulusHost& host,
     case MacroStimulusSubcommand::write:
     case MacroStimulusSubcommand::from:
         if (direct_target != nullptr &&
-            runtime.is_creature_object(*direct_target)) {
+            is_family_four_creature(runtime, *direct_target)) {
             host.queue_direct_stimulus(*source, *direct_target, stimulus);
         }
         return;
@@ -1647,7 +1657,7 @@ bool Macro::execute_chemical_command(MacroCommand command,
     const std::uint32_t chemical_index = parse_rvalue(runtime, diagnostics);
     const std::uint32_t moles = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.add_creature_chemical_moles(*target, chemical_index, moles);
     }
     return true;
@@ -1672,7 +1682,7 @@ bool Macro::execute_fire_command(MacroCommand command,
         parse_rvalue(runtime, diagnostics));
 
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.fire_creature_neuron(*target, global_x, global_y, activation);
     }
     return true;
@@ -1694,7 +1704,7 @@ bool Macro::execute_trigger_command(MacroCommand command,
     const std::uint8_t activation = static_cast<std::uint8_t>(
         parse_rvalue(runtime, diagnostics));
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.set_creature_brain_neuron_activation(
             *target, lobe_index, neuron_index, activation);
     }
@@ -1711,7 +1721,7 @@ bool Macro::execute_delete_creature_command(MacroCommand command,
     // classifier family and delegates the complete death policy to
     // Creature::Die; the runtime adapter supplies its CreatureDeathHost.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.die_creature(*target);
     }
     return true;
@@ -1730,7 +1740,7 @@ bool Macro::execute_sleep_command(MacroCommand command,
     // sleep-indicator implementation in Macro.
     const std::uint32_t enabled = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.set_creature_sleep_indicator(*target, enabled);
     }
     return true;
@@ -1748,7 +1758,7 @@ bool Macro::execute_dream_command(MacroCommand command,
     // for a family-0x04 target; the runtime adapter owns the state transition.
     const std::uint32_t countdown = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.set_creature_dream_countdown(*target, countdown);
     }
     return true;
@@ -1764,7 +1774,7 @@ bool Macro::execute_drop_command(MacroCommand command,
     // complete dependent-notification policy, including the built-in-stimulus
     // fallback when no dependent objects are present.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         // LibreCreatures deviation.  NotifyDependentsOnRemoval @00408420
         // gives an empty-handed creature built-in stimulus 0, Disappointment,
         // on every `drop`.  Most object scripts a creature runs to push or
@@ -1795,7 +1805,7 @@ bool Macro::execute_done_command(MacroCommand command,
     // Native `done` has no operands and only acts on a Creature target. The
     // motor policy is kept on Creature; the runtime supplies object identity.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.stop_creature_involuntary_action(*target);
     }
     return true;
@@ -1813,7 +1823,7 @@ MacroControlFlowResult Macro::execute_touch_command(
     // decision neuron and removes/destroys the running Macro. Ordinary
     // nonzero success leaves the cursor advanced.
     objects::Object* target = object_context.target_object;
-    if (target == nullptr || !runtime.is_creature_object(*target)) {
+    if (target == nullptr || !is_family_four_creature(runtime, *target)) {
         // The only arm that reaches LAB_00420c6f, which sets the
         // iteration-completed flag before the common join: dispatch carries
         // straight on past the command.
@@ -1852,7 +1862,7 @@ bool Macro::execute_creature_motor_command(MacroCommand command,
     // performs the explicit low-byte conversion at the Creature boundary.
     const std::uint32_t value = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.set_creature_action_activation_boost(*target, value);
     }
     return true;
@@ -1872,7 +1882,7 @@ bool Macro::execute_creature_runtime_command(
         const std::uint32_t upper_value = parse_rvalue(runtime, diagnostics);
         objects::Object* target = object_context.target_object;
         if (target != nullptr && action_index < 8 &&
-            runtime.is_creature_object(*target)) {
+            is_family_four_creature(runtime, *target)) {
             const std::uint32_t span_bits =
                 upper_value - lower_value + 1u;
             const auto span = static_cast<std::int32_t>(span_bits);
@@ -1902,7 +1912,7 @@ bool Macro::execute_creature_runtime_command(
         // bacterium for a Creature target.  Bacterium owns the world policy;
         // the runtime adapter supplies that policy at the Creature boundary.
         objects::Object* target = object_context.target_object;
-        if (target != nullptr && runtime.is_creature_object(*target)) {
+        if (target != nullptr && is_family_four_creature(runtime, *target)) {
             runtime.update_creature_bacterium(*target);
         }
         return true;
@@ -2110,7 +2120,13 @@ bool Macro::execute_behavior_command(MacroCommand command,
     const std::uint32_t behavior_index = parse_rvalue(runtime, diagnostics);
     const std::uint32_t interaction_flags = parse_rvalue(runtime, diagnostics);
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_simple_object(*target)) {
+    // Native tests the classifier's family byte for 2, so a SimpleObject that
+    // `setv clas` put into another family ignores the command.  It also lets
+    // through any other class in family 2 and writes the four bytes at +0x58
+    // of it, in a compound object the first part's x offset
+    // (docs/original-bugs.md row 106); the class check stops that.
+    if (target != nullptr && classifier_family(*target) == 2u &&
+        runtime.is_simple_object(*target)) {
         runtime.configure_simple_object_behavior(
             *target, behavior_index, interaction_flags);
     }
@@ -2273,7 +2289,7 @@ bool Macro::execute_mate_command(MacroCommand command,
     // interpreter token; censor_script_profanity() only rewrites script text
     // for diagnostics and must not be treated as its semantic implementation.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         runtime.process_creature_insemination(*target);
     }
     return true;
@@ -2369,7 +2385,7 @@ bool Macro::execute_debug_command(MacroCommand command, MacroDebugHost& host,
                                   MacroRuntimeHost& runtime) {
     if (command == MacroCommand::vocabulary) {
         objects::Object* target = object_context.target_object;
-        if (target != nullptr && runtime.is_creature_object(*target)) {
+        if (target != nullptr && is_family_four_creature(runtime, *target)) {
             runtime.initialize_creature_default_vocabulary(*target);
         }
         return true;
@@ -2518,7 +2534,7 @@ MacroControlFlowResult Macro::execute_pointer_command(
     // command; success and the native -1/no-motion result leave the cursor
     // at its current position.
     objects::Object* target = object_context.target_object;
-    if (target != nullptr && runtime.is_creature_object(*target)) {
+    if (target != nullptr && is_family_four_creature(runtime, *target)) {
         const std::uint32_t result =
             runtime.select_creature_target_pose_for_motion(*target, true);
         constexpr std::size_t kCaosCommandRecordBytes =
@@ -2591,7 +2607,7 @@ MacroControlFlowResult Macro::execute_approach_command(
     if (command == MacroCommand::approach) {
         // Native `appr` (004200be) with no Creature target goes on in the
         // same turn and leaves the command as it is.
-        if (target == nullptr || !runtime.is_creature_object(*target)) {
+        if (target == nullptr || !is_family_four_creature(runtime, *target)) {
             return MacroControlFlowResult::iteration_complete;
         }
         runtime.select_creature_walk_gait(*target);
@@ -2609,7 +2625,7 @@ MacroControlFlowResult Macro::execute_approach_command(
         return MacroControlFlowResult::cursor_changed;
     }
 
-    if (target == nullptr || !runtime.is_creature_object(*target)) {
+    if (target == nullptr || !is_family_four_creature(runtime, *target)) {
         // A non-Creature target takes the native fallback: lower-case `appr`
         // is left for the ordinary gait-selection branch on the next pass.
         rewrite_consumed_command(static_cast<CaosToken>(MacroCommand::approach));
@@ -4134,7 +4150,8 @@ MacroControlFlowResult Macro::dispatch_interpreter_command(
         }
         if (command == MacroCommand::walk) {
             objects::Object* target = object_context.target_object;
-            if (target != nullptr && bindings.runtime->is_creature_object(*target)) {
+            if (target != nullptr &&
+                is_family_four_creature(*bindings.runtime, *target)) {
                 bindings.runtime->select_creature_walk_gait(*target);
             }
             // `walk` (0041f171) ends the script's turn on every path.
@@ -4738,7 +4755,12 @@ bool Macro::execute_speech_command(MacroCommand command, MacroSpeechHost& host,
         return false;
     }
 
+    // Each of the three tests the target's family byte for 4 after reading its
+    // operand.
     objects::Object* target = object_context.target_object;
+    if (target != nullptr && !is_family_four_creature(runtime, *target)) {
+        target = nullptr;
+    }
     if (command == MacroCommand::say_hash) {
         const std::uint32_t learned_word_index =
             parse_rvalue(runtime, host);
