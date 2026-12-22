@@ -62,6 +62,7 @@ Some rows are not switched:
 - **Guards** against native crashes, memory corruption or reads past a
   buffer: rows 3, 10, 19, 20, 21, 34, 46, 47, 48, 58, 60, 63, 66, 77, 78, 79, 80,
   81, 82, 84, 85, 86, 87, 89, 100, 101, 102, 103 and 104.  On
+  81, 82, 84, 85, 86, 87, 89 and 106.  On
   any input where native does not crash or corrupt memory they behave as
   native does; a crash cannot be compared.
 - **Row 25:** native's plane depends on heap addresses, so it cannot be
@@ -154,6 +155,7 @@ files; **test** = seen in a function test that runs the native code
 | 101 | `say#` does not check its index, so 80 or more reads past a creature's 80 learned words and the creature says whatever text is there (in a lab run, `say# 999` made a speech bubble). | `say#` (ExecuteInterpreter, 0041de11) | 71431ba | code, lab (CE) |
 | 102 | `new: part` checks neither its target nor the part index: with no target it writes near address 0 and crashes, a part index of 10 or more writes past the target's ten part records (`new: part 99` on a compound object crashes), and on a simple object it writes a part record into the simple object's memory. | `ExecuteNewCommand` @0041d130 (fault at 0041d7f6) | 71431ba | code, lab (CE) |
 | 104 | `scor` reads any index from the score record, so an index other than 0 to 4 reads the memory around it: `scor -1` gives the address of the document's virtual table, `scor 5` the next field. | `scor` (rvalue parser @0041a9d0, read at 0041b4ed) | 71431ba | code, lab (CE) |
+| 106 | The object and creature commands trust the family byte of the target's classifier, which `setv clas` can set to anything, and use the target as that class. `bhvr` on a compound object scripted into family 2 writes its four bytes over the first part's x offset: in a lab run `setv clas 34104320`, `new: part 0 0 0 0 400`, `bhvr 1 3`, `mvto 2420 820` put the object at x 67102676. `cabn`, `gpas` or `dpas` on a compound object that is not a vehicle, `knob` or `spot` on a simple object in family 3, and a creature command on anything else in family 4 read or write past the object. | `ExecuteInterpreter` @0041dc40 | 71431ba | code, lab (CE) |
 
 ### World, objects and vehicles
 
