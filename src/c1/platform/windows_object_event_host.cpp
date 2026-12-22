@@ -933,6 +933,9 @@ char* WindowsCreatureWordsHost::mutable_words_for_event(
         auto* tool = dynamic_cast<creatures1::ui::PointerTool*>(source);
         return tool == nullptr ? nullptr : tool->text_buffer.data();
     }
+    if ((source->classifier_base() & 0xff000000u) != 0x04000000u) {
+        return nullptr;
+    }
     creatures1::creatures::Creature* speaker =
         document_.mutable_creature_for_object(*source);
     if (speaker == nullptr ||

@@ -34,7 +34,11 @@ void WindowsPointerToolRuntimeHost::select_creature(
 
 bool WindowsPointerToolRuntimeHost::is_creature_object(
     const creatures1::objects::Object& object) const {
-    return document_.creature_for_object(object) != nullptr;
+    // PointerTool::HandleQueuedEvent4 @00429620 and ProcessPendingInput
+    // @00428a98 test the classifier's family byte, which `setv clas` can
+    // change; the class check keeps the caller's Creature access valid.
+    return (object.classifier_base() & 0xff000000u) == 0x04000000u &&
+           document_.creature_for_object(object) != nullptr;
 }
 
 void WindowsPointerToolRuntimeHost::update_creature_attention(
