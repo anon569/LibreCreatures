@@ -181,6 +181,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A moving vehicle shows lowercase animation frames correctly.  (row 59)
 - A carried object's drawing plane no longer depends on memory addresses.
   (row 25)
+- The spinning top is drawn with even pixels, at the same size.  Its
+  pictures were enlarged by one and a half by repeating every second row and
+  column; the shipped `stop.spr` is repaired in memory when it is read.  The
+  file is not changed, and any other `stop.spr` is left as it is.  (row 107)
 
 ### The hand
 

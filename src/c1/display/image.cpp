@@ -44,8 +44,7 @@ void Image::configure(Gallery* gallery,
         release_pixel_data(*resident_cache_);
     }
     // Not native (neorender): new content for a renderer's texture cache.
-    static std::uint64_t next_content_serial = 0;
-    content_serial_ = ++next_content_serial;
+    content_serial_ = next_content_serial();
     gallery_ = gallery;
     width_ = width;
     height_ = height;
@@ -58,6 +57,20 @@ void Image::configure(Gallery* gallery,
     lru_position_valid_ = false;
     pixel_data_.reset();
     text_overlay_.reset();
+}
+
+std::uint64_t Image::next_content_serial() {
+    static std::uint64_t serial = 0;
+    return ++serial;
+}
+
+void Image::forget_file_pixels(PixelCacheState& cache) {
+    if (has_flag(ImageCacheFlag::owns_pixel_data_directly) ||
+        is_cache_protected() || pixel_version_ != 0) {
+        return;
+    }
+    release_pixel_data(cache);
+    content_serial_ = next_content_serial();
 }
 
 std::uint8_t* Image::text_overlay() {

@@ -66,6 +66,12 @@ public:
     Image& operator=(const Image&) = delete;
 
     void release_pixel_data(PixelCacheState& cache);
+    // Not native (neorender): the sprite file now reads differently (a fix to
+    // its pictures was switched).  The pixels are read again when next needed,
+    // and a renderer's texture cache sees a new picture.  An image the game
+    // owns or has drawn into keeps its pixels.
+    void forget_file_pixels(PixelCacheState& cache);
+
     std::uint8_t* get_pixel_data(
         PixelCacheState& cache,
         SpriteFileCache& sprite_files,
@@ -137,6 +143,7 @@ public:
 private:
     friend struct PixelCacheState;
 
+    static std::uint64_t next_content_serial();
     static std::size_t resident_allocation_size(int width, int height);
     bool has_flag(ImageCacheFlag flag) const;
     void clear_flag(ImageCacheFlag flag);
