@@ -31,6 +31,7 @@ constexpr CategoryName kCategoryNames[] = {
     {"goals", LabTrace::goals},         {"touch", LabTrace::touch},
     {"lifts", LabTrace::lifts},         {"sprites", LabTrace::sprites},
     {"dendrites", LabTrace::dendrites}, {"timing", LabTrace::timing},
+    {"parts", LabTrace::parts},
 };
 
 const char* category_name(LabTrace category) {

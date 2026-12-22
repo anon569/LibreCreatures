@@ -110,4 +110,7 @@ void update_all_creature_brain_inputs(CreatureWorldUpdateHost& host);
 void update_all_creature_perception_and_attention(
     CreatureWorldUpdateHost& host);
 
+// Not native: the lab trace's "parts" line for every creature.
+void trace_all_creature_click_parts(CreatureWorldUpdateHost& host);
+
 } // namespace creatures1::creatures
