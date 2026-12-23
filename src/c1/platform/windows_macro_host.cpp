@@ -1410,14 +1410,16 @@ WindowsCreatureAttentionHost::create_sleep_indicator(
 
 bool WindowsCreatureAttentionHost::action_event_target_is_live(
     const creatures1::objects::Object& target) const {
-    // A target is live while it is still registered as a world object.
-    for (std::size_t index = 0;
-         index < document_.non_scenery_object_count(); ++index) {
-        if (document_.non_scenery_object_at(index) == &target) {
-            return true;
-        }
-    }
-    return false;
+    // Native Creature::SetAction @0040b680 tests the third creature event
+    // value of the vehicle the creature rides (0040b6b9: cmp
+    // [vehicle+0x134], -1), the one Vehicle::HandleQueuedEvent2 @0042c230
+    // reads: a vehicle that a creature cannot stop is not sent the stop
+    // event at all.  The target is the creature's bounds reference, which
+    // only boarding a vehicle sets.
+    const auto* vehicle =
+        dynamic_cast<const creatures1::objects::CompoundObject*>(&target);
+    return vehicle != nullptr &&
+           vehicle->creature_event_config.event_config_value[2] != -1;
 }
 
 std::uint32_t WindowsCreatureAttentionHost::classifier_base(
