@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -15,6 +17,13 @@ struct FavouritePlace {
 
     void serialize(class FavouritePlaceArchive& archive);
 };
+
+// The favourite place a menu command goes to, by SFCDoc's message map: 0x8053
+// to 0x8058 are the six places in order, and 0x8067, which the accelerator
+// table gives to the Home key, is the first place again.  The handlers do not
+// look at the number of places, so a command past it goes to the coordinates
+// the slot still holds.
+std::optional<std::size_t> favourite_place_for_command(std::uint32_t command_id);
 
 // The document owns the fixed six-entry favourite-place array.  Menu handles
 // and camera-submenu lookup are UI/MFC services; the removal policy stays in
