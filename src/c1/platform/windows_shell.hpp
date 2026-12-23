@@ -20,6 +20,7 @@
 #include "../application/kit_processes.hpp"
 #include "../application/main_frame.hpp"
 #include "../application/resource_hosts.hpp"
+#include "../application/stock_art_files.hpp"
 #include "../display/font.hpp"
 #include "../display/gallery.hpp"
 #include "../display/palette.hpp"
@@ -1578,7 +1579,10 @@ private:
 
     void present_renderer_rect(const creatures1::world::WorldRect& rect);
 
-    creatures1::application::StandardResourceFileBackend files_;
+    creatures1::application::StandardResourceFileBackend disk_files_;
+    // The disk, with the shipped spinning top's pictures repaired
+    // (original-bugs.md row 107).
+    creatures1::application::StockArtFileBackend files_{disk_files_};
     std::array<std::string, kResourceDirectoryCount> resource_paths_{};
     std::string save_world_directory_;
     std::string save_image_directory_;

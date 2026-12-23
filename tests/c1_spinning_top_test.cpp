@@ -1,12 +1,12 @@
 // display/spinning_top and the file layer that uses it
-// (application/s32_sprite_files): row 107's repair of the spinning top.
+// (application/stock_art_files): row 107's repair of the spinning top.
 //
 //   c1_spinning_top_test [<game folder> [<repaired file to write>]]
 //
 // Without an argument it needs no game files.  With a game folder it checks
 // the defect itself, that stop.spr is the only sprite file that has it, and
 // the repaired pictures.
-#include "application/s32_sprite_files.hpp"
+#include "application/stock_art_files.hpp"
 #include "common/compat.hpp"
 #include "display/spinning_top.hpp"
 
@@ -45,7 +45,7 @@ void write_file(const std::filesystem::path& path, const Bytes& bytes) {
 }
 
 // Reads a file through the layer, both ways the game does.
-Bytes read_through(application::S32SpriteFileBackend& layer,
+Bytes read_through(application::StockArtFileBackend& layer,
                    const std::filesystem::path& file) {
     const std::string path = file.string();
     Bytes whole;
@@ -80,7 +80,7 @@ void other_files() {
     const Bytes redrawn(15634, 57);
     write_file(folder / "stop.spr", redrawn);
     application::StandardResourceFileBackend disk;
-    application::S32SpriteFileBackend layer(disk);
+    application::StockArtFileBackend layer(disk);
     check(read_through(layer, folder / "stop.spr") == redrawn,
           "other art named stop.spr is read as it is");
     std::filesystem::remove_all(folder);
@@ -215,7 +215,7 @@ void game_folder(const std::filesystem::path& root, const char* output) {
     picture_at_rest(before[0], after[0]);
 
     application::StandardResourceFileBackend disk;
-    application::S32SpriteFileBackend layer(disk);
+    application::StockArtFileBackend layer(disk);
     check(read_through(layer, top) == (LC_FIX(107) ? repaired : shipped),
           "row 107 decides");
 #if defined(LC_COMPAT_RUNTIME)
