@@ -508,10 +508,12 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/rvalue_equivalence.cpp" "$here/native_image.cpp" \
         "$out/rvalue_traps_$mode.cpp" $rvalue
 done
-# The world view's middle-button drag: views.cpp; the object code it can
-# reach (the classifier tip, off here) is trap stubs.
-view="$src/ui/views.cpp $src/common/compat.cpp $src/common/lab_trace.cpp \
-      $src/common/static_data.cpp $src/common/logging.cpp"
+# The world view's middle-button drag (views.cpp) and the camera commands of
+# CAOS (macro.cpp); what they can reach but never call is trap stubs.
+view="$src/ui/views.cpp $src/scripting/macro.cpp $src/scripting/macro_holder.cpp \
+      $src/scripting/tables.cpp $src/scripting/classifier_scripts.cpp $src/objects/object.cpp \
+      $src/common/compat.cpp $src/common/lab_trace.cpp $src/common/static_data.cpp \
+      $src/common/logging.cpp"
 for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;

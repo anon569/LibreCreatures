@@ -890,6 +890,29 @@ the pending input flags must match.
   and 1,777 of 3,000 cases differ.
 
 ## The world view's middle-button drag and coordinate display (CE 10.3)
+## The camera commands of CAOS (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| `Macro::ExecuteSystemCAOSCommand`, `cmra` and `camt` | 0041cd30 | `Macro::execute_system_caos_command` |
+
+`run_view.sh` (next section) runs them on the view's byte block after its
+own cases: `sys: cmra` with random operands, and `sys: camt` with a target
+in the world, one outside it, or none, in each navigation mode. The
+original's `SetViewportNavigationMode` (00437610) runs; its `SetViewportOrigin`
+(00413810) is a recorder. The mode, the safe frame count, the calls and
+their order must match, and for `cmra` the origin. Where `camt` centres the
+view is not compared: the original computes it inline, LC in the renderer.
+The game's own host (`WindowsMacroHost`) needs MFC and is not linked, so
+the test pins what that host must do, not that it does it; L80 was in the
+host and was checked in the running game.
+
+First run (2026-12-22): 20,000 cases (10,055 `cmra`, 9,945 `camt`; 6,665
+switches to manual navigation): 0 differing, LC native, as shipped and the
+rows build. Control: with the mode switch of `camt` left out on LC's side,
+3,347 cases differ.
+
+## The world view's middle-button drag (CE 10.3)
 
 | Function | Address | LC |
 | --- | --- | --- |

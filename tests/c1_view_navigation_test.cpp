@@ -12,6 +12,7 @@
 // plus the client point, with x wrapped once at the world's width.
 
 #include "common/compat.hpp"
+#include "script_camera_hosts.hpp"
 #include "ui/views.hpp"
 
 #include <cassert>
@@ -340,6 +341,57 @@ void test_navigation_mode() {
     }
 }
 
+// The camera commands of CAOS, `sys: cmra` and `sys: camt`
+// (Macro::ExecuteSystemCAOSCommand @ 0041cd30), while the camera follows the
+// selected creature: the view goes to manual navigation first, so it stays
+// where it was sent.  In manual navigation, and with navigation disabled,
+// only the origin changes.
+void test_script_camera() {
+    creatures1::objects::Object target;
+    const struct {
+        const char* command;
+        creatures1::objects::Object* target;
+        const char* placed;
+    } commands[] = {{"cmra 1000 300", nullptr, "origin 1000 300"},
+                    {"camt", &target, "target"},
+                    {"camt", nullptr, "no target"}};
+    for (const auto& command : commands) {
+        const auto run = [&command](ui::ViewportNavigationMode mode,
+                                    ui::ViewportNavigationMode expected_mode,
+                                    std::uint32_t expected_safe_frames,
+                                    std::vector<std::string> expected_calls) {
+            Host host;
+            ui::SfcViewState state;
+            state.viewport_navigation_mode = mode;
+            state.manual_navigation_safe_frame_count = 7;
+            script_camera::run_system_command(command.command, command.target,
+                                              state, host, host.calls);
+            assert(state.viewport_navigation_mode == expected_mode);
+            assert(state.manual_navigation_safe_frame_count ==
+                   expected_safe_frames);
+            expected_calls.push_back(command.placed);
+            assert(host.calls == expected_calls);
+        };
+        run(ui::ViewportNavigationMode::follow_selected_creature,
+            ui::ViewportNavigationMode::manual, 0, {"reset", "toolbar"});
+        run(ui::ViewportNavigationMode::manual,
+            ui::ViewportNavigationMode::manual, 7, {});
+        run(ui::ViewportNavigationMode::disabled,
+            ui::ViewportNavigationMode::disabled, 7, {});
+    }
+
+    // Another `sys:` command leaves the mode alone.
+    Host host;
+    ui::SfcViewState state;
+    state.viewport_navigation_mode =
+        ui::ViewportNavigationMode::follow_selected_creature;
+    script_camera::run_system_command("wtop", nullptr, state, host,
+                                      host.calls);
+    assert(state.viewport_navigation_mode ==
+           ui::ViewportNavigationMode::follow_selected_creature);
+    assert((host.calls == std::vector<std::string>{"front"}));
+}
+
 // Row 94: the view lost the capture during the drag, so the release went
 // elsewhere and the next move comes without the middle button.  The
 // original goes on dragging until the next middle click.
@@ -511,6 +563,7 @@ int main() {
     test_initial_world_size();
     test_infinite_world_scroll_bar_stops_at_its_ends();
     test_navigation_mode();
+    test_script_camera();
 #if defined(LC_COMPAT_RUNTIME)
     creatures1::common::set_compat_fixed(94, false);
     test_move_without_the_button();
