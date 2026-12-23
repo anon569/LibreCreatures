@@ -855,7 +855,7 @@ public:
     void report_syntax_error(Macro&, const MacroSyntaxDiagnostic&) override {}
     void move_main_window(int, int, int, int) override {}
     void send_main_frame_command(std::uint32_t) override {}
-    void enable_viewport_navigation() override {}
+    void set_manual_viewport_navigation() override {}
     void set_viewport_origin(int, int) override {}
     void open_world_file(std::string_view) override {}
     void set_ground_height(std::uint32_t, std::uint32_t) override {}
