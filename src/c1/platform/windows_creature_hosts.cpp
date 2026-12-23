@@ -21,34 +21,27 @@ namespace creatures1::platform {
 
 void WindowsCreatureDeathHost::release_sleep_indicator(
     creatures1::creatures::Creature& creature) {
-    // Creature::Die @ 0040dc30 releases the indicator with the same three
-    // steps as the disable branch of SetSleepIndicator: dispatch event 0,
-    // reinitialise the object, clear the stored identity.  Creature already
-    // owns that sequence, so this drives it rather than repeating it.
-    //
-    // The earlier note here said the port never constructs a sleep indicator.
-    // That stopped being true once create_sleep_indicator was bound.
+    // Creature::Die @0040dc30 (0040dc42..0040dc64) releases the indicator
+    // object with the three steps of SetSleepIndicator's disable branch:
+    // dispatch event 0, reinitialise the object, clear the stored identity.
+    // It does not write the asleep flag (+0x11f), so the stimulus of
+    // NotifyDependentsOnRemoval that follows is still skipped for a creature
+    // that dies asleep (ApplyStimulus @0040b8a0 tests the flag at 0040b97f).
     WindowsCreatureAttentionHost attention(document_);
-    creature.set_sleep_indicator(false, attention);
+    creature.release_sleep_indicator_object(attention);
 }
 
 void WindowsCreatureDeathHost::notify_dependents_on_death(
     creatures1::creatures::Creature& creature) {
-    // Every other world object drops its references to the dying creature's
-    // object identity, matching the native deletion sweep.
-    // NotifyDependentsOnRemoval @ 0x0040... walks
-    // g_non_scenery_object_registry, which is the collection
-    // non_scenery_object_at indexes; world_object_count counts the larger
-    // all-objects list and would truncate or overrun the sweep.
-    creatures1::objects::Object& dying = document_.object_for_creature(creature);
-    const std::size_t count = document_.non_scenery_object_count();
-    for (std::size_t index = 0; index < count; ++index) {
-        creatures1::objects::Object* other =
-            document_.non_scenery_object_at(index);
-        if (other != nullptr && other != &dying) {
-            other->clear_references_to(&dying);
-        }
-    }
+    // Creature::Die @ 0040dc30 calls NotifyDependentsOnRemoval @ 00408420
+    // (0040dc70): every object the creature carries is queued event 5, and
+    // a creature that carries nothing gets built-in stimulus 0.  Nothing
+    // else drops its references to the dying creature here.
+    WindowsImmediateEventQueueHost immediate_events(document_);
+    WindowsStimulusSourceHost source_host(document_);
+    creature.notify_dependents_on_removal(
+        document_.object_registry(), immediate_events, document_,
+        source_host, nullptr, active_debug_console());
 }
 
 void WindowsCreatureDeathHost::purge_destroy_when_finished_macros(
