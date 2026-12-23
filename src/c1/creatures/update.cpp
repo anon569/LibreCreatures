@@ -1,6 +1,7 @@
 #include "update.hpp"
 
 #include "../brain/lobe.hpp"
+#include "../common/lab_trace.hpp"
 #include "../objects/object.hpp"
 #include "creature.hpp"
 
@@ -107,6 +108,21 @@ void update_all_creature_brain_inputs(CreatureWorldUpdateHost& host) {
 
         ++creature_index;
         creature_count_snapshot = host.creature_count();
+    }
+}
+
+void trace_all_creature_click_parts(CreatureWorldUpdateHost& host) {
+    // Not native: every creature on every world tick (the perception phase
+    // runs on two ticks of sixteen only), because a click is tested against
+    // the rectangles as they are now.
+    if (!common::lab_trace_enabled(common::LabTrace::parts)) {
+        return;
+    }
+    const std::size_t count = host.creature_count();
+    for (std::size_t index = 0; index < count; ++index) {
+        if (const Creature* traced = host.creature_at(index)) {
+            traced->trace_click_parts();
+        }
     }
 }
 
