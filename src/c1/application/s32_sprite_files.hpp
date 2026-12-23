@@ -21,6 +21,10 @@ namespace creatures1::application {
 // works unchanged.  A real NAME.spr anywhere always wins: game logic uses
 // the .spr's frames whenever there is one.  Each made .spr is kept until
 // clear().
+//
+// LibreCreatures deviation (row 107): it also answers for the shipped
+// stop.spr, the spinning top, with its uneven pictures repaired
+// (display/spinning_top).
 class S32SpriteFileBackend final : public ResourceFileBackend {
 public:
     struct Sources {
@@ -33,8 +37,11 @@ public:
     explicit S32SpriteFileBackend(ResourceFileBackend& files);
 
     void set_sources(Sources sources) { sources_ = std::move(sources); }
-    // Forgets every made .spr (a new world, a new palette).
-    void clear() { made_.clear(); }
+    // Forgets every made or repaired .spr (a new world, a new palette).
+    void clear() {
+        made_.clear();
+        repaired_.clear();
+    }
     // One line per .spr made or refused since the last call.
     std::vector<std::string> take_log();
 
@@ -53,10 +60,15 @@ private:
     // The .spr made for `path`, or null when there is nothing to make.
     Made made_spr(std::string_view path) const;
 
+    // The repaired copy of `path`, or null when the file is to be read as it
+    // is: another file, row 107 off, or other art.
+    Made repaired_spr(std::string_view path) const;
+
     ResourceFileBackend& files_;
     Sources sources_;
     // Refusals are kept too (as null), so a bad .s32 is tried once.
     mutable std::map<std::string, Made> made_;
+    mutable std::map<std::string, Made> repaired_;
     mutable std::vector<std::string> log_;
 };
 

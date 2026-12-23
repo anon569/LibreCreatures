@@ -1,7 +1,9 @@
 #include "s32_sprite_files.hpp"
 
+#include "../common/compat.hpp"
 #include "../display/s32.hpp"
 #include "../display/s32_to_spr.hpp"
+#include "../display/spinning_top.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -131,8 +133,32 @@ S32SpriteFileBackend::Made S32SpriteFileBackend::made_spr(
     return spr;
 }
 
+S32SpriteFileBackend::Made S32SpriteFileBackend::repaired_spr(
+    std::string_view path) const {
+    if (!LC_FIX(107) ||
+        !display::is_spinning_top_file(path.substr(name_start(path)))) {
+        return nullptr;
+    }
+    const std::string key(path);
+    if (const auto found = repaired_.find(key); found != repaired_.end()) {
+        return found->second;
+    }
+    auto spr = std::make_shared<std::vector<std::uint8_t>>();
+    if (!files_.read_binary_file(path, *spr)) {
+        return nullptr;
+    }
+    if (!display::repair_spinning_top(*spr)) {
+        spr = nullptr;  // other art: kept as null, so it is tried once
+    }
+    repaired_[key] = spr;
+    return spr;
+}
+
 std::unique_ptr<ResourceReadFile> S32SpriteFileBackend::open_for_read(
     std::string_view path) {
+    if (Made spr = repaired_spr(path)) {
+        return std::make_unique<MemoryReadFile>(std::move(spr));
+    }
     if (std::unique_ptr<ResourceReadFile> file = files_.open_for_read(path)) {
         return file;
     }
@@ -146,6 +172,7 @@ std::unique_ptr<ResourceWriteFile> S32SpriteFileBackend::open_for_create(
     std::string_view path) {
     // Writing a real .spr (a creature's body images) replaces a made one.
     made_.erase(std::string(path));
+    repaired_.erase(std::string(path));
     return files_.open_for_create(path);
 }
 
@@ -155,6 +182,10 @@ bool S32SpriteFileBackend::regular_file_exists(std::string_view path) const {
 
 bool S32SpriteFileBackend::read_binary_file(
     std::string_view path, std::vector<std::uint8_t>& bytes) const {
+    if (Made spr = repaired_spr(path)) {
+        bytes = *spr;
+        return true;
+    }
     if (files_.read_binary_file(path, bytes)) {
         return true;
     }

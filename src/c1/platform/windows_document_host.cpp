@@ -20,6 +20,7 @@
 #include "../archive/funeral_kit.hpp"
 #include "../creatures/egg.hpp"
 #include "../display/frame_dump.hpp"
+#include "../display/spinning_top.hpp"
 #include "sdl_world_view.hpp"
 
 #include "../creatures/body.hpp"
@@ -790,6 +791,28 @@ void C1WindowsDocument::set_full_redraw_pending(bool pending) {
     }
 }
 
+void C1WindowsDocument::reload_spinning_top() {
+    sprite_files_.clear();
+    if (world_runtime_ != nullptr) {
+        for (std::size_t index = 0; index < world_runtime_->gallery_count();
+             ++index) {
+            creatures1::display::Gallery* gallery =
+                world_runtime_->gallery_at(index);
+            if (gallery == nullptr || gallery->images == nullptr ||
+                !creatures1::display::is_spinning_top_file(
+                    creatures1::display::sprite_file_name(
+                        gallery->sprite_file_id))) {
+                continue;
+            }
+            world_runtime_->forget_retired_galleries(gallery->sprite_file_id);
+            for (std::uint32_t image = 0; image < gallery->image_count; ++image) {
+                gallery->images[image].forget_file_pixels(pixel_cache_);
+            }
+        }
+    }
+    set_full_redraw_pending(true);
+}
+
 bool C1WindowsDocument::open_framework_document( creatures1::application::Document& /*document*/, std::string_view path) {
     // A saved world's generated creature sprites live beside its archive in
     // <save directory>/Images.  The original secondary resource directory
@@ -849,13 +872,14 @@ void C1WindowsDocument::repair_world_data() {
     }
 
     // LibreCreatures deviation: scripts of the stock world with CAOS mistakes
-    // (original-bugs.md rows 69 to 72 and 92), replaced only while their
+    // (original-bugs.md rows 69 to 72, 92 and 108), replaced only while their
     // text is exactly the shipped one: scripting/stock_script_fixes.cpp.
     // The drum (row 71) is saved active, and its script never cleared that;
-    // once the script is patched, the drum's active state is cleared too.
+    // a spinning top (row 108) may have been saved stuck.  Once the script is
+    // patched, the object's active state is cleared too.
     for (const creatures1::scripting::StockScriptFix* fix :
          creatures1::scripting::repair_stock_scripts()) {
-        if (fix->row != 71) {
+        if (fix->row != 71 && fix->row != 108) {
             continue;
         }
         const std::uint32_t classifier =

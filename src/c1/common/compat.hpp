@@ -192,6 +192,9 @@
 #ifndef LC_FIX_59
 #define LC_FIX_59 LC_FIX_DEFAULT  // moving vehicle frame codes
 #endif
+#ifndef LC_FIX_107
+#define LC_FIX_107 LC_FIX_DEFAULT  // the spinning top's even pixels
+#endif
 
 // World data (repaired on load).
 #ifndef LC_FIX_26
@@ -217,6 +220,9 @@
 #endif
 #ifndef LC_FIX_98
 #define LC_FIX_98 LC_FIX_DEFAULT  // laid eggs get their timer
+#endif
+#ifndef LC_FIX_108
+#define LC_FIX_108 LC_FIX_DEFAULT  // the spinning top picked up while it spins
 #endif
 
 // The hand and the interface.

@@ -190,6 +190,10 @@ still draws the `.s32` itself, in true colour; the made `.spr` is what the
 rules and the 8-bit path see. `tiers.txt` lists each `.spr` made, or the
 `.s32` refused and why (tests: `tests/c1_s32_to_spr_test.cpp`).
 
+The same layer answers for the shipped `stop.spr` with its uneven pictures
+repaired (row 107, `display/spinning_top`; test:
+`tests/c1_spinning_top_test.cpp`).
+
 Checked:
 - `back.spr` converted to `.s32` and back through the real palette gives a
   file of the same size and index table. Of 10 million pixels, 7,241 have a
