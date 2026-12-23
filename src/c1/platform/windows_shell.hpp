@@ -1534,7 +1534,8 @@ public:
 
     void request_renderer_origin(int world_x, int world_y);
     void place_renderer_origin(int world_x, int world_y);
-    void snap_camera_to_followed_creature();
+    void leave_follow_navigation_after_load();
+    bool take_manual_navigation_pending();
     void center_renderer_on_world_point_if_in_navigation_bounds(int world_x,
                                                                   int world_y);
     void set_renderer_debug_highlight_rect(int left, int top, int right,
@@ -1726,6 +1727,9 @@ private:
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     // Saved camera origin requested by Serialize before the renderer exists.
     std::optional<std::pair<int, int>> pending_renderer_origin_;
+    // Manual navigation asked for by Serialize before the view's state is
+    // initialised.
+    bool manual_navigation_pending_ = false;
     // MaxViewSize as read by the view; the renderer's stored viewport size.
     int renderer_initial_viewport_width_ = 700;
     int renderer_initial_viewport_height_ = 0x15e;
@@ -3080,9 +3084,7 @@ public:
 
     void write_document_state_word(std::uint32_t word) override;
 
-    bool viewport_navigation_requires_manual_reset() const override;
-
-    void reset_viewport_navigation_after_load() override;
+    void leave_follow_navigation_after_load() override;
 
     void request_viewport_origin(std::int32_t x, std::int32_t y) override;
 

@@ -1476,6 +1476,7 @@ void C1WindowsDocument::delete_framework_contents( creatures1::application::Docu
     reset_text_input_configuration();
     edit_object_ = nullptr;
     viewport_navigation_disabled_ = false;
+    manual_navigation_pending_ = false;
     CDocument::DeleteContents();
 }
 
@@ -5387,23 +5388,30 @@ void C1WindowsDocument::place_renderer_origin(int world_x, int world_y) {
     if (renderer_ != nullptr) {
         renderer_->reset_navigation();
         renderer_->set_viewport_origin(world_x, world_y);
-        snap_camera_to_followed_creature();
         return;
     }
     pending_renderer_origin_ = std::make_pair(world_x, world_y);
 }
 
-// LibreCreatures deviation.  A loaded world in Track Creature mode opens on
-// the selected creature, where following would take the view anyway, instead
-// of at the saved origin and then catching up: a saved origin far from the
-// creature (a world saved at "scale world height to window" stores its top as
-// 0, as the stock world does) showed the sky for a second or two and then
-// scrolled, or with Smooth Scrolling panned, down to the creature.  With the
-// camera not tracking, the saved origin stands.
-void C1WindowsDocument::snap_camera_to_followed_creature() {
-    if (renderer_ != nullptr && follows_selected_creature_viewport()) {
-        renderer_->snap_viewport_to_selected_creature();
+// SFCDoc::Serialize @004317d5 reads the mode of g_SFCView, which native
+// constructs, in follow mode (SFCView's constructor @004366ab), before the
+// first world loads.  This port initialises the view's state in
+// OnInitialUpdate, after that load, so the switch is held and applied once
+// the state exists (C1WindowsView::OnInitialUpdate); a later load finds the
+// view and switches it at once.
+void C1WindowsDocument::leave_follow_navigation_after_load() {
+    if (world_view_ != nullptr) {
+        world_view_->set_navigation_mode(
+            creatures1::ui::ViewportNavigationMode::manual);
+        return;
     }
+    manual_navigation_pending_ = true;
+}
+
+bool C1WindowsDocument::take_manual_navigation_pending() {
+    const bool pending = manual_navigation_pending_;
+    manual_navigation_pending_ = false;
+    return pending;
 }
 
 void C1WindowsDocument::center_renderer_on_world_point_if_in_navigation_bounds(
@@ -6205,7 +6213,6 @@ void C1WindowsDocument::ensure_renderer(CWnd& view, bool smooth_scrolling_enable
                                       origin_x, origin_y);
         // Placed, not scrolled to (see place_renderer_origin).
         renderer_->set_viewport_origin(origin_x, origin_y);
-        snap_camera_to_followed_creature();
     }
 }
 
@@ -6572,13 +6579,8 @@ void C1WindowsDocument::ArchiveHost::write_document_state_word(std::uint32_t wor
     stream_.write_uint32(word);
 }
 
-bool C1WindowsDocument::ArchiveHost::viewport_navigation_requires_manual_reset() const {
-    return document_.viewport_navigation_disabled_;
-}
-
-void C1WindowsDocument::ArchiveHost::reset_viewport_navigation_after_load() {
-    document_.viewport_navigation_disabled_ = false;
-    document_.reset_renderer_navigation();
+void C1WindowsDocument::ArchiveHost::leave_follow_navigation_after_load() {
+    document_.leave_follow_navigation_after_load();
 }
 
 void C1WindowsDocument::ArchiveHost::request_viewport_origin(std::int32_t x, std::int32_t y) {
