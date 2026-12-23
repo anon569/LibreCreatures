@@ -19,6 +19,7 @@
 //   SetDownFootPositionAndInvalidateBounds @0043c2f0
 //                                            set_down_foot_position_and_invalidate_bounds
 //   UpdateAndInvalidateBounds @0043c380      update_and_invalidate_bounds
+//   HandleDropEvent @00409ae0, from a vehicle Creature::handle_drop_event
 //
 // Each case builds one creature body twice: an LC Skeleton with a Body and
 // six limb chains (head 1, legs 3, arms 2, tail 2 parts), and native
@@ -41,12 +42,18 @@
 // seen in the down foot).  UpdateMovementBounds and the nearest-room
 // function run as native code on a random room table.
 //
+// A vehicle's let-out event (HandleDropEvent with a vehicle as the source)
+// finds the creature aboard that vehicle, aboard another one, standing free
+// or held by the hand.  SetBoundsMode (004257f0) is replaced by one that
+// only writes the mode: its set of unbounded objects is not under test.
+//
 // Not compared: the step sound itself.
 
 #include "native_image.hpp"
 
 #include "common/compat.hpp"
 #include "creatures/creature.hpp"
+#include "objects/events.hpp"
 #include "objects/object.hpp"
 #include "world/map.hpp"
 
@@ -70,7 +77,8 @@ constexpr std::uint32_t kRecompute = 0x0043b5a0, kLimbFrames = 0x0043b8f0, kAnch
                         kAtTarget = 0x0043be70, kTargetFromTable = 0x0043bf10,
                         kSelectForMotion = 0x0043bf40, kSetFootRecompute = 0x0043c070,
                         kTranslate = 0x0043c0b0, kSetFootInvalidate = 0x0043c2f0,
-                        kUpdateInvalidate = 0x0043c380;
+                        kUpdateInvalidate = 0x0043c380, kHandleDrop = 0x00409ae0,
+                        kSetBoundsMode = 0x004257f0;
 constexpr std::uint32_t kSelectForMotionGuarded = 0x00406dc0;
 constexpr std::uint32_t kCopySpriteBounds = 0x00406d40, kBodyPlane = 0x00406d60,
                         kSpriteMinX = 0x00406d70, kSpriteMinY = 0x00406d80;
@@ -80,6 +88,7 @@ constexpr std::uint32_t kDocument = 0x00468d84, kMapData = 0x00468d64, kEditObje
 // Native Skeleton (Creature) layout.
 constexpr std::size_t kBlockSize = 0x2d00;
 constexpr std::size_t kBoundsMode = 0x8, kBoundsFlags = 0x9, kMovementBounds = 0xc,
+                      kBoundsReference = 0x1c, kNormalPlane = 0x84,
                       kBody = 0x5c, kChains = 0x60, kFacing = 0x78, kDownFoot = 0x79, kFootX = 0x7c,
                       kFootY = 0x80, kCurrentPose = 0x88, kTargetPose = 0x98, kSequence = 0xa8,
                       kCursor = 0xc8, kChainEndX = 0xcc, kChainEndY = 0xe4, kSpriteBounds = 0xfc,
@@ -120,6 +129,9 @@ void __attribute__((thiscall)) native_dirty(void*, int l, int t, int r, int b) {
     g_native_dirty.push_back({l, t, r, b});
 }
 void __attribute__((thiscall)) native_sound(void*, std::uint32_t, int, int) { ++g_native_sounds; }
+void __attribute__((thiscall)) native_set_bounds_mode(void* self, std::uint32_t mode) {
+    static_cast<std::uint8_t*>(self)[0x8] = static_cast<std::uint8_t>(mode);
+}
 int __cdecl native_strncpy_s(char* d, std::size_t n, const char* s, std::size_t count) {
     std::size_t i = 0;
     for (; i < count && i + 1 < n && s[i] != '\0'; ++i) d[i] = s[i];
@@ -166,9 +178,29 @@ public:
 class Hosts final : public creatures::CreaturePoseAnimationHost,
                     public creatures::SkeletonWorldHost,
                     public objects::ObjectSoundPlaybackHost,
-                    public objects::ObjectMovementBoundsHost {
+                    public objects::ObjectMovementBoundsHost,
+                    public objects::ObjectRenderableSetHost,
+                    public creatures::CreatureDropHost {
 public:
     world::MapRoomTable rooms;
+    // CreatureDropHost: a vehicle's event ends before the hand's part.
+    objects::ObjectRenderableSetHost& renderables() override { return *this; }
+    objects::ObjectMovementBoundsHost& movement_bounds_host() override { return *this; }
+    objects::ObjectSoundPlaybackHost& sound_host() override { return *this; }
+    objects::Object* pointer_tool() const override { return nullptr; }
+    objects::Object* find_topmost_vehicle_overlap(creatures::Creature&) const override { return nullptr; }
+    objects::Object& object_for_creature(creatures::Creature& c) const override { return c.skeleton(); }
+    void queue_immediate_event(objects::Object&, objects::Object&, objects::ObjectEventId, std::uint32_t) override {
+        std::fprintf(stderr, "queue_immediate_event was not expected\n");
+        std::exit(5);
+    }
+    void dispatch_script_event(creatures::Creature&, objects::Object*, std::uint32_t, std::uint32_t) override {
+        std::fprintf(stderr, "dispatch_script_event was not expected\n");
+        std::exit(5);
+    }
+    bool contains(const objects::Object&) const override { return false; }
+    void insert(objects::Object&) override {}
+    void erase(objects::Object&) override {}
     // CreaturePoseAnimationHost and SkeletonWorldHost
     int render_plane(const objects::Object& o) const override { return o.render_plane(); }
     void queue_dirty_world_rect(const world::WorldRect& r) override { g_lc_dirty.push_back(r); }
@@ -242,6 +274,7 @@ int main(int argc, char** argv) {
     image.make_return(kNativeDebugLog);
     image.redirect(kDirtyQueue, reinterpret_cast<const void*>(&native_dirty));
     image.redirect(kPlaySound, reinterpret_cast<const void*>(&native_sound));
+    image.redirect(kSetBoundsMode, reinterpret_cast<const void*>(&native_set_bounds_mode));
     for (auto& slot : g_skeleton_vtable) slot = reinterpret_cast<void*>(&native_unexpected_virtual);
     for (auto& slot : g_link_vtable) slot = reinterpret_cast<void*>(&native_unexpected_virtual);
     g_skeleton_vtable[20] = image.at<void*>(kTranslate);
@@ -274,11 +307,12 @@ int main(int argc, char** argv) {
     const long verbose_case =
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
-    long differing = 0, operations = 0, steps = 0, wall_hits = 0;
+    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
-                           "set foot and invalidate", "update and invalidate", "select for motion, guarded"};
+                           "set foot and invalidate", "update and invalidate", "select for motion, guarded",
+                           "let out by a vehicle"};
     for (long index = 0; index < cases; ++index) {
         // ---- galleries: 256 images of random size ----
         display::Gallery lc_gallery;
@@ -409,6 +443,17 @@ int main(int argc, char** argv) {
         const std::uint8_t expression = random.chance(2) ? 0 : static_cast<std::uint8_t>(random.below(6));
         lc.drive_threshold_state = expression;
         native[kExpression] = expression;
+        const int normal_plane = random.range(1000, 3000);
+        lc.normal_render_plane = normal_plane;
+        field<std::int32_t>(native, kNormalPlane) = normal_plane;
+        // Two vehicles; the first one sends the let-out events.
+        PlainObject vehicles[2];
+        std::vector<std::uint8_t> native_vehicles[2];
+        for (int v = 0; v < 2; ++v) {
+            vehicles[v].set_bounds_flags_for_script(objects::Object::kIsVehicle);
+            native_vehicles[v].assign(0x200, 0);
+            native_vehicles[v][kBoundsFlags] = objects::Object::kIsVehicle;
+        }
         const world::WorldRect movement = {foot_x - random.range(-40, 300), foot_y - random.range(100, 400),
                                            foot_x + random.range(-40, 300), foot_y + random.range(-60, 60)};
         lc.set_movement_bounds(movement);
@@ -468,7 +513,7 @@ int main(int argc, char** argv) {
         for (int op = 0; op < 16 && first.empty(); ++op, ++operations) {
             g_native_dirty.clear();
             g_lc_dirty.clear();
-            const int which = static_cast<int>(random.below(14));
+            const int which = static_cast<int>(random.below(15));
             const auto foot_before = lc.down_foot;
             int lc_result = 0, native_result = 0;
             const int dx = random.range(-40, 40), dy = random.range(-40, 40);
@@ -530,6 +575,26 @@ int main(int argc, char** argv) {
                 call2(kSetFootInvalidate, native, static_cast<std::uintptr_t>(new_x),
                       static_cast<std::uintptr_t>(new_y));
                 break;
+            case 14: {
+                // Where the event finds the creature: 0 aboard the sender,
+                // 1 aboard the other vehicle, 2 free, 3 in the hand.
+                const std::uint32_t where = random.below(4);
+                const std::uint8_t mode = where < 2 ? 3 : where == 2 ? 0 : 1;
+                objects::Object* carrier = where < 2 ? &vehicles[where] : nullptr;
+                lc.set_bounds_mode(mode, hosts);
+                lc.set_bounds_reference_object(carrier);
+                native[kBoundsMode] = mode;
+                field<void*>(native, kBoundsReference) = where < 2 ? native_vehicles[where].data() : nullptr;
+                objects::QueuedObjectEvent event;
+                event.source = &vehicles[0];
+                event.target = &lc;
+                event.event_id = objects::ObjectEventId::event_5;
+                void* native_event[6] = {native_vehicles[0].data(), native, reinterpret_cast<void*>(5)};
+                creature->handle_drop_event(event, hosts);
+                call1(kHandleDrop, native, reinterpret_cast<std::uintptr_t>(native_event));
+                ++(where == 1 || where == 3 ? taken : let_out);
+                break;
+            }
             default:
                 lc.update_and_invalidate_bounds(dx, dy, hosts);
                 call2(kUpdateInvalidate, native, static_cast<std::uintptr_t>(dx), static_cast<std::uintptr_t>(dy));
@@ -551,6 +616,12 @@ int main(int argc, char** argv) {
                     first = text + what;
                 }
             };
+            if (native[kBoundsMode] != (lc.packed_bounds_state_for_script() & 0xffu) ||
+                (field<void*>(native, kBoundsReference) == nullptr) != (lc.bounds_reference_object() == nullptr)) {
+                std::snprintf(text, sizeof text, "bounds mode native %u lc %u", native[kBoundsMode],
+                              static_cast<unsigned>(lc.packed_bounds_state_for_script() & 0xffu));
+                note(text);
+            }
             if (lc_result != native_result) {
                 std::snprintf(text, sizeof text, "result native %d lc %d", native_result, lc_result);
                 note(text);
@@ -637,6 +708,7 @@ int main(int argc, char** argv) {
         // Parts belong to this case, not to the Skeleton.
         for (auto& head : lc.limb_chain_heads) head = nullptr;
         lc.motion_link = nullptr;
+        lc.set_bounds_reference_object(nullptr);
         link.set_bounds_reference_object(nullptr);
 
         if (!first.empty() || index == verbose_case) {
@@ -645,7 +717,8 @@ int main(int argc, char** argv) {
         }
         if (!first.empty()) ++differing;
     }
-    std::printf("covered: %ld operations, %ld steps, %ld after a wall\n", operations, steps, wall_hits);
+    std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since\n",
+                operations, steps, wall_hits, let_out, taken);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;
