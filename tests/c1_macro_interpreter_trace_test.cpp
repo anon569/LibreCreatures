@@ -409,6 +409,47 @@ void run_scheduler_adapter_output_probe() {
                 trace.exceptions, trace.scheduler_actions, output_length);
 }
 
+// `repe` ends the loop when the decremented count is not above zero as a
+// signed value (native 0041e764..0041e769), so the body of `reps` runs once
+// for a count of one, zero or anything negative.  The trace counts the
+// commands fetched: `setv`, `reps`, the body's `setv` and `repe` once per
+// pass, and `endm`.
+void run_counted_repeat_probe() {
+    struct Case {
+        const char* count;
+        std::size_t passes;
+    };
+    const Case cases[] = {
+        {"3", 3},  {"2", 2},  {"1", 1},           {"0", 1},
+        {"-1", 1}, {"-5", 1}, {"-2147483647", 1},
+    };
+    for (const Case& test : cases) {
+        NullRuntime runtime;
+        NullDiagnostics diagnostics;
+        Trace trace;
+        Macro macro;
+        const std::string script = std::string("setv var1 ") + test.count +
+                                   ",reps var1,setv var0 0,repe,endm";
+        macro.load_script_text(script.c_str());
+
+        c1::scripting::MacroInterpreterBindings bindings;
+        bindings.runtime = &runtime;
+        bindings.diagnostics = &diagnostics;
+        bindings.trace = &trace;
+        const MacroControlFlowResult result = macro.execute_interpreter(bindings);
+
+        const std::size_t expected = 3 + 2 * test.passes;
+        if (result != MacroControlFlowResult::scheduler_cleanup_required ||
+            trace.fetches != expected) {
+            std::printf("counted repeat: reps %s fetched %zu commands, expected %zu\n",
+                        test.count, trace.fetches, expected);
+            std::fflush(stdout);
+            assert(false);
+        }
+    }
+    std::printf("trace_probe case=counted_repeat ok\n");
+}
+
 void run_scheduler_adapter_start_probe() {
     NullRuntime runtime;
     NullDiagnostics diagnostics;
@@ -630,5 +671,6 @@ int main() {
     run_exception_trace_probe();
     run_scheduler_adapter_output_probe();
     run_scheduler_adapter_start_probe();
+    run_counted_repeat_probe();
     return 0;
 }
