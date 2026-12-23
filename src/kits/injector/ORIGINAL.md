@@ -82,10 +82,10 @@ Beetle that is the same commands as its own `.rcb`.
 2. Install scripts are sent exactly as written, and the game reads a
    `scrp` header's numbers character by character, so an extra space is
    taken as part of the next number.  The 1996 Coconuts COB's
-   `scrp 2 13 10  5` (two spaces) was installed as event 101, so a
-   coconut's drop script never ran.  This build sends the header with
-   single spaces, and removing a COB also removes any such misread copy a
-   world already has.
+   `scrp 2 13 10  5` (two spaces) was read as event -155 and filed under
+   255 255 255 101, so a coconut's drop script never ran.  This build sends
+   the header with single spaces, and removing a COB also removes any such
+   misread copy a world already has.
 3. An inject script the game does not take is still counted: the result of
    ExecuteDdeScript is checked for each install script but not for the
    inject scripts, so a failed delivery says nothing and uses one up (all

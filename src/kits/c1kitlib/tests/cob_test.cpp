@@ -104,8 +104,16 @@ void test_display_name() {
 void test_script_headers() {
     InstalledScript original;
     assert(original_script_classifier("scrp 2 13 10  5,snde drop,endm", original));
-    assert(original.classifier.family == 2 && original.classifier.genus == 13 &&
-           original.classifier.species == 10 && original.event == 101);
+    assert(original.classifier.family == 255 && original.classifier.genus == 255 &&
+           original.classifier.species == 255 && original.event == 101);
+    // An extra space before the family changes the family alone.
+    assert(original_script_classifier("scrp  3 5 161 17,endm", original));
+    assert(original.classifier.family == 99 && original.classifier.genus == 5 &&
+           original.classifier.species == 161 && original.event == 17);
+    // A number above 255 spills into the field before it.
+    assert(original_script_classifier("scrp 2 6 283 1,endm", original));
+    assert(original.classifier.family == 2 && original.classifier.genus == 7 &&
+           original.classifier.species == 27 && original.event == 1);
     assert(original_script_classifier("scrp 2 13 10 5,endm", original) && original.event == 5);
     assert(original_script_classifier("scrx 3 1 7 9,endm", original) && original.event == 9);
     assert(!original_script_classifier("scrp var0 1 2 3,endm", original));
@@ -141,7 +149,13 @@ void test_script_headers() {
     cob.install_scripts = {"scrp 2 13 10  5,snde drop,endm", "scrp 2 13 10 8,wait 1,endm"};
     const std::vector<InstalledScript> misfiled = misfiled_scripts(cob);
     assert(misfiled.size() == 1 && misfiled[0].event == 101 &&
-           misfiled[0].classifier.genus == 13);
+           misfiled[0].classifier.genus == 255);
+
+    // A species above 255 is where the game files it, not a misread copy.
+    cob.install_scripts = {"scrp 2 6 283 1,endm", "scrp 2 6 283 9 tick 0,endm"};
+    assert(misfiled_scripts(cob).empty());
+    cob.install_scripts = {"scrp 2 6 283  1,endm"};
+    assert(misfiled_scripts(cob).size() == 1);
 }
 
 void test_real(const std::string& dir) {
