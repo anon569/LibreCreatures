@@ -281,6 +281,32 @@ steps, 15,121 instincts finished.
 - LC as shipped: 8,250 differing cases, the same cases as the build with
   only rows 2, 4, 5, 6, 50 and 51 fixed.
 
+## Saved instincts: `CInstinct::Serialize` @00407070 (CE 10.3)
+
+An instinct waiting to be dreamed is saved with its creature, in a world
+save and in an exported creature: the three replay neurons as (lobe,
+neuron) pairs in gene order, then the decision neuron, the dream chemical,
+its concentration and the dream step, ten 32-bit values.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_instinct.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The native archive is a CArchive-shaped block with only the fields the
+function reads (mode, buffer cursor, buffer end) over a buffer that always
+has room, so MFC's fill and flush are never called. The native instinct is
+a CInstinct-shaped block at the offsets the dreaming test proves. Each case
+stores a random instinct on both sides (the bytes must be the same), loads
+random bytes on both sides (every field must be the same), and reads each
+side's bytes with the other side (the instinct must come back unchanged).
+Half the cases use gene-sized values, the other half any 32-bit value.
+
+First run (2026-12-18): 200,000 cases.
+- Before the fix of L72 in [`our-bugs.md`](../../docs/our-bugs.md) (LC
+  wrote and read the three lobes, then the three neurons) all 200,000
+  cases differed.
+- LC native: 0 differing cases.
+- LC as shipped: 0 differing cases. The function has no switch.
+
 ## Attention: `Creature::UpdateAttention` @0040bbc0 with `Creature::SetAction` (CE 10.3)
 
 The choice of attended object from the attention lobe (7), and on a change

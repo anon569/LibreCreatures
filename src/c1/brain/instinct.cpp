@@ -53,12 +53,14 @@ void Instinct::run_dream_step(Brain& brain,
 }
 
 void Instinct::serialize(InstinctArchive& archive) {
+    // CInstinct::Serialize @00407070 stores the three replay neurons as
+    // (lobe, neuron) pairs, in gene order, then the decision neuron, the
+    // dream chemical, its concentration and the dream step.
     if (archive.is_loading()) {
-        for (std::uint32_t& index : replay_lobe_indices) {
-            index = archive.read_u32();
-        }
-        for (std::uint32_t& index : replay_neuron_indices) {
-            index = archive.read_u32();
+        for (std::size_t index = 0; index < replay_lobe_indices.size();
+             ++index) {
+            replay_lobe_indices[index] = archive.read_u32();
+            replay_neuron_indices[index] = archive.read_u32();
         }
         decision_lobe_neuron_index = archive.read_u32();
         dream_chemical_index = archive.read_u32();
@@ -67,11 +69,9 @@ void Instinct::serialize(InstinctArchive& archive) {
         return;
     }
 
-    for (const std::uint32_t index : replay_lobe_indices) {
-        archive.write_u32(index);
-    }
-    for (const std::uint32_t index : replay_neuron_indices) {
-        archive.write_u32(index);
+    for (std::size_t index = 0; index < replay_lobe_indices.size(); ++index) {
+        archive.write_u32(replay_lobe_indices[index]);
+        archive.write_u32(replay_neuron_indices[index]);
     }
     archive.write_u32(decision_lobe_neuron_index);
     archive.write_u32(dream_chemical_index);
