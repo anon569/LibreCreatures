@@ -18,6 +18,7 @@ crea.sleep: inst,new: crea tokn mum1 2,aslp 1,dde: putv aslp,aslp 0,dde: putv as
 crea.attention: inst,new: crea tokn mum1 2,doif attn eq 0,dde: puts [no attention],endi,dde: putv baby,kill targ
 crea.obv: inst,new: crea tokn mum1 2,setv obv0 5,setv obv1 -6,dde: putv obv0,dde: putv obv1,kill targ
 crea.attr: inst,new: crea tokn mum1 2,dde: putv attr,dde: putv actv,kill targ
+crea.getb_ctim: inst,new: crea tokn mum1 2,dde: getb ctim,kill targ
 crea.two: inst,new: crea tokn mum1 2,setv var0 targ,new: crea tokn dad1 1,dde: putv totl 4 0 0,dde: putv totl 4 1 0,doif targ ne var0,dde: puts [two],endi,kill targ,targ var0,kill targ,dde: putv totl 4 0 0
 # enum 4 0 0 does not find a creature made in the same turn (totl counts it),
 # in the original as in LC; this test leaves its two creatures alive.
