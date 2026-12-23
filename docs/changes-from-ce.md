@@ -240,6 +240,15 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   a world loads, and a world saved with the row on keeps the changed
   script after the row is switched off.  See [shower.md](shower.md).
   (row 92)
+- A lemon let go of lands just below the carrot's plane, so a lemon
+  dropped in front of a plant, a mushroom or the scenery under the
+  distillery stays in sight instead of landing behind it, while the
+  carrots still draw in front of it.  A lemon on the tree draws as
+  before: it keeps plane 0 until it is first dropped, and the timer that
+  puts a bitten lemon back on the tree puts it back on plane 0.  It
+  takes effect when a world loads, for every lemon whose drop would put
+  it back on plane 0; a world saved with the row on keeps the new plane
+  after the row is switched off.  (row 97)
 
 ### Files and windows
 
