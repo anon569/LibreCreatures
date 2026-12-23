@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <variant>
@@ -572,6 +573,178 @@ private:
     std::vector<std::variant<std::uint32_t, std::int32_t, std::string, Object*>> values_;
 };
 
+// A kit's DDE host whose answers each probe sets.
+class DdeOutputHost final : public c1::scripting::MacroDdeHost {
+public:
+    void report_syntax_error(Macro&, const MacroSyntaxDiagnostic&) override {
+        ++syntax_errors;
+    }
+    void adjust_score(c1::scripting::DdeScoreCounter, std::int32_t) override {}
+    void notify_score_changed() override {}
+    void pan_view_to_selected_creature() override {}
+    std::optional<std::string> query_getb(
+        Macro&, c1::scripting::DdeGetBQuery query) override {
+        if (!has_creature &&
+            query != c1::scripting::DdeGetBQuery::selected_creature_status) {
+            return std::nullopt;
+        }
+        switch (query) {
+        case c1::scripting::DdeGetBQuery::creature_name: return name;
+        case c1::scripting::DdeGetBQuery::creature_age: return age;
+        case c1::scripting::DdeGetBQuery::selected_creature_status:
+            return status;
+        default: return std::string("a|b|");
+        }
+    }
+    bool update_putb(Macro&, c1::scripting::DdePutBCommand,
+                     std::string_view) override {
+        return false;
+    }
+    std::string render_learned_words(Macro&, std::uint32_t index) override {
+        return index < 16 && has_blackboard ? "7|word" : "";
+    }
+    std::string render_brain_lobe(Macro&) override {
+        return has_creature ? lobe : "";
+    }
+    std::string render_gene_counts(Macro&) override { return gene; }
+    std::string render_cell_values(Macro&, std::uint32_t, std::uint32_t,
+                                   std::uint32_t) override {
+        return {};
+    }
+    void record_creature_death(Macro&) override {}
+    std::string render_ecology(Macro&) override { return {}; }
+    std::string render_dendrites(Macro&, std::uint32_t, std::uint32_t,
+                                 std::uint32_t) override {
+        return {};
+    }
+    bool capture_picture(Macro&, std::uint8_t, std::uint8_t,
+                         std::string& output_path) override {
+        if (!has_creature) {
+            return false;
+        }
+        output_path = "temp.spr";
+        return true;
+    }
+
+    bool has_creature = true;
+    bool has_blackboard = true;
+    std::string name = "Annabel";
+    std::string age = " 1:05";
+    std::string status;
+    std::string lobe;
+    std::string gene;
+    int syntax_errors = 0;
+};
+
+// The reply a kit gets for `script`: the bytes execute_to_output_buffer
+// hands the caller, its terminator included.
+std::string kit_reply(const std::string& script, DdeOutputHost& dde) {
+    NullRuntime runtime;
+    NullExecutionHost execution_host;
+    TestInterpreterHost interpreter_host;
+    interpreter_host.bindings.runtime = &runtime;
+    interpreter_host.bindings.diagnostics = &dde;
+    interpreter_host.bindings.dde = &dde;
+    c1::scripting::MacroSchedulerHostAdapter scheduler_host(
+        execution_host, interpreter_host);
+    Macro macro;
+    macro.load_script_text(script);
+    std::string reply;
+    const std::size_t length =
+        macro.execute_to_output_buffer(scheduler_host, reply);
+    assert(length == reply.size());
+    return reply;
+}
+
+std::string bytes(std::initializer_list<int> values) {
+    std::string text;
+    for (const int value : values) {
+        text.push_back(static_cast<char>(value));
+    }
+    return text;
+}
+
+// ExecuteDDECommand @0041bcb0 keeps a write position (+0xbc) and a reply
+// length (+0xc0).  putv, puts, word, gene, gids and dde: scrp append (both
+// advance); the getb queries, lobe and pict write at the position without
+// moving it and set the length; a failed query sets the length to 0.  The
+// reply is the first `length` bytes with the last one made NUL.
+void run_dde_output_position_probe() {
+    const std::string N(1, '\0');
+    DdeOutputHost dde;
+    // Appending writers.
+    assert(kit_reply("dde: putv 5", dde) == "5" + N);
+    assert(kit_reply("dde: putv 5,dde: putv -6", dde) == "5|-6" + N);
+    assert(kit_reply("dde: puts [abc],dde: putv 5", dde) == "abc|5" + N);
+    assert(kit_reply("dde: putv 5,dde: word 3", dde) == "5|7|word" + N);
+    dde.gene = "1|2|";
+    assert(kit_reply("dde: putv 5,dde: gene", dde) == "5|1|2" + N);
+    dde.gene.clear();
+    assert(kit_reply("dde: putv 5,dde: gene", dde) == "5" + N);
+
+    // A getb query alone: its text, the NUL counted.
+    assert(kit_reply("dde: getb cnam", dde) == "Annabel" + N);
+    // After other output the query writes at the position and sets the
+    // length to its own text + 1, counted from the start of the reply.
+    assert(kit_reply("dde: putv 5,dde: getb cnam", dde) == "5|Annab" + N);
+    // The position does not move, so a later writer overwrites the text
+    // and adds to the length: "5|" + NUL over "Ann", the rest of the name
+    // and its NUL stay, and two bytes the macro never wrote close it.
+    assert(kit_reply("dde: getb cnam,dde: putv 5", dde) ==
+           "5|" + N + "abel" + N + N + N);
+    // ctim adds its text + 2 to the length instead of setting it.
+    assert(kit_reply("dde: getb ctim", dde) == " 1:05" + N + N);
+    assert(kit_reply("dde: putv 5,dde: getb ctim", dde) ==
+           "5| 1:05" + N + N);
+    // ovvd with no creatures: an empty text, length 1.
+    assert(kit_reply("dde: putv 5,dde: getb ovvd", dde) == N);
+
+    // A query with no creature target sets the length to 0 and keeps the
+    // bytes and the position: the next putv counts from 0 again.
+    dde.has_creature = false;
+    assert(kit_reply("dde: putv 5,dde: getb data", dde).empty());
+    assert(kit_reply("dde: putv 5,dde: getb data,dde: putv 6", dde) ==
+           "5" + N);
+    assert(kit_reply("dde: putv 5,dde: lobe", dde).empty());
+    assert(kit_reply("dde: putv 5,dde: pict ab", dde).empty());
+    dde.has_creature = true;
+    dde.has_blackboard = false;
+    assert(kit_reply("dde: putv 5,dde: word 3", dde).empty());
+    assert(kit_reply("dde: putv 5,dde: word 16", dde).empty());
+    dde.has_blackboard = true;
+
+    // lobe: count byte, five bytes, 0xff at the position; the position
+    // passes the lobe bytes but not the 0xff, the length is set to 7.
+    dde.lobe = bytes({1, 10, 11, 12, 13, 14, 0xff});
+    assert(kit_reply("dde: lobe", dde) == bytes({1, 10, 11, 12, 13, 14, 0}));
+    assert(kit_reply("dde: putv 5,dde: lobe", dde) ==
+           "5|" + bytes({1, 10, 11, 12, 0}));
+    // A putv after it overwrites the 0xff and adds to the set length.
+    assert(kit_reply("dde: lobe,dde: putv 5", dde) ==
+           bytes({1, 10, 11, 12, 13, 14, '5', '|', 0}));
+
+    // pict: the path at the position, length set to strlen + 1.
+    assert(kit_reply("dde: pict ab", dde) == "temp.spr" + N);
+    assert(kit_reply("dde: putv 5,dde: pict ab", dde) == "5|temp.s" + N);
+
+    // dde: scrp: a miss appends a bare bar; it no longer discards the
+    // output before it.
+    assert(kit_reply("dde: putv 5,dde: scrp 9 9 9 9", dde) == "5|" + N);
+    // gids with an unknown granularity still prints the empty set's bar.
+    assert(kit_reply("dde: gids zzzz", dde) == N);
+    assert(kit_reply("dde: putv 5,dde: gids zzzz", dde) == "5|" + N);
+    // An unknown subcommand is a syntax error and leaves the output alone;
+    // an unknown getb query is silent.
+    dde.syntax_errors = 0;
+    assert(kit_reply("dde: putv 5,dde: zzzz,dde: putv 6", dde) == "5|6" + N);
+    assert(dde.syntax_errors == 1);
+    assert(kit_reply("dde: putv 5,dde: getb zzzz", dde) == "5" + N);
+    assert(dde.syntax_errors == 1);
+    // No output at all is an empty reply.
+    assert(kit_reply("setv var0 1", dde).empty());
+    std::printf("trace_probe case=dde_output_position ok\n");
+}
+
 void set_scriptorium(std::initializer_list<std::pair<std::uint8_t, const char*>> scripts) {
     std::size_t index = 0;
     for (const auto& [family, text] : scripts) {
@@ -662,6 +835,7 @@ void run_drop_disappointment_save_load_probe() {
 } // namespace
 
 int main() {
+    run_dde_output_position_probe();
     run_drop_disappointment_save_load_probe();
     run_mate_synonym_dispatch_probe("mate,endm");
     run_mate_synonym_dispatch_probe("f**k,endm");

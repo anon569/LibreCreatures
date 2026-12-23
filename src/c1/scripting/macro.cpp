@@ -791,10 +791,6 @@ std::string script_excerpt_at_cursor(const Macro& macro) {
     return macro.script_buffer.substr(start, length);
 }
 
-void append_pipe_field(std::string& output, std::string_view field) {
-    output.append(field);
-    output.push_back('|');
-}
 
 } // namespace
 
@@ -2654,6 +2650,36 @@ bool Macro::execute_vehicle_bounds_command(
     return true;
 }
 
+void Macro::write_output_at_position(std::string_view bytes) {
+    if (output_text.size() < output_position + bytes.size()) {
+        output_text.resize(output_position + bytes.size(), '\0');
+    }
+    output_text.replace(output_position, bytes.size(), bytes);
+}
+
+void Macro::write_output_string_at_position(std::string_view text) {
+    write_output_at_position(text);
+    const std::size_t terminator = output_position + text.size();
+    if (output_text.size() <= terminator) {
+        output_text.resize(terminator + 1, '\0');
+    }
+    output_text[terminator] = '\0';
+}
+
+void Macro::append_output(std::string_view text) {
+    write_output_string_at_position(text);
+    output_position += text.size();
+    output_count += text.size();
+}
+
+void Macro::append_output_field(std::string_view text) {
+    write_output_string_at_position(text);
+    output_position += text.size();
+    output_text[output_position] = '|';
+    ++output_position;
+    output_count += text.size() + 1;
+}
+
 void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
     const std::size_t command_start = script_cursor_offset;
     if (command_start + sizeof(CaosToken) + 1 >
@@ -2699,17 +2725,23 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
         case kCtim: query = DdeGetBQuery::creature_age; break;
         default: return;
         }
-        // Every native writer appends its own trailing separator -- the
-        // `getb monk` loop does it with strcat_s(buf, "|") per record -- and
-        // ExecuteToOutputBuffer then overwrites that last byte with the NUL.
-        // Assigning the value raw made the overwrite eat a real character
-        // instead, so every getb reply came back one character short.
+        // Every getb query writes its text and NUL at the output position
+        // and leaves the position where it was, so a later writer overwrites
+        // the text.  `monk`, `data`, `ovvd` and `cnam` then set the reply
+        // length to the text and its NUL (strlen + 1), which the reply
+        // terminator overwrites; `ctim` adds the wsprintfA length + 2 to the
+        // length instead (0041c162).  A query with no creature target sets
+        // the length to 0 (0041c9f4).
         const std::optional<std::string> result = host.query_getb(*this, *query);
-        if (result.has_value()) {
-            output_text.clear();
-            append_pipe_field(output_text, *result);
+        if (!result.has_value()) {
+            output_count = 0;
+            return;
+        }
+        write_output_string_at_position(*result);
+        if (*query == DdeGetBQuery::creature_age) {
+            output_count += result->size() + 2;
         } else {
-            output_text.clear();
+            output_count = std::strlen(output_text.c_str() + output_position) + 1;
         }
         return;
     }
@@ -2725,24 +2757,38 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
     }
     case kWord: {
         const std::uint32_t word_index = parse_rvalue(runtime, host);
-        // Trailing separator per the native writers; see kGetB.
+        // "%d|" then the word through the `puts` tail (0041c3a9): both
+        // append.  An index above 15 or a target that is no blackboard sets
+        // the reply length to 0 (0041c9f4).
         const std::string rendered =
             host.render_learned_words(*this, word_index);
-        output_text.clear();
-        if (!rendered.empty()) {
-            append_pipe_field(output_text, rendered);
+        if (rendered.empty()) {
+            output_count = 0;
+        } else {
+            append_output_field(rendered);
         }
         return;
     }
-    case kLobe:
-        // Binary, and it carries its own trailing 0xff for the terminator to
-        // overwrite -- no separator is appended here.  See render_brain_lobe.
-        output_text = host.render_brain_lobe(*this);
+    case kLobe: {
+        // Binary: a count byte, five bytes per lobe and 0xff, written at the
+        // output position (0041c2a7).  The position advances past the lobe
+        // bytes but not the 0xff, and the reply length is SET to count * 5
+        // + 2, so the 0xff is the byte the reply terminator overwrites.  No
+        // creature target sets the length to 0.  See render_brain_lobe.
+        const std::string payload = host.render_brain_lobe(*this);
+        if (payload.empty()) {
+            output_count = 0;
+            return;
+        }
+        write_output_at_position(payload);
+        output_position += payload.size() - 1;
+        output_count = payload.size();
         return;
+    }
     case kGene:
-        // Fourteen "%d|" fields; the final bar is already there and is the
-        // byte the reply terminator overwrites, so nothing is appended.
-        output_text = host.render_gene_counts(*this);
+        // Fourteen "%d|" fields, appended (0041c254).  With no selected
+        // creature the native writes nothing.
+        append_output(host.render_gene_counts(*this));
         return;
     case kGids: {
         // ExecuteDDECommand's `gids` branch: each granularity filters the
@@ -2758,6 +2804,9 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
         const CaosToken granularity = read_next_token();
         if (granularity != kRoot && granularity != kFmly &&
             granularity != kGnus && granularity != kSpcs) {
+            // An unknown granularity still prints the (empty) set and its
+            // closing bar (0041c6df to 0041c8ed).
+            append_output_field({});
             return;
         }
         std::uint32_t family = 0;
@@ -2804,7 +2853,9 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
                 identifiers += ' ';
             }
         }
-        append_pipe_field(output_text, identifiers);
+        // Each identifier is "%d " appended; the closing bar goes over the
+        // last NUL and advances position and length (0041c97d).
+        append_output_field(identifiers);
         return;
     }
     case kCell: {
@@ -2857,23 +2908,25 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
                 entry.classifier_event.species == species &&
                 static_cast<std::uint32_t>(entry.classifier_event.event) ==
                     event) {
-                append_pipe_field(output_text, entry.script_text);
+                append_output_field(entry.script_text);
                 return;
             }
         }
-        output_text = "|";
+        // A miss appends the bare bar (0041c4be); it does not discard what
+        // the macro wrote before.
+        append_output_field({});
         return;
     }
     case kPutV:
         // The native formats with wsprintfA("%d|", value): the CAOS value is
         // 32 bits but it prints SIGNED, so a negated variable reads back as
         // -5 rather than 4294967291.
-        append_pipe_field(output_text,
-                          std::to_string(static_cast<std::int32_t>(
-                              parse_rvalue(runtime, host))));
+        append_output(std::to_string(static_cast<std::int32_t>(
+                          parse_rvalue(runtime, host))) +
+                      "|");
         return;
     case kPutS:
-        append_pipe_field(output_text, read_bracketed_text_argument());
+        append_output_field(read_bracketed_text_argument());
         return;
     case kPict: {
         // `pict` is the one DDE subcommand whose dimensions are raw bytes,
@@ -2894,21 +2947,22 @@ void Macro::execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime) {
         script_cursor_offset += 4;
         std::string output_path;
         if (host.capture_picture(*this, width, height, output_path)) {
-            // Native counts the path's own NUL (strcpy then strlen + 1), so
-            // ExecuteToOutputBuffer's terminator overwrites that and the
-            // path arrives whole.  Like the getb writers above, give the
-            // terminator a byte of its own; assigning the path raw cut its
-            // last character ("temp.sp"), so no kit could open the photo.
-            output_text.clear();
-            append_pipe_field(output_text, output_path);
+            // Native copies the path to the output position and SETS the
+            // length to strlen + 1 (0041cc4a), counting the path's own NUL,
+            // which ExecuteToOutputBuffer's terminator then overwrites, so
+            // the path arrives whole.  The position does not move.
+            write_output_string_at_position(output_path);
+            output_count =
+                std::strlen(output_text.c_str() + output_position) + 1;
         } else {
-            output_text.clear();
+            output_count = 0;
         }
         return;
     }
     default:
-        // The native dispatcher leaves unknown DDE subcommands without an
-        // output mutation.  Truncated commands are the syntax-error case.
+        // An unknown subcommand is a syntax error in the original too
+        // (0041c9b0, "'dde:' command"); the output is left as it is.
+        report_syntax_error(host, "'dde:' command");
         return;
     }
 }
@@ -4857,27 +4911,33 @@ std::size_t Macro::execute_to_output_buffer(
     const MacroExecutionHost& execution_host,
     MacroInterpreterHost& interpreter_host, std::string& output_buffer) {
     reset_execution_state(execution_host);
-    output_text.clear();
+    clear_output();
     capture_output_enabled = true;
     destroy_when_finished = false;
     const MacroInterpreterBindings bindings =
         interpreter_host.interpreter_bindings();
     execute_interpreter(bindings);
     capture_output_enabled = false;
-    output_buffer = output_text;
-    // Macro::ExecuteToOutputBuffer @ 0041a020 overwrites the LAST character
-    // with a NUL and returns the unmodified count:
+    // Macro::ExecuteToOutputBuffer @ 0041a020 hands the caller the first
+    // output_count bytes of the buffer, overwrites the LAST of them with a
+    // NUL and returns the unmodified count:
     //     output_buffer[output_character_count - 1] = '\0';
     //     return output_character_count;
     // Every field writer appends its own trailing '|' -- `putv` formats "%d|"
     // -- so the separator after the final field is exactly the byte that gets
     // replaced.  `|` therefore reaches a kit as a separator BETWEEN fields and
-    // never after the last one.  Returning size() + 1 instead kept that final
-    // '|' and added a NUL after it, so every reply the game sends a kit was one
-    // byte too long and ended in a spurious separator.
-    if (output_buffer.empty()) {
+    // never after the last one.  A count of 0 or less is an empty reply.
+    //
+    // The count can reach past the bytes the macro wrote (`getb ctim` adds
+    // its text + 2).  Those bytes are the caller's buffer in the original,
+    // whatever it held; they are NUL here.
+    if (output_count == 0) {
+        output_buffer.clear();
         return 0;
     }
+    output_buffer.assign(output_text, 0,
+                         (std::min)(output_count, output_text.size()));
+    output_buffer.resize(output_count, '\0');
     output_buffer.back() = '\0';
     return output_buffer.size();
 }

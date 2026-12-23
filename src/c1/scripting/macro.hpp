@@ -1142,6 +1142,14 @@ public:
     void handle_script_execution_exception(MacroExceptionHost& host,
                                            MacroRuntimeHost& runtime);
     void execute_dde_command(MacroDdeHost& host, MacroRuntimeHost& runtime);
+    // Writes bytes at the output position without moving it or the length.
+    void write_output_at_position(std::string_view bytes);
+    // Writes text and a NUL at the position, as strcpy and wsprintf do,
+    // without moving it or the length.
+    void write_output_string_at_position(std::string_view text);
+    // The `puts` tail (0041cce9): the text at the position, then a '|' over
+    // its NUL; position and length advance by the text and the bar.
+    void append_output_field(std::string_view text);
     void execute_blackboard_caos_command(MacroBlackboardHost& host,
                                          MacroRuntimeHost& runtime);
     void execute_new_command(MacroNewObjectHost& host,
@@ -1318,14 +1326,27 @@ public:
     bool start_execution(MacroSchedulerHost& host);
     void censor_script_profanity();
 
+    // The reply buffer of a macro run for a kit, as the original keeps it
+    // (ExecuteToOutputBuffer @0041a020): a write position (+0xbc) and a
+    // reply length (+0xc0) that the DDE writers move separately.  Most
+    // writers append (both advance); the `getb` queries, `lobe` and `pict`
+    // write at the position without moving it and set the length; a failed
+    // query sets the length to 0 and leaves the bytes.  The reply is the
+    // first output_count bytes of the buffer.
     void clear_output() {
         output_text.clear();
+        output_position = 0;
+        output_count = 0;
     }
-    void append_output(std::string_view text) {
-        output_text.append(text);
-    }
+    // Writes text at the position and advances position and length by its
+    // size, as the `%d|` and string writers do.  The terminating NUL those
+    // writers leave after the text is written too, without counting it.
+    void append_output(std::string_view text);
     const std::string& output() const {
         return output_text;
+    }
+    std::size_t output_length() const {
+        return output_count;
     }
 
     bool destroy_when_finished = false;
@@ -1365,6 +1386,8 @@ public:
     std::uint32_t wait_ticks_remaining = 0;
     bool execution_terminated = false;
     std::string output_text;
+    std::size_t output_position = 0;
+    std::size_t output_count = 0;
     // Keep repeated decodes of one malformed operand to one log entry. The
     // outer interpreter resets this before each command dispatch.
     mutable bool object_reference_fault_reported = false;
