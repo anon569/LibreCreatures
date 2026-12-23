@@ -255,23 +255,29 @@ inline bool original_script_classifier(const std::string& script, InstalledScrip
 // Fix (Injector bug 2): a `scrp`/`scrx` header with extra spaces between
 // its numbers (or after the command) is sent with single spaces, so the
 // script goes where its author meant.  The original sent it as written,
-// and the game read the extra space as part of a number.  Everything after
-// the header is left alone.
+// and the game read the extra space as part of a number.  One separator
+// stays after the event number, a space if the author wrote no comma: the
+// game skips one character there and reads the first command after it.
+// Everything after the header is left alone.
 inline std::string tidy_script_header(const std::string& script) {
     if (script.size() < 5 || (script.compare(0, 4, "scrp") != 0 && script.compare(0, 4, "scrx") != 0)) {
         return script;
     }
+    const auto blank = [&script](std::size_t i) {
+        return script[i] == ' ' || script[i] == '\t' || script[i] == '\r' || script[i] == '\n';
+    };
     std::string header = script.substr(0, 4);
     std::size_t at = 4;
     for (int number = 0; number < 4; ++number) {
-        while (at < script.size() && (script[at] == ' ' || script[at] == '\t')) ++at;
+        while (at < script.size() && blank(at)) ++at;
         const std::size_t start = at;
-        while (at < script.size() && script[at] != ' ' && script[at] != '\t' && script[at] != ',') ++at;
+        while (at < script.size() && !blank(at) && script[at] != ',') ++at;
         if (start == at) return script;  // not four numbers: leave it as written
         header += ' ';
         header += script.substr(start, at - start);
     }
-    while (at < script.size() && (script[at] == ' ' || script[at] == '\t')) ++at;
+    while (at < script.size() && blank(at)) ++at;
+    if (at < script.size() && script[at] != ',') header += ' ';
     return header + script.substr(at);
 }
 

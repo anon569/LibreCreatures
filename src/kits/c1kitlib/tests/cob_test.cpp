@@ -115,11 +115,27 @@ void test_script_headers() {
            "scrp 2 13 10 5,snde drop,  endm");
     assert(tidy_script_header("scrp  2  13 10 5 ,endm") == "scrp 2 13 10 5,endm");
     assert(tidy_script_header("scrp 2 13 10 5,endm") == "scrp 2 13 10 5,endm");
+    // A script may follow its event number after a space instead of a comma.
+    assert(tidy_script_header("scrp 2 14 126 1 setv obv0 1,endm") ==
+           "scrp 2 14 126 1 setv obv0 1,endm");
+    assert(tidy_script_header("scrp 2 14  126 1  setv obv0 1,endm") ==
+           "scrp 2 14 126 1 setv obv0 1,endm");
+    assert(tidy_script_header("scrp 2 14 126 1\tsetv obv0 1,endm") ==
+           "scrp 2 14 126 1 setv obv0 1,endm");
+    assert(tidy_script_header("scrp 2 14 126 1\r\nsetv obv0 1,endm") ==
+           "scrp 2 14 126 1 setv obv0 1,endm");
+    assert(tidy_script_header("scrp 2 14 126 1 , setv obv0 1,endm") ==
+           "scrp 2 14 126 1, setv obv0 1,endm");
+    assert(tidy_script_header("scrx 2 14 126 1 ") == "scrx 2 14 126 1");
+    assert(tidy_script_header("scrx 2 14 126 1") == "scrx 2 14 126 1");
     assert(tidy_script_header("inst,setv  var0 1,endm") == "inst,setv  var0 1,endm");
     assert(tidy_script_header("scrp 2 13,endm") == "scrp 2 13,endm");
     InstalledScript tidied;
     assert(original_script_classifier(tidy_script_header("scrp 2 13 10  5,endm"), tidied) &&
            tidied.event == 5);
+    assert(original_script_classifier(tidy_script_header("scrp 2 14 126 1 setv obv0 1,endm"),
+                                      tidied) &&
+           tidied.event == 1);
 
     Cob cob;
     cob.install_scripts = {"scrp 2 13 10  5,snde drop,endm", "scrp 2 13 10 8,wait 1,endm"};
