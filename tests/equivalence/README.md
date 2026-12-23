@@ -216,6 +216,37 @@ up scripts, 239,083 looked up involuntary actions, 32,260 queued events,
 - LC as shipped: 10,357 differing cases, the same cases as with row 11
   alone fixed; row 11 is the only switch in the two functions.
 
+## Drive state: `Creature::UpdateDriveThresholdState` @00409110 (CE 10.3)
+
+The state the head's expression is picked by: 1 while no drive is above its
+lower threshold, 0 from the first drive above it, 2 with any drive above its
+upper threshold; with it the always-on and asleep signals and the pose
+transition count. A dead creature is left as it is.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_drive_state.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+Each case gives an LC creature and a native Creature-shaped block the same
+death byte (+0x2ccc), asleep byte (+0x11f) and 16 drive levels (+0x2c56),
+drawn around the thresholds (0x7f to 0x81, 0xbf to 0xc1, 0xfe, 0xff), and
+presets what the function writes (the state +0x11d, the signals +0x2c24 and
++0x2c25, the count +0x800) to the same random values. After the call those
+four must match. LC's threshold tables (`kDriveLowerThresholds`,
+`kDriveUpperThresholds`) are also checked against the original's at
+@004547b0 and @00454770. The original calls nothing here.
+
+- Row 88 (the angry face) is the only switch in the function; it must only
+  turn the original's state 2 into 3, which the run script checks.
+
+First run (2026-12-17): 200,000 cases, 19,991 of them dead creatures; the
+original's state 0 in 46,658, 1 in 31,909, 2 in 101,442.
+- LC native: 0 differing cases.
+- LC as shipped: 8,878 differing cases, the same cases as with row 88 alone
+  fixed, each one state 2 shown as 3.
+- Before the fix of row L63 of docs/our-bugs.md the native build differed in
+  78,567 cases: every one with the original's state 0 or 1, which LC had the
+  other way round.
+
 ## Dreaming: `Creature::ProcessDreaming` @00409360 with `CInstinct::RunDreamStep` @00407370 (CE 10.3)
 
 Instinct replay while asleep: the reset step, replay steps (a biochemistry

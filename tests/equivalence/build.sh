@@ -81,6 +81,20 @@ for mode in fixed native row11; do
     $cxx $flags $define $wrap -o "$exe" "$here/action_equivalence.cpp" "$here/native_image.cpp" \
         "$out/action_traps_$mode.cpp" $creature
 done
+# The drive state: the creature closure; nothing it reaches is called.
+for mode in fixed native row88; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+        row*) define="-DLC_NATIVE_MODE -DLC_FIX_${mode#row}=1 -DEQUIVALENCE_EXPECT=1" ;;
+    esac
+    exe="$out/drive_state_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/drive_state_equivalence.cpp" \
+        "$here/native_image.cpp" $creature > "$out/drive_state_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/drive_state_$mode.link" "$out/drive_state_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/drive_state_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/drive_state_traps_$mode.cpp" $creature
+done
 # Dreaming: the creature closure, with the brain and biochemistry builders.
 # rows: native with only the brain and biochemistry rows fixed, the only
 # switches the dreaming code reaches.
