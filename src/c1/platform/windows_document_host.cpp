@@ -845,6 +845,33 @@ void C1WindowsDocument::repair_world_data() {
             }
         }
     }
+
+    // LibreCreatures deviation: an egg the stock Lay Egg script left without
+    // its timer never grows or hatches (original-bugs.md row 98).  Give it
+    // the timer that script gives a new egg.
+    if (LC_FIX(98)) {
+        for (std::size_t index = 0; index < object_count(); ++index) {
+            creatures1::objects::Object* object = object_at(index);
+            if (object == nullptr) {
+                continue;
+            }
+            const auto& running = creatures1::scripting::g_running_macros;
+            const bool runs_script = std::any_of(
+                running.begin(), running.end(),
+                [object](const creatures1::scripting::Macro* macro) {
+                    return macro != nullptr &&
+                           macro->object_context.script_owner == object;
+                });
+            if (creatures1::scripting::laid_egg_without_timer(
+                    object->classifier_base(),
+                    object->relative_image_index(0),
+                    object->object_variable(2),
+                    object->timer_countdown_for_script(), runs_script)) {
+                object->set_timer_for_script(
+                    creatures1::scripting::kLaidEggTimerTicks);
+            }
+        }
+    }
 }
 
 std::string C1WindowsDocument::world_directory() const {

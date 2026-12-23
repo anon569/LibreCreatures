@@ -35,4 +35,15 @@ bool stock_script_row_fixed(int row);
 std::vector<const StockScriptFix*> repair_stock_scripts(
     bool (*row_fixed)(int row) = stock_script_row_fixed);
 
+// The timer the stock Lay Egg script (4 0 0 65) gives a new egg.
+constexpr std::int32_t kLaidEggTimerTicks = 900;
+
+// Whether an object is a laid egg (2 5 2) that the stock Lay Egg script
+// left without its timer (original-bugs.md row 98): pose 0, never picked
+// up (obv2 0), no timer and no script running for it.  Every script of the
+// egg ends by setting its timer, so no other egg is in that state.
+bool laid_egg_without_timer(std::uint32_t classifier_base, int pose,
+                            std::uint32_t obv2, std::int32_t timer,
+                            bool runs_script);
+
 } // namespace creatures1::scripting

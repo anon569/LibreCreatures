@@ -49,6 +49,21 @@ namespace {
 // becomes Hotness and Punishment, so a creature under the running shower
 // heats to the top of the drive and is punished for it.  The fix gives 37;
 // the rest of the stimulus is unchanged.
+//
+// Lay Egg (4 0 0 65): the egg is set up across three turns of the mother's
+// script.  `new: simp` ends the first turn (row 18), the `pose 0` after it
+// ends the second with the egg still the unclassified object at the world
+// origin, and `mvto` ends the third with the egg classified and in place
+// but without its timer: "tick 900" comes after it.  An event that replaces
+// the mother's script, or her removal, in that last one-tick gap leaves an
+// egg that never grows, never becomes pickable (attr 67 comes with the last
+// growth step) and never hatches; in the second gap it leaves the egg at
+// the origin even with row 18 on.  The fix starts the timer before the
+// `mvto` and moves `pose 0`, which repeats the image `new: simp` already
+// chose, after it, so with row 18 on the egg is made, classified, timed and
+// placed in one turn.  An egg left without its timer by the stock script is
+// given it on load (laid_egg_without_timer, C1WindowsDocument::
+// repair_world_data).
 constexpr StockScriptFix kStockScriptFixes[] = {
     {69, 4, 0, 0, 21,
      "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
@@ -134,6 +149,21 @@ constexpr StockScriptFix kStockScriptFixes[] = {
     {92, 2, 12, 1, 9,
      "stim tact 0 255 0 0 21 10 36 10 38 10 34 10,endm",
      "stim tact 0 255 0 0 37 10 36 10 38 10 34 10,endm"},
+    {98, 4, 0, 0, 65,
+     "ltcy 1 255 255,doif carr ne 0,stop,endi,doif baby gt 0,pose 48,"
+     "wait 40,setv var0 baby,setv baby 0,setv var1 posl,addv var1 16,"
+     "setv var2 limb,rndv var3 0 5,mulv var3 8,"
+     "new: simp eggs 8 var3 2000 0 pose 0,setv clas 33882624,setv attr 64,"
+     "setv obv0 var0,setv obv1 0,subv var2 hght,mvto var1 var2,slim,"
+     "evnt targ,tick 900,dde: negg,targ ownr,stm# writ ownr 29,wait 60,"
+     "endi,done,endm",
+     "ltcy 1 255 255,doif carr ne 0,stop,endi,doif baby gt 0,pose 48,"
+     "wait 40,setv var0 baby,setv baby 0,setv var1 posl,addv var1 16,"
+     "setv var2 limb,rndv var3 0 5,mulv var3 8,"
+     "new: simp eggs 8 var3 2000 0,setv clas 33882624,setv attr 64,"
+     "setv obv0 var0,setv obv1 0,tick 900,subv var2 hght,mvto var1 var2,"
+     "pose 0,slim,evnt targ,dde: negg,targ ownr,stm# writ ownr 29,wait 60,"
+     "endi,done,endm"},
 };
 
 } // namespace
@@ -156,6 +186,8 @@ bool stock_script_row_fixed(int row) {
         return LC_FIX(72);
     case 92:
         return LC_FIX(92);
+    case 98:
+        return LC_FIX(98);
     default:
         return false;
     }
@@ -184,6 +216,14 @@ std::vector<const StockScriptFix*> repair_stock_scripts(
         }
     }
     return applied;
+}
+
+bool laid_egg_without_timer(std::uint32_t classifier_base, int pose,
+                            std::uint32_t obv2, std::int32_t timer,
+                            bool runs_script) {
+    constexpr std::uint32_t kLaidEgg = 0x02050200u;  // 2 5 2
+    return (classifier_base & 0xffffff00u) == kLaidEgg && pose == 0 &&
+           obv2 == 0 && timer == 0 && !runs_script;
 }
 
 } // namespace creatures1::scripting
