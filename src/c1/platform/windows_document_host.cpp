@@ -6636,7 +6636,9 @@ void C1WindowsDocument::ArchiveHost::dispatch_loaded_non_scenery_bounds_update(s
     // script.  A creature runs it through its own dispatch, as the event 8
     // handler does (WindowsObjectEventRuntime::handle_event_8).
     creatures1::objects::Object* object = document_.world_runtime_->object_at(index);
-    if (auto* creature = dynamic_cast<creatures1::creatures::Creature*>(object)) {
+    // The loaded object of a creature is its Skeleton, so the Creature is
+    // found through the registry (a cast of the object never matches).
+    if (auto* creature = document_.mutable_creature_for_object(*object)) {
         object->update_movement_bounds(document_);
         WindowsCreatureAttentionHost attention(document_);
         creature->dispatch_script_event(
