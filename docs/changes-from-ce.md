@@ -192,6 +192,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A vehicle that keeps circling the world stays on it.  (row 52)
 - `mvto`, `mvby` and `mcrt` move a vehicle for good; it no longer jumps
   back.  (row 57)
+- A creature that leaves a teleporter is drawn on its own plane again, as
+  after a lift or a boat, so toys and food no longer cover it.  A creature
+  saved on a teleporter's plane gets its own back when the world loads.
+  (row 105)
 - A moving vehicle shows lowercase animation frames correctly.  (row 59)
 - A carried object's drawing plane no longer depends on memory addresses.
   (row 25)
