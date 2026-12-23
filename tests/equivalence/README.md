@@ -889,7 +889,6 @@ the pending input flags must match.
 - Controls: the hotspot at 0x58 or 0x64 on the original's side makes 1,772
   and 1,777 of 3,000 cases differ.
 
-## The world view's middle-button drag and coordinate display (CE 10.3)
 ## The camera commands of CAOS (CE 10.3)
 
 | Function | Address | LC |
@@ -912,7 +911,7 @@ switches to manual navigation): 0 differing, LC native, as shipped and the
 rows build. Control: with the mode switch of `camt` left out on LC's side,
 3,347 cases differ.
 
-## The world view's middle-button drag (CE 10.3)
+## The world view's middle-button drag and coordinate display (CE 10.3)
 
 | Function | Address | LC |
 | --- | --- | --- |
