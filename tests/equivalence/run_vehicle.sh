@@ -21,7 +21,8 @@ for build in fixed rows; do
 done
 # The native build matches on every case, so each difference of LC as
 # shipped comes from a switch in the code under test: rows 23, 41, 45
-# and 52, which the rows build fixes alone.
+# and 52, which the rows build fixes alone.  Row 110 changes only what is
+# drawn anew, which the test does not compare.
 grep -o '^case [0-9]*' "$out/vehicle-fixed.txt" > "$out/vehicle-fixed.cases"
 grep -o '^case [0-9]*' "$out/vehicle-rows.txt" > "$out/vehicle-rows.cases"
 if cmp -s "$out/vehicle-fixed.cases" "$out/vehicle-rows.cases"; then
@@ -31,5 +32,5 @@ else
 fi
 switches=$(cat "$src/objects/vehicle.cpp" "$src/objects/lift.cpp" "$src/objects/call_button.cpp" |
            grep -o 'LC_FIX([0-9]*)' | sort -u | tr '\n' ' ')
-[ "$switches" = "LC_FIX(23) LC_FIX(41) LC_FIX(45) LC_FIX(52) " ] || { echo "unexpected switches: $switches"; status=1; }
+[ "$switches" = "LC_FIX(110) LC_FIX(23) LC_FIX(41) LC_FIX(45) LC_FIX(52) " ] || { echo "unexpected switches: $switches"; status=1; }
 exit $status

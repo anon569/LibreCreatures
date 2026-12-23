@@ -200,6 +200,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   saved on a teleporter's plane gets its own back when the world loads.
   (row 105)
 - A moving vehicle shows lowercase animation frames correctly.  (row 59)
+- A tall object on a moving vehicle is drawn whole; its upper part no
+  longer stays behind on the screen.  (row 110)
 - A carried object's drawing plane no longer depends on memory addresses.
   (row 25)
 - The spinning top is drawn with even pixels, at the same size.  Its

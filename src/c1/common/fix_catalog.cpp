@@ -100,6 +100,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {107, "the spinning top's even pixels", "World, objects and vehicles", FixTier::default_on},
     {108, "the spinning top picked up while it spins", "World data (repaired on load)", FixTier::locked},
     {109, "hand keeps a creature its vehicle lets out", "The hand and the interface", FixTier::locked},
+    {110, "moving vehicle redraws all that goes along", "World, objects and vehicles", FixTier::locked},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
