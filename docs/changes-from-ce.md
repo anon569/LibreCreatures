@@ -419,3 +419,4 @@ Off unless set; none changes the game's behaviour.
 | `C1_TRACE_CREATURE` | both | Per-creature placement and movement probes. |
 | `C1_KIT_TRAFFIC_LOG`, `C1_SOUND_LOG` | both | Kit traffic and sound manager logs. |
 | `C1_FRAME_DUMP_DIR` | neorender | `sys: cmnd 32940` dumps the rendered view; 32941 reports drawing tiers. |
+| `C1_HEADLESS_*` | both | Options of the `C1_WORLD_ROUNDTRIP` world test hook for long unattended runs (seed, sweep, snapshots, event log, digests, script, fixed hand and viewport, pinned neuron addresses); read only by that hook, except `C1_HEADLESS_PIN` (fixed neuron addresses, idle measure 0) and `C1_HEADLESS_SCRIPT` (the Duplicate Script question is answered Yes), which act wherever they are set. See [`tests/equivalence/README.md`](../tests/equivalence/README.md). |
