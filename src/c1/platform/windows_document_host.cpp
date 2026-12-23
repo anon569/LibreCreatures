@@ -7519,6 +7519,10 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         // ambient sound and take no random number for one; muted, ours do
         // the same.
         semantic_document_->mute_setting = true;
+        // An ordinary open makes the resource hosts in initialize_game_palette,
+        // which this path skips.  Loading a creature makes them too; a world
+        // without creatures had none when its first egg hatched.
+        ensure_resource_hosts();
         for (long tick = 0; tick < ticks; ++tick) {
             update_world_tick();
         }
