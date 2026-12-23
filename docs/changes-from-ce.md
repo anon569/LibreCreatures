@@ -83,6 +83,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A creature whose involuntary action has no script goes back to using its
   brain.  (row 11)
 - A creature only chooses a gait that has an animation.  (row 12)
+- A creature with a target can always choose its gait for walking to a
+  target (gait 7).
+  CE tested one byte of the target's address, so for some objects, by
+  where they sat in memory, it did not.  (row 99)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the
