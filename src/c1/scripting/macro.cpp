@@ -1124,6 +1124,9 @@ std::uint32_t Macro::parse_rvalue(MacroRuntimeHost& runtime,
         return object_pointer_value(object_context.script_owner);
     }
     if (token == kRvalueScore) {
+        // LibreCreatures deviation (original-bugs row 104, a guard): native
+        // reads any index from the score record (0041b4ed), so `scor -1` or
+        // `scor 5` returns the memory around it.  Those give 0 here.
         const std::uint32_t index = parse_rvalue(runtime, diagnostics);
         return index <= 4u ? runtime.score_value(index) : 0;
     }
