@@ -512,6 +512,7 @@ private:
 // see that.
 void run_mate_synonym_dispatch_probe(const char* script_text) {
     Object creature;
+    creature.set_classifier_base(0x04010000u);   // a norn
     InseminationRuntime runtime(creature);
     NullDiagnostics diagnostics;
     Trace trace;
