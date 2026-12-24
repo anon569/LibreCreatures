@@ -38,9 +38,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {branch: toolbar, arch: x86, ref: 0943e605632ec8531ccfe2d4f973745963f6a1f4}
-          - {branch: neorender, arch: x86, ref: 7b2dd9ee69b22bd9fefc1813827aec22810181c5}
-          - {branch: neorender, arch: x64, ref: 7b2dd9ee69b22bd9fefc1813827aec22810181c5}
+          - {branch: toolbar, arch: x86, ref: 512ade57ee52af8ba51492e1228538e98bdb9f03}
+          - {branch: neorender, arch: x86, ref: 276feca96af311bd1ddea33837275b49533b6943}
+          - {branch: neorender, arch: x64, ref: 276feca96af311bd1ddea33837275b49533b6943}
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
