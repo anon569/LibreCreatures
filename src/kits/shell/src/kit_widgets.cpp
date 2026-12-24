@@ -294,8 +294,27 @@ CWnd* LayoutPage::make(CWnd& control, LPCTSTR window_class, LPCTSTR text,
 }
 
 void LayoutPage::place(CWnd& control, int x, int y, int width, int height) {
-    if (control.GetSafeHwnd() != nullptr) {
-        control.MoveWindow(x, y, width < 0 ? 0 : width, height < 0 ? 0 : height, TRUE);
+    if (control.GetSafeHwnd() == nullptr) {
+        return;
+    }
+    const CRect wanted(CPoint(x, y), CSize(width < 0 ? 0 : width, height < 0 ? 0 : height));
+    CRect placed;
+    control.GetWindowRect(&placed);
+    ScreenToClient(&placed);
+    // A drop-down's height is asked for with its list open and reads back
+    // closed, so it is left alone once the width is right.
+    TCHAR window_class[16] = {};
+    ::GetClassName(control.GetSafeHwnd(), window_class, 16);
+    const bool drop_down = ::lstrcmpi(window_class, _T("ComboBox")) == 0;
+    const bool same_size = placed.Width() == wanted.Width() &&
+                           (drop_down || placed.Height() == wanted.Height());
+    if (!same_size || placed.TopLeft() != wanted.TopLeft()) {
+        // Drawn afresh, not moved with its picture: the controls move one
+        // after another, so one that has moved can lie over the old place of
+        // the next, whose picture would come along damaged.
+        control.SetWindowPos(nullptr, wanted.left, wanted.top, wanted.Width(), wanted.Height(),
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS |
+                                 (same_size ? SWP_NOSIZE : 0));
     }
 }
 
