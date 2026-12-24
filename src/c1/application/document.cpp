@@ -790,7 +790,8 @@ void Document::add_favourite_place_from_current_viewport(
         kFavouritePlaceMenuIdBase +
         static_cast<std::uint32_t>(favourite_place_count);
     if (!host.append_favourite_place_menu(command_id, place.name)) {
-        place = {};
+        // The original empties the name only; the coordinates stay.
+        place.name.clear();
         return;
     }
     ++favourite_place_count;
@@ -824,6 +825,22 @@ void go_to_fifth_favourite_place(DocumentViewportHost& host,
 void go_to_sixth_favourite_place(DocumentViewportHost& host,
                                  const FavouritePlace& place) {
     go_to_favourite_place(host, place);
+}
+
+void Document::go_to_favourite_place(DocumentViewportHost& host,
+                                     std::size_t index) const {
+    // GoToFirstFavouritePlace @ 0x00432320 and its five siblings switch the
+    // view to manual navigation before moving it.  Without that, Track
+    // Creature pulled the camera straight back to the selected norn.
+    using GoTo = void (*)(DocumentViewportHost&, const FavouritePlace&);
+    static constexpr GoTo kGoTo[kFavouritePlaceCapacity] = {
+        go_to_first_favourite_place,  go_to_second_favourite_place,
+        go_to_third_favourite_place,  go_to_fourth_favourite_place,
+        go_to_fifth_favourite_place,  go_to_sixth_favourite_place,
+    };
+    if (index < kFavouritePlaceCapacity) {
+        kGoTo[index](host, favourite_places[index]);
+    }
 }
 
 void service_world_update_timer(DocumentTimerHost& host) {

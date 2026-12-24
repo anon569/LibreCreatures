@@ -541,6 +541,18 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/scroll_equivalence.cpp" "$here/native_image.cpp" \
         "$out/scroll_traps_$mode.cpp" $view
 done
+# The Camera menu's favourite places: document.cpp and places.cpp.  No row
+# switches these functions, so there is no rows build.
+places="$src/application/document.cpp $src/world/places.cpp $src/common/compat.cpp \
+        $src/common/lab_trace.cpp $src/common/static_data.cpp $src/common/logging.cpp"
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    $cxx $flags $define -o "$out/places_equivalence_$mode.exe" "$here/places_equivalence.cpp" \
+        "$here/native_image.cpp" $places
+done
 # The status bar's life force, score and clock panes: event_bar.cpp; the
 # original's CString work runs in the install's MFC at run time.  The code
 # under test has no switch, so there is no row build.

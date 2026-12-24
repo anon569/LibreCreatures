@@ -53,7 +53,6 @@ EXPLAINED = {
     ("only original", "commands", ("UPD", 32772)): "no menu item",
     ("only original", "commands", ("CMD", 32782)): "no menu item",
     ("only original", "commands", ("CMD", 32784)): "no menu item",
-    ("only original", "commands", ("CMD", 32871)): "no menu item",
     ("only original", "commands", ("CMD", 57612)): "File > Send (MAPI): no menu item",
     ("only original", "commands", ("UPD", 57612)): "File > Send (MAPI): no menu item",
     # LC's own windows and frame work.

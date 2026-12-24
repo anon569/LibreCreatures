@@ -481,7 +481,9 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI_RANGE(0x8086, 0x8099,
                                &C1MainFrame::OnUpdateEmbeddedKitTool)
     ON_COMMAND_RANGE(40000, 40099, &C1MainFrame::OnSelectCreature)
-    ON_COMMAND_RANGE(0x8053, 0x805e, &C1MainFrame::OnFavouritePlace)
+    ON_COMMAND_RANGE(0x8053, 0x8058, &C1MainFrame::OnFavouritePlace)
+    // The Home key: the first favourite place.
+    ON_COMMAND_RANGE(0x8067, 0x8067, &C1MainFrame::OnFavouritePlace)
     ON_COMMAND(32783, &C1MainFrame::OnCameraTrackSelectedCreature)
     ON_UPDATE_COMMAND_UI(32783,
                          &C1MainFrame::OnUpdateCameraTrackSelectedCreature)
@@ -1288,9 +1290,10 @@ void C1MainFrame::OnSelectCreature(UINT command_id) {
 void C1MainFrame::OnFavouritePlace(UINT command_id) {
     C1WindowsDocument* document =
         DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    if (document != nullptr && command_id >= 0x8053 && command_id <= 0x805e) {
-        document->request_favourite_place(
-            static_cast<std::size_t>(command_id - 0x8053));
+    const std::optional<std::size_t> place =
+        creatures1::application::favourite_place_for_command(command_id);
+    if (document != nullptr && place.has_value()) {
+        document->request_favourite_place(*place);
     }
 }
 

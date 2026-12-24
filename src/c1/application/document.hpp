@@ -415,6 +415,10 @@ public:
     }
     void add_favourite_place_from_current_viewport(
         DocumentFavouritePlaceHost& host);
+    // The six Camera menu handlers, by slot.  They do not test the number of
+    // places; Ctrl+1 to Ctrl+6 do, in the view's on_key_down.
+    void go_to_favourite_place(class DocumentViewportHost& host,
+                               std::size_t index) const;
 
     bool mute_setting = false;
     bool informative_menu_setting = false;

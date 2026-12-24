@@ -5683,47 +5683,72 @@ void C1WindowsDocument::add_favourite_place_from_viewport() {
     semantic_document_->add_favourite_place_from_current_viewport(host);
 }
 
+namespace {
+
+// FavouritePlaceRemovalHost over the document's six places and the frame's
+// Camera menu.  Without a menu only the places change.
+class RemoveFavouritePlaceHost final
+    : public creatures1::application::FavouritePlaceRemovalHost {
+public:
+    RemoveFavouritePlaceHost(creatures1::application::Document& document,
+                             HMENU menu)
+        : document_(document), menu_(menu) {}
+
+    std::size_t favourite_place_count() const override {
+        return document_.favourite_place_count;
+    }
+    creatures1::application::FavouritePlace& favourite_place_at(
+        std::size_t index) override {
+        return document_.favourite_places[index];
+    }
+    void set_favourite_place_count(std::size_t count) override {
+        document_.favourite_place_count = count;
+    }
+    void modify_favourite_place_menu(std::uint32_t menu_id,
+                                     std::string_view name) override {
+        if (menu_ != nullptr) {
+            ::ModifyMenuA(menu_, menu_id, MF_BYCOMMAND | MF_STRING, menu_id,
+                          std::string(name).c_str());
+        }
+    }
+    void remove_favourite_place_menu(std::uint32_t menu_id) override {
+        if (menu_ != nullptr) {
+            ::RemoveMenu(menu_, menu_id, MF_BYCOMMAND);
+        }
+    }
+
+private:
+    creatures1::application::Document& document_;
+    HMENU menu_;
+};
+
+} // namespace
+
 void C1WindowsDocument::remove_favourite_place_at(std::size_t index) {
-    // The recovered removal compacts the bounded array so the menu command
-    // ids stay contiguous from the base.
     if (semantic_document_ == nullptr ||
         index >= semantic_document_->favourite_place_count) {
         return;
     }
-    auto& places = semantic_document_->favourite_places;
-    for (std::size_t slot = index;
-         slot + 1 < semantic_document_->favourite_place_count; ++slot) {
-        places[slot] = places[slot + 1];
-    }
-    places[semantic_document_->favourite_place_count - 1] = {};
-    --semantic_document_->favourite_place_count;
-
-    // RemoveFavouritePlaceAtIndex @ 0x00435200 also relabels every shifted
-    // Camera-menu entry (command 0x8053 + slot) and removes the last one;
-    // without this the menu kept the removed name and a dead last entry.
     C1MainFrame* frame = active_main_frame();
-    if (frame == nullptr) {
-        return;
+    HMENU camera_menu = nullptr;
+    if (frame != nullptr) {
+        auto& activation = static_cast<
+            creatures1::application::MainFrameActivationPlatform&>(*frame);
+        const auto* menu = dynamic_cast<C1NativeMenuHandle*>(
+            activation.favourite_places_menu());
+        if (menu != nullptr) {
+            camera_menu = menu->native_menu();
+        }
     }
-    auto& activation =
-        static_cast<creatures1::application::MainFrameActivationPlatform&>(
-            *frame);
-    const auto* menu =
-        dynamic_cast<C1NativeMenuHandle*>(activation.favourite_places_menu());
-    if (menu == nullptr || menu->native_menu() == nullptr) {
-        return;
+    // RemoveFavouritePlaceAtIndex @ 0x00435200 moves the later places and
+    // their Camera menu entries (command 0x8053 + slot) down, removes the
+    // last entry and empties the free slots' names.
+    RemoveFavouritePlaceHost host(*semantic_document_, camera_menu);
+    creatures1::application::remove_favourite_place_at_index(
+        host, static_cast<int>(index));
+    if (camera_menu != nullptr) {
+        frame->DrawMenuBar();
     }
-    constexpr UINT kFirstFavouritePlaceCommand = 0x8053;
-    const std::size_t count = semantic_document_->favourite_place_count;
-    for (std::size_t slot = index; slot < count; ++slot) {
-        const UINT command = kFirstFavouritePlaceCommand + static_cast<UINT>(slot);
-        ::ModifyMenuA(menu->native_menu(), command, MF_BYCOMMAND | MF_STRING,
-                      command, places[slot].name.c_str());
-    }
-    ::RemoveMenu(menu->native_menu(),
-                 kFirstFavouritePlaceCommand + static_cast<UINT>(count),
-                 MF_BYCOMMAND);
-    frame->DrawMenuBar();
 }
 
 namespace {
@@ -5753,24 +5778,11 @@ private:
 } // namespace
 
 void C1WindowsDocument::request_favourite_place(std::size_t index) {
-    // GoToFirstFavouritePlace @ 0x00432320 and its five siblings switch the
-    // view to manual navigation before moving it.  Without that, Track
-    // Creature pulled the camera straight back to the selected norn.
-    using GoTo = void (*)(creatures1::application::DocumentViewportHost&,
-                          const creatures1::application::FavouritePlace&);
-    static constexpr GoTo kGoTo[] = {
-        creatures1::application::go_to_first_favourite_place,
-        creatures1::application::go_to_second_favourite_place,
-        creatures1::application::go_to_third_favourite_place,
-        creatures1::application::go_to_fourth_favourite_place,
-        creatures1::application::go_to_fifth_favourite_place,
-        creatures1::application::go_to_sixth_favourite_place,
-    };
-    if (!has_favourite_place(index) || index >= std::size(kGoTo)) {
+    if (semantic_document_ == nullptr) {
         return;
     }
     FavouritePlaceViewport viewport(*this, world_view_);
-    kGoTo[index](viewport, semantic_document_->favourite_places[index]);
+    semantic_document_->go_to_favourite_place(viewport, index);
 }
 
 bool C1WindowsDocument::read_view_setting(std::string_view name, std::uint32_t& value, std::uint32_t default_value) const {

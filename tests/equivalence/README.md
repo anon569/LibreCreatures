@@ -610,7 +610,9 @@ as `msgmaps`.
 
 First run (2026-12-16) found L45 to L49 (the debug console's Next, Keep on
 top, flash timer and filter, and the favourite-place menu items), now fixed.
-On the tree before #24 it also reports L42 (the middle-button drag).  Open
+On the tree before #24 it also reports L42 (the middle-button drag).  It had
+0x8067 as explained ("no menu item") until 2026-12-23; the accelerator table
+gives that command to the Home key (L82).  Open
 question, listed as explained until decided: the original's event bar acts
 on a double-click (WM_LBUTTONDBLCLK), LC's on a single click.
 
@@ -996,6 +998,34 @@ world size switches; 168,828 scrolls, 6,616 switches to manual navigation).
   cases. No row switches these functions.
 - Before L51 and L52: the start differed (LC 4176 x 350), and 7,181 cases
   differed, each first at a horizontal scroll in the infinite world.
+
+## The favourite places of the Camera menu (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| `SFCDoc::GoToFirstFavouritePlace` and its five siblings | 00432320, 00435320, 00435360, 004353a0, 004353e0, 00435420 | `favourite_place_for_command`, `Document::go_to_favourite_place` |
+| `RemoveFavouritePlaceAtIndex` | 00435200 | `remove_favourite_place_at_index` |
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_places.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The document is a byte block with the six places and their number. The test
+finds a command's handler as MFC does, by its id in the document's message
+map (@00459220), so it also covers which commands are handled. The view's
+SetViewportNavigationMode (00437610), the renderer's RequestViewportOrigin
+(004131a0), FindCameraSubmenu (004350e0), ModifyMenuA and RemoveMenu are
+recorders; the two CString assignments work on plain char pointers. Each case
+picks 1 to 6 places and random coordinates for all six slots, then runs 12
+operations: a command id from 0x8050 to 0x806a, or the removal of a place.
+After each, the calls, the number of places and all six slots must match.
+
+First run (2026-12-23): 20,000 cases, 52,504 moves (27,356 past the number of
+places, 7,515 by the Home key's command), 36,328 removals.
+- LC native and LC as shipped: 0 differing cases. No row switches these
+  functions.
+- With the rules from before L81 to L83, 19,663 cases differ: 12,636 first at
+  a removal, 5,197 at a command past the number of places, 1,830 at the Home
+  key's command.
 
 ## Genome loci: `Creature::ResolveGenomeLocus` @00408d30 (CE 10.3)
 

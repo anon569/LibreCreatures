@@ -6,6 +6,7 @@ namespace {
 
 constexpr std::uint32_t kFavouritePlaceMenuIdBase = 0x8053;
 constexpr std::size_t kFavouritePlaceMenuCapacity = 6;
+constexpr std::uint32_t kFirstFavouritePlaceKeyCommand = 0x8067;
 
 } // namespace
 
@@ -20,6 +21,18 @@ void FavouritePlace::serialize(FavouritePlaceArchive& archive) {
     archive.write_string(name);
     archive.write_int16(viewport_origin_x);
     archive.write_int16(viewport_origin_y);
+}
+
+std::optional<std::size_t> favourite_place_for_command(
+    std::uint32_t command_id) {
+    if (command_id == kFirstFavouritePlaceKeyCommand) {
+        return 0;
+    }
+    if (command_id < kFavouritePlaceMenuIdBase ||
+        command_id - kFavouritePlaceMenuIdBase >= kFavouritePlaceMenuCapacity) {
+        return std::nullopt;
+    }
+    return command_id - kFavouritePlaceMenuIdBase;
 }
 
 void remove_favourite_place_at_index(FavouritePlaceRemovalHost& host,
