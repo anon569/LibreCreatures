@@ -156,7 +156,7 @@ public:
 
     // SFCView::OnKeyDown policy services.  The host owns the MFC windows,
     // timer, profiler, status bar, and favourite-place document storage.
-    virtual void open_or_activate_system_information() = 0;
+    virtual void toggle_system_information() = 0;
     virtual void configure_world_update_timer(
         std::uint32_t interval_or_adjustment_code) = 0;
     virtual bool has_favourite_place(std::size_t index) const = 0;

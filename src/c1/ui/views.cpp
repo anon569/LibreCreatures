@@ -16,7 +16,7 @@ constexpr int kSmallWorldHalfWidth = 400;
 constexpr int kSmallWorldHalfHeight = 0xfa;
 constexpr int kInfiniteWorldHalfWidth = 0x1050;
 constexpr int kInfiniteWorldHalfHeight = 0x4b0;
-constexpr std::uint32_t kVirtualKeyPeriod = 0x2e;
+constexpr std::uint32_t kVirtualKeyDelete = 0x2e;
 constexpr std::uint32_t kVirtualKeyZero = 0x30;
 constexpr std::uint32_t kVirtualKeyOne = 0x31;
 constexpr std::uint32_t kVirtualKeySix = 0x36;
@@ -372,9 +372,9 @@ void on_key_down(SfcViewState& state, SfcViewHost& host,
     const bool shift_down = host.key_is_down(kVirtualKeyShift);
 
     switch (virtual_key) {
-    case kVirtualKeyPeriod:
+    case kVirtualKeyDelete:
         if (control_down) {
-            host.open_or_activate_system_information();
+            host.toggle_system_information();
             return;
         }
         break;

@@ -1178,18 +1178,6 @@ bool C1WindowsView::try_enqueue(char character) {
 }
 
 afx_msg void C1WindowsView::OnKeyDown(UINT virtual_key, UINT repeat_count, UINT flags) {
-    // NOT a native key binding -- CWorldStatisticsFrame's own real trigger
-    // could not be found (see the class comment on C1WorldStatisticsFrame).
-    // This one case is a port-only addition to make the otherwise-orphaned,
-    // decompile-verified window reachable, kept entirely out of
-    // ui::on_key_down so that function stays an exact match for
-    // SFCView::OnKeyDown and nothing here is mistaken for recovered
-    // native behavior.
-    if (virtual_key == 'W' && (::GetKeyState(VK_CONTROL) & 0x8000) != 0 &&
-        (::GetKeyState(VK_SHIFT) & 0x8000) != 0) {
-        open_or_activate_world_statistics();
-        return;
-    }
     creatures1::ui::on_key_down(view_state_, *this, virtual_key,
                                 repeat_count, flags);
 }
@@ -1631,100 +1619,6 @@ BOOL C1EyeViewWindow::OnQueryNewPalette() {
 
 
 
-// --- C1SystemInfoWindow ----------------------------------------------------
-
-namespace {
-C1SystemInfoWindow* g_system_info_window = nullptr;
-
-// The fourteen values in CreateSystemInfoData's pipe-delimited order.  The
-// native window's own labels are not recovered, so these name the fields the
-// snapshot already carries rather than inventing a layout claim.
-constexpr const char* kSystemInfoLabels[] = {
-    "Non-scenery objects", "Entities",       "Creatures",
-    "Script definitions",  "Running macros", "Galleries",
-    "Image cache entries", "Image cache bytes", "Rooms",
-    "Ambient environment", "Selected action", "Action boost",
-    "Motion link",         "Idle cycle",
-};
-} // namespace
-
-BEGIN_MESSAGE_MAP(C1SystemInfoWindow, CFrameWnd)
-    ON_WM_PAINT()
-END_MESSAGE_MAP()
-
-bool C1SystemInfoWindow::create_for(CWnd& parent) {
-    const RECT rect{0, 0, 320, 260};
-    if (Create(nullptr, "System Information", WS_OVERLAPPEDWINDOW, rect,
-               &parent) == FALSE) {
-        return false;
-    }
-    g_system_info_window = this;
-    ShowWindow(SW_SHOW);
-    return true;
-}
-
-void C1SystemInfoWindow::PostNcDestroy() {
-    // ReleaseSystemInfoWindowSingleton @ 00449f10 clears the global
-    // unconditionally (not guarded by identity), then destroys the window.
-    g_system_info_window = nullptr;
-    delete this;
-}
-
-void C1SystemInfoWindow::set_snapshot(
-    const creatures1::scripting::DdeSystemInfoSnapshot& info) {
-    info_ = info;
-    if (GetSafeHwnd() != nullptr) {
-        Invalidate(FALSE);
-    }
-}
-
-void C1SystemInfoWindow::OnPaint() {
-    CPaintDC device_context(this);
-    CGdiObject* stock_font =
-        CGdiObject::FromHandle(::GetStockObject(DEFAULT_GUI_FONT));
-    CFont* previous_font =
-        device_context.SelectObject(static_cast<CFont*>(stock_font));
-
-    const std::int32_t values[] = {
-        info_.non_scenery_object_count, info_.entity_count,
-        info_.creature_count,           info_.script_definition_count,
-        info_.running_macro_count,      info_.gallery_count,
-        info_.image_cache_entry_count,  info_.image_cache_bytes,
-        info_.room_count,               info_.ambient_environment_index,
-        info_.selected_action_id,       info_.selected_action_activation_boost,
-        info_.selected_creature_motion_link,
-        info_.smoothed_idle_cycle_index,
-    };
-    int y = 8;
-    for (std::size_t index = 0; index < std::size(values); ++index) {
-        CString line;
-        line.Format("%-22s %d", kSystemInfoLabels[index], values[index]);
-        device_context.TextOutA(8, y, line);
-        y += 16;
-    }
-    device_context.SelectObject(previous_font);
-}
-
-void C1WindowsView::open_or_activate_system_information() {
-    // SFCView::OnKeyDown @ 00437b30 opens the window on Ctrl+period and
-    // reuses the existing one rather than creating a second.
-    C1WindowsDocument* owner = document();
-    if (owner == nullptr) {
-        return;
-    }
-    if (g_system_info_window == nullptr) {
-        auto* window = new C1SystemInfoWindow();
-        if (!window->create_for(*this)) {
-            delete window;
-            return;
-        }
-    } else {
-        g_system_info_window->SetActiveWindow();
-    }
-    g_system_info_window->set_snapshot(owner->system_info_snapshot());
-}
-
-
 // --- C1WorldStatisticsFrame -------------------------------------------------
 
 namespace {
@@ -1739,16 +1633,25 @@ constexpr int kEggClassifierSpecies = 2;
 BEGIN_MESSAGE_MAP(C1WorldStatisticsFrame, CFrameWnd)
     ON_WM_CREATE()
     ON_WM_TIMER()
+    ON_WM_CLOSE()
 END_MESSAGE_MAP()
 
 bool C1WorldStatisticsFrame::create_for(CWnd& parent) {
-    const RECT rect{0, 0, 320, 260};
-    if (Create(nullptr, "World Statistics", WS_OVERLAPPEDWINDOW, rect,
-               &parent) == FALSE) {
-        return false;
-    }
+    // SFCView::OnKeyDown (00437cce on): a small caption with a close box, 214
+    // by 304 pixels, 16 pixels inside the view's corner.  The class has no
+    // background brush, so the frame around the text stays unpainted, as it
+    // does in the original.
+    RECT view{};
+    parent.GetWindowRect(&view);
+    const RECT rect{view.left + 0x10, view.top + 0x10, view.left + 0xe6,
+                    view.top + 0x140};
     owning_view = DYNAMIC_DOWNCAST(C1WindowsView, &parent);
     g_world_statistics_frame = this;
+    if (CreateEx(WS_EX_TOOLWINDOW, AfxRegisterWndClass(0),
+                 "System Information", WS_CAPTION | WS_SYSMENU, rect, &parent,
+                 0) == FALSE) {
+        return false;
+    }
     ShowWindow(SW_SHOW);
     return true;
 }
@@ -1765,22 +1668,26 @@ void C1WorldStatisticsFrame::OnTimer(UINT_PTR timer_id) {
         host_, static_cast<std::uint32_t>(timer_id));
 }
 
+void C1WorldStatisticsFrame::OnClose() {
+    creatures1::ui::close_world_statistics_frame(host_);
+}
+
 BOOL C1WorldStatisticsFrame::PreTranslateMessage(MSG* message) {
     host_.pending_message = message;
     creatures1::ui::WorldStatisticsKeyMessage key_message{};
     key_message.message = message->message;
     key_message.key = static_cast<std::uint32_t>(message->wParam);
     key_message.control_down = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
-    const bool handled =
-        creatures1::ui::pretranslate_world_statistics(host_, key_message);
-    host_.pending_message = nullptr;
-    return handled ? TRUE : CFrameWnd::PreTranslateMessage(message);
+    // Closing the window deletes it: nothing of it is touched after this.
+    return creatures1::ui::pretranslate_world_statistics(host_, key_message)
+               ? TRUE
+               : FALSE;
 }
 
 void C1WorldStatisticsFrame::PostNcDestroy() {
-    if (g_world_statistics_frame == this) {
-        g_world_statistics_frame = nullptr;
-    }
+    // ReleaseSystemInfoWindowSingleton @ 00449f10 clears the global, then
+    // deletes the window.
+    g_world_statistics_frame = nullptr;
     delete this;
 }
 
@@ -1828,8 +1735,7 @@ C1WorldStatisticsFrame::ConcreteHost::read_snapshot() const {
     // This frame is a plain top-level CFrameWnd with no doc/view template
     // of its own, so CFrameWnd::GetActiveDocument() on itself always
     // returns null -- the owning view captured at create_for time is used
-    // instead (the same document open_or_activate_world_statistics()'s
-    // own view already has).
+    // instead.
     C1WindowsDocument* document =
         owner_.owning_view == nullptr ? nullptr : owner_.owning_view->document();
     if (document == nullptr) {
@@ -1915,20 +1821,20 @@ void C1WorldStatisticsFrame::ConcreteHost::default_window_message() {
 
 bool C1WorldStatisticsFrame::ConcreteHost::base_pre_translate(
     const creatures1::ui::WorldStatisticsKeyMessage& /*message*/) {
-    return pending_message != nullptr &&
-           owner_.ForwardBasePreTranslateMessage(pending_message) != FALSE;
+    MSG* const message = pending_message;
+    pending_message = nullptr;
+    return message != nullptr &&
+           owner_.ForwardBasePreTranslateMessage(message) != FALSE;
 }
 
-void C1WindowsView::open_or_activate_world_statistics() {
-    if (g_world_statistics_frame == nullptr) {
-        auto* window = new C1WorldStatisticsFrame();
-        if (!window->create_for(*this)) {
-            delete window;
-            return;
-        }
-    } else {
-        g_world_statistics_frame->SetActiveWindow();
+void C1WindowsView::toggle_system_information() {
+    // SFCView::OnKeyDown (00437cba): an open window is destroyed (vtable slot
+    // 26, DestroyWindow), else one is made.  It deletes itself.
+    if (g_world_statistics_frame != nullptr) {
+        g_world_statistics_frame->DestroyWindow();
+        return;
     }
+    (new C1WorldStatisticsFrame())->create_for(*this);
 }
 
 
