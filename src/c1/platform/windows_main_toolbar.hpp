@@ -57,6 +57,9 @@ public:
     // Takes effect with the next fit().
     void set_size_choice(UINT choice) { size_choice_ = choice; }
     UINT size_choice() const { return size_choice_; }
+    // How many times the automatic size enlarges the pictures in a frame of
+    // this client size.
+    int automatic_multiple(CSize frame) const;
     // Lays the bar and the speech box in it out for a frame of this client
     // size.
     void fit(CSize frame, C1SpeechBox& speech_box);
@@ -68,6 +71,7 @@ protected:
 
 private:
     creatures1::ui::ToolbarItems items() const;
+    creatures1::ui::ToolbarLayout layout_for(CSize frame, UINT choice) const;
     // Makes the image lists for this multiple and hands them to the toolbar.
     bool use_pictures(int multiple);
     // The same for pictures or colours that changed.

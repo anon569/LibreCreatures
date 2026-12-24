@@ -140,8 +140,8 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
-// Creature's view size > Automatic: double when the display is scaled to
-// 150% or more, normal below.
+// Creature's view size > Automatic: as many times larger as an automatic
+// toolbar.
 constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
@@ -372,6 +372,9 @@ public:
     void activate_frame_native(int show_command);
     void ActivateFrame(int show_command) override;
     void RecalcLayout(BOOL notify = TRUE) override;
+    // How many times larger this window is than the original's: the whole
+    // multiple an automatic toolbar and Creature's view take.
+    int automatic_multiple() const;
     // Not native: the "Maximised" value saved beside WindowPosn.
     bool saved_window_maximised() const;
 
@@ -1505,6 +1508,9 @@ public:
     // The EyeViewZoom setting: 0 automatic, 1 normal, 2 double.
     int eye_view_zoom_setting() const { return eye_view_zoom_setting_; }
     void set_eye_view_zoom(int setting);
+    // Gives the Creature's view the size its setting asks for now; the
+    // automatic one changes with the main window's.
+    void update_eye_view_zoom();
     // View > Smooth motion: SDL frames between ticks glide the view and
     // every sprite from where the last tick found them to where it left
     // them, so the world is drawn one tick behind.  Setting SmoothMotion.
@@ -2202,6 +2208,8 @@ public:
         std::int32_t initial_viewport_top);
 
     void redraw_full_view();
+    // Resizes the open view to the document's eye_view_zoom().
+    void resize_to_zoom();
 
     // EyeViewHost.
     std::string localized_eye_view_title() const override;
@@ -2273,6 +2281,9 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // Hands the window to SDL, or draws with GDI at 1x if that fails.
+    void start_sdl();
+
     C1WindowsDocument& document_;
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     std::unique_ptr<creatures1::platform::WindowsWorldRendererGdiHost>
