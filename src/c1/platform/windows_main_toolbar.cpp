@@ -139,6 +139,9 @@ void C1SpeechBox::place(const CRect& slot, int multiple) {
         set_height(normal_height_);
     }
     place_edit();
+    // By way of the text's start: Wine leaves a text that did not fit
+    // scrolled when the box has grown.
+    SetEditSel(0, 0);
     SetEditSel(LOWORD(selection), HIWORD(selection));
     Invalidate();
 }
