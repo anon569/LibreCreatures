@@ -38,7 +38,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {branch: toolbar, arch: x86, ref: "${{ github.sha }}"}
+          - {branch: toolbar-only, arch: x86, ref: "24a846ba7fd5fe86c4cb21c1e126e50e2bcc402c"}
+          - {branch: both, arch: x86, ref: "38e217d147ecb7951ffc568e8b69477137d395dd"}
+          - {branch: both, arch: x64, ref: "38e217d147ecb7951ffc568e8b69477137d395dd"}
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
