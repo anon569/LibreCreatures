@@ -348,6 +348,47 @@ void grid(const Shot& shot, CWnd& frame, CToolBar& bar, int multiple) {
     std::printf("\n");
 }
 
+// How much of the raised or sunken edges the buttons' pictures cover: the
+// inner line at the right and at the bottom of every button should be of one
+// colour, and not the button's face.
+void edges(const char* what, const Shot& shot, CWnd& frame, CToolBar& bar) {
+    const COLORREF system = ::GetSysColor(COLOR_BTNFACE);
+    const std::uint32_t face = static_cast<std::uint32_t>(
+        GetRValue(system) << 16 | GetGValue(system) << 8 | GetBValue(system));
+    int right = 0;
+    int bottom = 0;
+    std::string where;
+    for (int i = 1; i < 25; ++i) {
+        CRect item;
+        bar.GetItemRect(i, &item);
+        bar.MapWindowPoints(&frame, &item);
+        if ((bar.GetButtonStyle(i) & TBBS_SEPARATOR) != 0 ||
+            item.right > shot.width) {
+            continue;
+        }
+        const auto at = [&](int x, int y) {
+            return shot.pixels[static_cast<std::size_t>(
+                (item.top + y) * shot.width + item.left + x)];
+        };
+        int here = 0;
+        for (int y = 3; y < item.Height() - 3; ++y) {
+            here += at(item.Width() - 2, y) == face;
+        }
+        right += here;
+        int below = 0;
+        for (int x = 3; x < item.Width() - 3; ++x) {
+            below += at(x, item.Height() - 2) == face;
+        }
+        bottom += below;
+        if (here + below > 0) {
+            where += " " + std::to_string(i);
+        }
+    }
+    std::printf("EDGES %s: %d pixels covered at the right, %d at the bottom%s%s\n",
+                what, right, bottom, where.empty() ? "" : ", buttons",
+                where.c_str());
+}
+
 void type(CComboBox& box, const char* text) {
     COMBOBOXINFO info{};
     info.cbSize = sizeof(info);
@@ -392,6 +433,7 @@ int main() {
     const Shot plain_idle = capture(plain, 40, "plain-idle");
     hold(plain.bar, true);
     const Shot plain_held = capture(plain, 40, "plain-held");
+    edges("plain held", plain_held, plain, plain.bar);
     hold(plain.bar, false);
     enable(plain.bar, plain.box, false);
     const Shot plain_off = capture(plain, 40, "plain-off");
@@ -457,6 +499,32 @@ int main() {
     hold(game.toolbar, true);
     capture(game, 80, "game-2-held");
     hold(game.toolbar, false);
+
+    // What the common controls do with the image list's own background.
+    for (const int width : {972, 1272}) {
+        game.size(width, 694);
+        hold(game.toolbar, true);
+        const std::string name = "game-2-" + std::to_string(width);
+        edges((name + " held").c_str(), capture(game, 80, name + "-held"),
+              game, game.toolbar);
+        CImageList* const list = game.toolbar.GetToolBarCtrl().GetImageList();
+        const COLORREF old = list->GetBkColor();
+        std::printf("image list background %08lx\n", old);
+        list->SetBkColor(CLR_NONE);
+        std::printf("image list background now %08lx\n", list->GetBkColor());
+        edges((name + " held, no background").c_str(),
+              capture(game, 80, name + "-held-none"), game, game.toolbar);
+        std::printf("image list background after painting %08lx\n",
+                    list->GetBkColor());
+        list->SetBkColor(old);
+        hold(game.toolbar, false);
+        edges((name + " raised").c_str(),
+              capture(game, 80, name + "-raised"), game, game.toolbar);
+        enable(game.toolbar, game.speech, false);
+        edges((name + " disabled").c_str(),
+              capture(game, 80, name + "-disabled"), game, game.toolbar);
+        enable(game.toolbar, game.speech, true);
+    }
 
     // Back at the original size everything is as it was, however often.
     game.size(640, 420);
