@@ -469,10 +469,13 @@ void long_text(const char* what, CComboBox& box, bool typed) {
     const int multiple = list.Width() / 150;
     const int room =
         outside.right - 19 * multiple - static_cast<int>(inner.right);
-    std::printf("LONG %s: %d letters, box %d, edit %d, first letter at %d, "
-                "last at %d, list %d, %s\n",
-                what, length, outside.Width(), edit.Width(), letter(0),
-                letter(length - 1), list.Width(),
+    std::printf("LONG %s: %d letters, box %d x %d%s, edit %d, first letter "
+                "at %d, last at %d, list %d, %s\n",
+                what, length, outside.Width(), outside.Height(),
+                multiple == 1 || outside.Height() == 22 * multiple
+                    ? ""
+                    : " NOT AS TALL AS THE BUTTONS",
+                edit.Width(), letter(0), letter(length - 1), list.Width(),
                 room >= 0 ? "clear of the arrow" : "OVER THE ARROW");
 }
 
