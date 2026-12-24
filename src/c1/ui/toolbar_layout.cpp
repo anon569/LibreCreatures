@@ -117,10 +117,14 @@ ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int height,
 
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
-                                      int multiple, bool disabled) {
+                                      int multiple, int padding,
+                                      bool disabled) {
+    const int button_height = natural_layout(multiple).button_height;
+    const int top =
+        (button_height - kToolbarPictureHeight * multiple) / 2 - padding / 2;
     ToolbarPicture result;
     result.width = (kToolbarPictureWidth + 2) * multiple;
-    result.height = (kToolbarPictureHeight + 2) * multiple;
+    result.height = button_height - padding;
     result.pixels.assign(static_cast<std::size_t>(result.width) *
                              static_cast<std::size_t>(result.height),
                          colours.face);
@@ -129,7 +133,7 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
         for (int row = 0; row < multiple; ++row) {
             const auto first =
                 result.pixels.begin() +
-                static_cast<std::ptrdiff_t>((y + 1) * multiple + row) *
+                static_cast<std::ptrdiff_t>(top + y * multiple + row) *
                     result.width +
                 (x + 1) * multiple;
             std::fill(first, first + multiple, colour);

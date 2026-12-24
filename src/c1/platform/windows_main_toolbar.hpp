@@ -74,6 +74,9 @@ private:
     creatures1::ui::ToolbarLayout layout_for(CSize frame, UINT choice) const;
     // Makes the image lists for this multiple and hands them to the toolbar.
     bool use_pictures(int multiple);
+    // The same for pictures or colours that changed.
+    void renew_pictures();
+    void size_buttons();
 
     // As the bitmaps hold them, in the 1996 colours.
     std::vector<creatures1::ui::ToolbarPicture> pictures_;

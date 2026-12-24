@@ -329,6 +329,8 @@ int main() {
     report("plain", plain.bar, plain.box);
     type(plain.box, "hello norn");
     const Shot plain_on = capture(plain, 40, "plain-on");
+    ::SetFocus(plain);  // no caret
+    const Shot plain_idle = capture(plain, 40, "plain-idle");
     hold(plain.bar, true);
     const Shot plain_held = capture(plain, 40, "plain-held");
     hold(plain.bar, false);
@@ -400,8 +402,28 @@ int main() {
     for (const UINT choice : {2u, 1u, 2u, 1u}) {
         game.choose(choice);
     }
+    ::SetFocus(game);
     report("game, normal again", game.toolbar, game.speech);
-    compare("normal again", plain_on, capture(game, 40, "game-1-again"));
+    compare("normal again", plain_idle, capture(game, 40, "game-1-again"));
+
+    // A kit's picture that joins later, and new system colours, move
+    // nothing at any size.
+    const HBITMAP kit = ::CreateBitmap(16, 16, 1, 32, nullptr);
+    std::printf("kit picture %d\n", game.toolbar.add_picture(kit));
+    compare("normal, picture added", plain_idle,
+            capture(game, 40, "game-1-added"));
+    game.toolbar.SendMessage(WM_SYSCOLORCHANGE);
+    compare("normal, colours renewed", plain_idle,
+            capture(game, 40, "game-1-colours"));
+    game.size(952, 694);
+    game.choose(2);
+    ::SetFocus(game);
+    const Shot twice = capture(game, 80, "game-2-idle");
+    std::printf("kit picture %d\n", game.toolbar.add_picture(kit));
+    game.toolbar.SendMessage(WM_SYSCOLORCHANGE);
+    compare("double, added and renewed", twice,
+            capture(game, 80, "game-2-added"));
+    ::DeleteObject(kit);
 
     game.DestroyWindow();
     plain.DestroyWindow();

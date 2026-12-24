@@ -318,9 +318,7 @@ BOOL C1MainToolBar::OnEraseBkgnd(CDC* dc) {
 
 void C1MainToolBar::OnSysColorChange() {
     CToolBar::OnSysColorChange();
-    if (images_multiple_ > 0) {
-        use_pictures(images_multiple_);
-    }
+    renew_pictures();
 }
 
 bool C1MainToolBar::load_pictures(UINT resource_id) {
@@ -357,13 +355,33 @@ int C1MainToolBar::add_picture(HBITMAP bitmap) {
     }
     pictures_.push_back(std::move(picture));
     // A kit registered while the game runs joins the pictures in use.
-    if (images_multiple_ > 0) {
-        use_pictures(images_multiple_);
-    }
+    renew_pictures();
     return static_cast<int>(pictures_.size()) - 1;
 }
 
+void C1MainToolBar::renew_pictures() {
+    if (images_multiple_ > 0 && use_pictures(images_multiple_)) {
+        size_buttons();
+    }
+}
+
+void C1MainToolBar::size_buttons() {
+    SendMessage(TB_SETBUTTONSIZE, 0,
+                MAKELPARAM(layout_.button_width, layout_.button_height));
+}
+
 bool C1MainToolBar::use_pictures(int multiple) {
+    // The common controls put a picture's rectangle half of the padding
+    // below its button's top, or centre it, and may paint all of it, so it
+    // must end inside the button's raised edges.  Wine takes no more than
+    // two pixels for a padding, but paints nothing round a picture: the
+    // rectangle is made for the padding that was taken.
+    const int most = creatures1::ui::kToolbarPadding * multiple;
+    const LRESULT old_padding = SendMessage(
+        TB_SETPADDING, 0,
+        MAKELPARAM(2 * ::GetSystemMetrics(SM_CXEDGE), most));
+    const int padding = (std::min)(
+        static_cast<int>(HIWORD(SendMessage(TB_GETPADDING))), most);
     const ToolbarColours colours = system_colours();
     const int count = static_cast<int>(pictures_.size());
     CImageList images;
@@ -371,12 +389,13 @@ bool C1MainToolBar::use_pictures(int multiple) {
     for (const ToolbarPicture& picture : pictures_) {
         if (!add_image(images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, multiple, false),
+                           picture, colours, multiple, padding, false),
                        count) ||
             !add_image(disabled_images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, multiple, true),
+                           picture, colours, multiple, padding, true),
                        count)) {
+            SendMessage(TB_SETPADDING, 0, static_cast<LPARAM>(old_padding));
             return false;
         }
     }
@@ -429,17 +448,7 @@ void C1MainToolBar::fit(CSize frame, C1SpeechBox& speech_box) {
     SetRedraw(FALSE);
     if (same_pictures || use_pictures(layout.multiple)) {
         layout_ = layout;
-        // The room round a picture: the common controls either put it half
-        // of this below the button's top or centre it, and may paint all of
-        // the picture's rectangle, so it must end inside the button's edges.
-        CSize picture(0, 0);
-        ::ImageList_GetIconSize(images_, reinterpret_cast<int*>(&picture.cx),
-                                reinterpret_cast<int*>(&picture.cy));
-        SendMessage(TB_SETPADDING, 0,
-                    MAKELPARAM(2 * ::GetSystemMetrics(SM_CXEDGE),
-                               layout.button_height - picture.cy));
-        SendMessage(TB_SETBUTTONSIZE, 0,
-                    MAKELPARAM(layout.button_width, layout.button_height));
+        size_buttons();
         const int count = GetToolBarCtrl().GetButtonCount();
         for (int index = 0; index < count; ++index) {
             const UINT style = GetButtonStyle(index);

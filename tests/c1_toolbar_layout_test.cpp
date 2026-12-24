@@ -129,12 +129,25 @@ ui::ToolbarPicture sample_picture() {
 constexpr ui::ToolbarColours kColours{0x010101, 0x909090, 0xe3e3e3, 0xf0f0f0,
                                       0xfefefe};
 
+// Multiples with the most padding, and with less.
+constexpr struct {
+    int multiple;
+    int padding;
+} kSizes[] = {{1, 5}, {2, 10}, {3, 15}, {5, 25}, {1, 2}, {2, 2}, {3, 2},
+              {1, 0}, {2, 5},  {3, 7}};
+
 void enabled_picture() {
     const auto picture = sample_picture();
-    for (const int k : {1, 2, 3, 5}) {
-        const auto cell = ui::toolbar_button_picture(picture, kColours, k, false);
+    for (const auto [k, padding] : kSizes) {
+        const auto cell =
+            ui::toolbar_button_picture(picture, kColours, k, padding, false);
         assert(cell.width == 18 * k);
-        assert(cell.height == 17 * k);
+        assert(cell.height == 22 * k - padding);
+        // Wherever its rectangle starts, the picture is 3 pixels below the
+        // top of an original button, and as near to that as half pixels
+        // allow in a larger one.
+        const int top = 7 * k / 2 - padding / 2;
+        assert(top >= k && top + 16 * k <= cell.height);
         assert(cell.pixels.size() ==
                static_cast<std::size_t>(cell.width * cell.height));
         int found = 0;
@@ -144,7 +157,7 @@ void enabled_picture() {
                     cell.pixels[static_cast<std::size_t>(y * cell.width + x)];
                 // The whole square of k x k pixels has its pixel's colour.
                 const int px = x < k ? -1 : (x - k) / k;
-                const int py = y < k ? -1 : (y - k) / k;
+                const int py = y < top ? -1 : (y - top) / k;
                 std::uint32_t expected = 0xf0f0f0;
                 if (px == 0 && py == 0) expected = 0x010101;
                 if (px == 15 && py == 0) expected = 0x909090;
@@ -161,13 +174,17 @@ void enabled_picture() {
 
 void disabled_picture() {
     const auto picture = sample_picture();
-    for (const int k : {1, 2, 3, 5}) {
-        const auto cell = ui::toolbar_button_picture(picture, kColours, k, true);
+    for (const auto [k, padding] : kSizes) {
+        const auto cell =
+            ui::toolbar_button_picture(picture, kColours, k, padding, true);
         assert(cell.width == 18 * k);
-        assert(cell.height == 17 * k);
+        assert(cell.height == 22 * k - padding);
+        const int top = 7 * k / 2 - padding / 2;
+        const int width = cell.width;
+        const int step = k;
         const auto at = [&](int x, int y) {
             return cell.pixels[static_cast<std::size_t>(
-                (y + 1) * k * cell.width + (x + 1) * k)];
+                (top + y * step) * width + (x + 1) * step)];
         };
         // Silver and white do not show; the rest is etched in two colours,
         // and the highlight of the last column and row fits in the margin.
@@ -194,7 +211,7 @@ void disabled_picture() {
     line.pixels.assign(16 * 15, 0xc0c0c0);
     line.pixels[0] = 0x000000;
     line.pixels[17] = 0x000000;
-    const auto cell = ui::toolbar_button_picture(line, kColours, 1, true);
+    const auto cell = ui::toolbar_button_picture(line, kColours, 1, 5, true);
     assert(cell.pixels[1 * 18 + 1] == 0x909090);
     assert(cell.pixels[2 * 18 + 2] == 0x909090);
     assert(cell.pixels[3 * 18 + 3] == 0xfefefe);
@@ -206,7 +223,8 @@ void small_picture() {
     picture.width = 2;
     picture.height = 1;
     picture.pixels = {0xff0000, 0x0000ff};
-    const auto cell = ui::toolbar_button_picture(picture, kColours, 2, false);
+    const auto cell =
+        ui::toolbar_button_picture(picture, kColours, 2, 10, false);
     std::set<std::uint32_t> colours(cell.pixels.begin(), cell.pixels.end());
     assert((colours == std::set<std::uint32_t>{0xf0f0f0, 0xff0000, 0x0000ff}));
 }

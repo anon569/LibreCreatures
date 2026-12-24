@@ -60,11 +60,19 @@ struct ToolbarColours {
 inline constexpr int kToolbarPictureWidth = 16;
 inline constexpr int kToolbarPictureHeight = 15;
 
+// The most, for each multiple, that a button may be higher than the
+// rectangle its picture comes in.
+inline constexpr int kToolbarPadding = 5;
+
 // A button's picture as the toolbar's image list holds it: enlarged, in the
-// system's colours, on the button face, and with a margin of one picture
-// pixel round it for the white edge of a disabled button's picture.
+// system's colours, on the button face, and with a margin of at least one
+// picture pixel round it for the white edge of a disabled button's picture.
+// Its rectangle is `padding` lower than the button, half of which the
+// toolbar leaves above it; the picture is in the middle of the button
+// whatever the padding is.
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
-                                      int multiple, bool disabled);
+                                      int multiple, int padding,
+                                      bool disabled);
 
 } // namespace creatures1::ui
