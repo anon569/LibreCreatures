@@ -277,26 +277,31 @@ void C1SpeechBox::OnPaint() {
         ::GetSysColor(enabled ? COLOR_WINDOW : COLOR_BTNFACE);
     CDC memory;
     CBitmap bitmap;
-    if (size.cx <= 0 || size.cy <= 0 ||
-        memory.CreateCompatibleDC(&dc) == FALSE ||
-        bitmap.CreateCompatibleBitmap(&dc, size.cx, size.cy) == FALSE) {
-        dc.FillSolidRect(&client, field);
-        return;
+    CBitmap* old_bitmap = nullptr;
+    if (size.cx > 0 && size.cy > 0 && memory.CreateCompatibleDC(&dc) != FALSE &&
+        bitmap.CreateCompatibleBitmap(&dc, size.cx, size.cy) != FALSE) {
+        old_bitmap = memory.SelectObject(&bitmap);
     }
-    CBitmap* const old_bitmap = memory.SelectObject(&bitmap);
-    CRect box(CPoint(0, 0), size);
-    memory.DrawEdge(&box, EDGE_SUNKEN, BF_RECT);
-    box.DeflateRect(kFrame, kFrame);
-    memory.FillSolidRect(&box, field);
-    box.left = box.right - kArrowButton;
-    memory.DrawFrameControl(&box, DFC_SCROLL,
-                            DFCS_SCROLLCOMBOBOX |
-                                (pressed ? DFCS_PUSHED : 0u) |
-                                (enabled ? 0u : DFCS_INACTIVE));
-    dc.SetStretchBltMode(COLORONCOLOR);
-    dc.StretchBlt(0, 0, size.cx * multiple_, size.cy * multiple_, &memory, 0,
-                  0, size.cx, size.cy, SRCCOPY);
-    memory.SelectObject(old_bitmap);
+    bool drawn = false;
+    if (old_bitmap != nullptr) {
+        CRect box(CPoint(0, 0), size);
+        memory.DrawEdge(&box, EDGE_SUNKEN, BF_RECT);
+        box.DeflateRect(kFrame, kFrame);
+        memory.FillSolidRect(&box, field);
+        box.left = box.right - kArrowButton;
+        memory.DrawFrameControl(&box, DFC_SCROLL,
+                                DFCS_SCROLLCOMBOBOX |
+                                    (pressed ? DFCS_PUSHED : 0u) |
+                                    (enabled ? 0u : DFCS_INACTIVE));
+        dc.SetStretchBltMode(COLORONCOLOR);
+        drawn = dc.StretchBlt(0, 0, size.cx * multiple_, size.cy * multiple_,
+                              &memory, 0, 0, size.cx, size.cy,
+                              SRCCOPY) != FALSE;
+        memory.SelectObject(old_bitmap);
+    }
+    if (!drawn) {
+        dc.FillSolidRect(&client, field);
+    }
 }
 
 BEGIN_MESSAGE_MAP(C1MainToolBar, CToolBar)
