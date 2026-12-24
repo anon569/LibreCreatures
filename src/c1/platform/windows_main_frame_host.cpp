@@ -757,10 +757,18 @@ bool C1MainFrame::WindowsToolbarPlatform::create_creature_selector(
     // adapter already knows that toolbar, so the generic handle argument
     // is unused here.
     CRect selector_rect(rect.left, rect.top, rect.right, rect.bottom);
-    return frame_.creature_selector_.Create(
-               WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN, selector_rect,
-               &frame_.main_toolbar_,
-               static_cast<UINT>(control_id)) != FALSE;
+    CComboBox& selector = frame_.creature_selector_;
+    if (selector.Create(WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN |
+                            CBS_AUTOHSCROLL,
+                        selector_rect, &frame_.main_toolbar_,
+                        static_cast<UINT>(control_id)) == FALSE) {
+        return false;
+    }
+    // Not native: without CBS_AUTOHSCROLL the box takes only a text that
+    // fits into it, and a narrow window makes it shorter.  Scrolling, it
+    // takes as much as the hand can say, as typing over the world does.
+    selector.LimitText(creatures1::ui::PointerTool::kTextInputMaximumLength);
+    return true;
 }
 
 void C1MainFrame::WindowsToolbarPlatform::

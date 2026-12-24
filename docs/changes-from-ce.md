@@ -316,6 +316,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   narrower window does here.  With the ten standard kits the bar fits from
   486 pixels inside the window's frame instead of 636, and at double size
   from 888 instead of 1260.
+- The speech box takes all of the 24 characters that the hand can say: a
+  text wider than the box scrolls in it.  CE took only what fitted.
 
 ### Kit protocol (in the game)
 

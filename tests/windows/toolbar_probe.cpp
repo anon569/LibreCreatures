@@ -184,17 +184,23 @@ public:
             return false;
         }
         fill(bar);
-        return finish(bar, box);
+        return finish(bar, box, false);
     }
 
-    bool finish(CToolBar& toolbar, CComboBox& combo) {
+    // The game's box scrolls and takes 24 characters; the original's takes
+    // what fits into it.
+    bool finish(CToolBar& toolbar, CComboBox& combo, bool scrolls) {
         CRect slot;
         toolbar.GetItemRect(0, &slot);
         slot.top = 0;
         slot.bottom = 100;
-        if (!combo.Create(WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN, slot, &toolbar,
-                          0xe803)) {
+        if (!combo.Create(WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN |
+                              (scrolls ? CBS_AUTOHSCROLL : 0),
+                          slot, &toolbar, 0xe803)) {
             return false;
+        }
+        if (scrolls) {
+            combo.LimitText(24);
         }
         font.CreateFontA(-12, 0, 0, 0, 700, FALSE, FALSE, 0, ANSI_CHARSET,
                          OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -238,7 +244,7 @@ public:
             return false;
         }
         fill(toolbar);
-        return finish(toolbar, speech);
+        return finish(toolbar, speech, true);
     }
 
     void RecalcLayout(BOOL notify) override {
@@ -436,6 +442,33 @@ void type(CComboBox& box, const char* text) {
     std::printf("  typed \"%s\"\n", read);
 }
 
+// A long text in the box: how much of it was taken, where it stands, and how
+// wide the list is.
+void long_text(const char* what, CComboBox& box, bool typed) {
+    if (typed) {
+        type(box, "Alice push food please now");
+    }
+    COMBOBOXINFO info{};
+    info.cbSize = sizeof(info);
+    ::GetComboBoxInfo(box, &info);
+    char read[100] = "";
+    const int length = ::GetWindowText(box, read, sizeof(read));
+    CRect edit;
+    ::GetClientRect(info.hwndItem, &edit);
+    const auto letter = [&](int index) {
+        return static_cast<int>(static_cast<short>(LOWORD(::SendMessage(
+            info.hwndItem, EM_POSFROMCHAR, static_cast<WPARAM>(index), 0))));
+    };
+    CRect list;
+    box.GetDroppedControlRect(&list);
+    CRect outside;
+    box.GetWindowRect(&outside);
+    std::printf("LONG %s: %d letters, box %d, edit %d, first letter at %d, "
+                "last at %d, list %d\n",
+                what, length, outside.Width(), edit.Width(), letter(0),
+                letter(length - 1), list.Width());
+}
+
 } // namespace
 
 int main() {
@@ -597,6 +630,43 @@ int main() {
     ::SetFocus(game);
     compare("normal, shown again", plain_idle,
             capture(game, 40, "game-1-shown"));
+
+    // A text longer than the box, and the list's width.
+    enable(plain.bar, plain.box, true);
+    long_text("plain", plain.box, true);
+    for (const auto& [width, choice] :
+         {std::pair{640, 1}, {500, 1}, {486, 1}, {1272, 2}, {972, 2}, {888, 2},
+          {1920, 3}, {1326, 3}}) {
+        game.size(width, 420);
+        game.choose(choice);
+        const std::string name =
+            "long-" + std::to_string(choice) + "-" + std::to_string(width);
+        long_text(name.c_str(), game.speech, true);
+        capture(game, 80, name);
+    }
+    // It keeps its place in the text as the box grows and shrinks.
+    for (const auto& [width, choice] :
+         {std::pair{888, 2}, {1272, 2}, {888, 2}, {486, 1}, {640, 1}}) {
+        game.size(width, 420);
+        game.choose(choice);
+        const std::string name =
+            "moved-" + std::to_string(choice) + "-" + std::to_string(width);
+        long_text(name.c_str(), game.speech, false);
+        capture(game, 80, name);
+    }
+    game.size(888, 420);
+    game.choose(2);
+    game.speech.ShowDropDown(TRUE);
+    pump(100);
+    CRect dropped;
+    COMBOBOXINFO open{};
+    open.cbSize = sizeof(open);
+    ::GetComboBoxInfo(game.speech, &open);
+    ::GetWindowRect(open.hwndList, &dropped);
+    std::printf("LONG open list: %d x %d\n", dropped.Width(),
+                dropped.Height());
+    game.speech.ShowDropDown(FALSE);
+    pump(50);
 
     game.DestroyWindow();
     plain.DestroyWindow();
