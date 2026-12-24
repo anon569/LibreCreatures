@@ -251,9 +251,7 @@ LayoutPage::LayoutPage(KitSheet& sheet, UINT blank_dialog, UINT title_string)
 
 BOOL LayoutPage::OnInitDialog() {
     CPropertyPage::OnInitDialog();
-    CRect unit(0, 0, 4, 8);
-    MapDialogRect(&unit);
-    text_height_ = unit.Height() + 5;
+    text_height_ = measure_text_height(*this);
     make(close_, _T("BUTTON"), _T("Close"), BS_PUSHBUTTON | WS_TABSTOP, IDCLOSE);
     create_controls();
     created_ = true;
@@ -261,6 +259,12 @@ BOOL LayoutPage::OnInitDialog() {
     GetClientRect(&client);
     layout(client.Width(), client.Height());
     return TRUE;
+}
+
+int LayoutPage::measure_text_height(const CWnd& page) {
+    CRect unit(0, 0, 4, 8);
+    ::MapDialogRect(page.GetSafeHwnd(), &unit);
+    return unit.Height() + 5;
 }
 
 BOOL LayoutPage::OnSetActive() {
