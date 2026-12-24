@@ -106,8 +106,15 @@ creatures1::ui::StatusBarTextMetrics C1EventBarStatusAdapter::measure_text( std:
     if (device_context == nullptr) {
         return {};
     }
+    // UpdateStatusPanes @004168b0 and RefreshObjectDisplayPanes @004166c0
+    // measure with the status bar's own font selected (WM_GETFONT).  A window
+    // DC starts with the system font, which is not the one the bar draws with.
+    CFont* const previous_font = device_context->SelectObject(event_bar.GetFont());
     const CStringA value(std::string(text).c_str());
     const CSize extent = device_context->GetTextExtent(value);
+    if (previous_font != nullptr) {
+        device_context->SelectObject(previous_font);
+    }
     event_bar.ReleaseDC(device_context);
     return {extent.cx};
 }
@@ -148,7 +155,8 @@ void C1EventBarStatusAdapter::set_pane_disabled(std::uint32_t pane_index, bool d
 }
 
 void C1EventBarStatusAdapter::invalidate_status_bar() {
-    event_bar_.Invalidate(FALSE);
+    // RefreshObjectDisplayPanes @004166c0: InvalidateRect(window, null, TRUE).
+    event_bar_.Invalidate(TRUE);
 }
 
 bool C1EventBarStatusAdapter::selected_creature_exists() const {
