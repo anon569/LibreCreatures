@@ -1,3 +1,4 @@
+#include "common/compat.hpp"
 #include "scripting/macro.hpp"
 #include "scripting/classifier_scripts.hpp"
 #include "scripting/tables.hpp"
@@ -916,7 +917,10 @@ std::uint32_t scrx_key(const char* operands) {
     bindings.diagnostics = &system;
     bindings.system = &system;
     const MacroControlFlowResult result = macro.execute_interpreter(bindings);
-    assert(result == MacroControlFlowResult::interpreter_returned);
+    // Row 112: the script goes on to its `endm`; native returns at once.
+    assert(result == (LC_FIX(112)
+                          ? MacroControlFlowResult::scheduler_cleanup_required
+                          : MacroControlFlowResult::interpreter_returned));
     assert(system.removed.size() == 1);
     return packed(system.removed[0]);
 }
@@ -1035,9 +1039,10 @@ void run_script_classifier_key_probe() {
     std::printf("trace_probe case=script_classifier_key ok\n");
 }
 
-// `scrx` (ExecuteInterpreter 00420a1d) returns from the interpreter without
-// taking a scheduled macro out of the scheduler, as `scrp` does, so the
-// script goes on at its next turn.
+// `scrx` (ExecuteInterpreter 00420a1d) returns from the interpreter in the
+// original, so a remover with several of them, sent as one macro, took out
+// only the first script.  With row 112 the script goes on.  Either way `scrx`
+// must not take a scheduled macro out of the scheduler, as `scrp` does.
 void run_script_removal_probe() {
     NullRuntime runtime;
     RecordingScriptRemoval system;
@@ -1051,11 +1056,15 @@ void run_script_removal_probe() {
         "inst,scrx 2 10 12 1,scrx 2 10 12 2,scrx 2 10 12 9,endm");
     c1::scripting::g_running_macros.push_back(&macro);
     macro.execute_interpreter(bindings);
-    // One script a turn, still scheduled after each.
-    for (std::size_t turn = 1; turn <= 3; ++turn) {
-        assert(system.removed.size() == turn);
-        assert(c1::scripting::g_running_macros.size() == 1);
-        macro.execute_interpreter(bindings);
+    if (LC_FIX(112)) {
+        assert(system.removed.size() == 3);
+    } else {
+        // One script a turn, still scheduled after each.
+        for (std::size_t turn = 1; turn <= 3; ++turn) {
+            assert(system.removed.size() == turn);
+            assert(c1::scripting::g_running_macros.size() == 1);
+            macro.execute_interpreter(bindings);
+        }
     }
     assert(system.removed.size() == 3);
     assert(packed(system.removed[0]) == 0x020a0c01u);

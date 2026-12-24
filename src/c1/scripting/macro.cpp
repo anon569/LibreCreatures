@@ -2517,6 +2517,11 @@ MacroControlFlowResult Macro::execute_script_extended_command(
     // that order and removes the exact classifier record.
     system.remove_script_definition(
         parse_script_classifier_operands(runtime, diagnostics));
+    if (LC_FIX(112)) {
+        // LibreCreatures deviation (original-bugs.md row 112).  The script
+        // goes on with its next command, as after any other command.
+        return MacroControlFlowResult::iteration_complete;
+    }
     // Native then jumps to the interpreter's epilogue (0041dd30) instead of
     // the common finalization join (00420c6f).  Unlike `scrp` it does not
     // leave the scheduler: a scheduled script goes on at its next turn, and
