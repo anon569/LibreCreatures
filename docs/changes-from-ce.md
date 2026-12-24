@@ -306,13 +306,13 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A maximised window is restored maximised.
 - The toolbar follows the window's size.  CE kept it at its 96 DPI size:
   small in a large window or on a scaled display, and cut off in a narrow
-  one.  Its pictures are enlarged by whole multiples only (the one nearest
-  to how much larger the window is than the 640 x 480 screen CE was made
-  for, if the bar fits with it), so every pixel stays a sharp square of the
-  same size, and the room between the buttons and the speech box (the combo
-  where words are typed for the hand to say) make up the difference.  The
-  speech box, its arrow and its text grow with the pictures.  View >
-  Toolbar size (automatic, normal, double) can fix the size instead.
+  one.  Its pictures are enlarged by whole multiples only, so every pixel
+  stays a sharp square of the same size: the multiple nearest to how much
+  larger the window is than CE's was on a 640 x 480 screen, if the bar fits
+  with it.  The room between the buttons and the speech box (the combo where
+  words are typed for the hand to say) make up the difference.  The speech
+  box, its arrow and its text grow with the pictures.  View > Toolbar size
+  (automatic, normal, double) can fix the size instead.
 
 ### Kit protocol (in the game)
 

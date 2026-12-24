@@ -16,8 +16,9 @@ constexpr std::uint32_t kWhite = 0xffffff;
 // at least.
 constexpr int kPicturePadding = 2;
 
-// The height of the 640 x 480 screen the original's bar was made for.
-constexpr int kOriginalScreenHeight = 480;
+// What the title bar and the menu left of the height of a 640 x 480 screen,
+// which the original's bar was made for.
+constexpr int kOriginalHeight = 440;
 
 ToolbarLayout natural_layout(int multiple) {
     const ToolbarLayout original;
@@ -55,7 +56,7 @@ int multiple_for_window(ToolbarItems items, int width, int height) {
     int multiple = 1;
     for (int k = 2; total_width(compact_layout(k), items) <= width &&
                     nearer(k, width, natural) &&
-                    nearer(k, height, kOriginalScreenHeight);
+                    nearer(k, height, kOriginalHeight);
          ++k) {
         multiple = k;
     }

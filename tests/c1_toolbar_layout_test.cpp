@@ -56,10 +56,11 @@ void window_multiples() {
     assert(ui::lay_out_toolbar(kNoKits, 560, kTall, 0).multiple == 2);
     assert(ui::lay_out_toolbar(kTwentyKits, 1200, kTall, 0).multiple == 1);
 
-    // The height counts as well: the multiple nearest height / 480.
-    for (const Case& c : {Case{0, 1}, Case{480, 1}, Case{678, 1}, Case{679, 2},
-                          Case{960, 2}, Case{1175, 2}, Case{1176, 3},
-                          Case{1662, 3}, Case{1663, 4}, Case{2060, 4}}) {
+    // The height counts as well: the multiple nearest height / 440.
+    for (const Case& c : {Case{0, 1}, Case{440, 1}, Case{622, 1}, Case{623, 2},
+                          Case{880, 2}, Case{1077, 2}, Case{1078, 3},
+                          Case{1524, 3}, Case{1525, 4}, Case{1967, 4},
+                          Case{1968, 5}, Case{2100, 5}}) {
         assert(ui::lay_out_toolbar(kTenKits, 3828, c.size, 0).multiple ==
                c.multiple);
     }
