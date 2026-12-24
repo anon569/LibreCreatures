@@ -61,10 +61,8 @@ inline constexpr int kToolbarPictureWidth = 16;
 inline constexpr int kToolbarPictureHeight = 15;
 
 // A button's picture as the toolbar's image list holds it: enlarged, in the
-// system's colours, on the button face, and with a margin round it.  The
-// margin puts the picture in the middle of the button, which the common
-// controls do for a picture of the button's height only, and leaves room for
-// the white edge of a disabled button's picture.
+// system's colours, on the button face, and with a margin of one picture
+// pixel round it for the white edge of a disabled button's picture.
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
                                       int multiple, bool disabled);

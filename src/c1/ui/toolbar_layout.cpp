@@ -12,9 +12,9 @@ constexpr std::uint32_t kLightGrey = 0xdfdfdf;
 constexpr std::uint32_t kSilver = 0xc0c0c0;
 constexpr std::uint32_t kWhite = 0xffffff;
 
-// What the common controls leave between a button's picture and its edges
-// at least.
-constexpr int kPicturePadding = 2;
+// The thickness of a button's raised edges, which the common controls draw
+// the same at any size.
+constexpr int kButtonEdge = 2;
 
 // What the title bar and the menu left of the height of a 640 x 480 screen,
 // which the original's bar was made for.
@@ -34,9 +34,9 @@ ToolbarLayout natural_layout(int multiple) {
 ToolbarLayout compact_layout(int multiple) {
     ToolbarLayout layout = natural_layout(multiple);
     layout.button_width =
-        (kToolbarPictureWidth + 2) * multiple + kPicturePadding;
+        (kToolbarPictureWidth + 2) * multiple + 2 * kButtonEdge;
     layout.separator_width = 3 * multiple;
-    layout.box_width = 90 * multiple;
+    layout.box_width = 85 * multiple;
     return layout;
 }
 
@@ -120,22 +120,18 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       int multiple, bool disabled) {
     ToolbarPicture result;
     result.width = (kToolbarPictureWidth + 2) * multiple;
-    result.height = natural_layout(multiple).button_height - kPicturePadding;
+    result.height = (kToolbarPictureHeight + 2) * multiple;
     result.pixels.assign(static_cast<std::size_t>(result.width) *
                              static_cast<std::size_t>(result.height),
                          colours.face);
 
-    const int left = multiple;
-    const int top = (natural_layout(multiple).button_height -
-                     kToolbarPictureHeight * multiple) / 2 -
-                    kPicturePadding / 2;
     const auto draw = [&](int x, int y, std::uint32_t colour) {
         for (int row = 0; row < multiple; ++row) {
             const auto first =
                 result.pixels.begin() +
-                static_cast<std::ptrdiff_t>(top + y * multiple + row) *
+                static_cast<std::ptrdiff_t>((y + 1) * multiple + row) *
                     result.width +
-                left + x * multiple;
+                (x + 1) * multiple;
             std::fill(first, first + multiple, colour);
         }
     };

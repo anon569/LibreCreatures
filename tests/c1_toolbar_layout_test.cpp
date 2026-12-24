@@ -42,9 +42,9 @@ void window_multiples() {
         int size;
         int multiple;
     };
-    // The bar needs 900 pixels at double size and 1332 at triple; between
+    // The bar needs 926 pixels at double size and 1353 at triple; between
     // two multiples that fit, the one nearer the window's width is taken.
-    for (const Case& c : {Case{300, 1}, Case{899, 1}, Case{900, 2},
+    for (const Case& c : {Case{300, 1}, Case{925, 1}, Case{926, 2},
                           Case{940, 2}, Case{1248, 2}, Case{1500, 2},
                           Case{1528, 2}, Case{1529, 3}, Case{1908, 3},
                           Case{2161, 3}, Case{2162, 4}, Case{3828, 6}}) {
@@ -78,17 +78,17 @@ void every_width() {
                 const int k = layout.multiple;
                 assert(asked == 0 ? k >= 1 : k == asked);
                 assert(layout.button_height == 22 * k);
-                assert(layout.button_width >= 18 * k + 2 &&
+                assert(layout.button_width >= 18 * k + 4 &&
                        layout.button_width <= 23 * k);
                 assert(layout.separator_width >= 3 * k &&
                        layout.separator_width <= 10 * k);
-                assert(layout.box_width >= 90 * k &&
+                assert(layout.box_width >= 85 * k &&
                        layout.box_width <= 150 * k);
                 assert(layout.box_width % k == 0);
 
                 const int used = total(layout, items);
                 const int compact =
-                    items.buttons * (18 * k + 2) + items.separators * 3 * k + 90 * k;
+                    items.buttons * (18 * k + 4) + items.separators * 3 * k + 85 * k;
                 const int natural =
                     items.buttons * 23 * k + items.separators * 10 * k + 150 * k;
                 if (width <= compact) {
@@ -107,7 +107,7 @@ void every_width() {
     // The double bar of a 952 pixel window.
     const auto layout = ui::lay_out_toolbar(kTenKits, 940, 694, 0);
     assert(layout.multiple == 2);
-    assert(layout.button_width == 38);
+    assert(layout.button_width == 40);
     assert(total(layout, kTenKits) == 940);
 }
 
@@ -134,10 +134,9 @@ void enabled_picture() {
     for (const int k : {1, 2, 3, 5}) {
         const auto cell = ui::toolbar_button_picture(picture, kColours, k, false);
         assert(cell.width == 18 * k);
-        assert(cell.height == 22 * k - 2);
+        assert(cell.height == 17 * k);
         assert(cell.pixels.size() ==
                static_cast<std::size_t>(cell.width * cell.height));
-        const int top = 7 * k / 2 - 1;
         int found = 0;
         for (int y = 0; y < cell.height; ++y) {
             for (int x = 0; x < cell.width; ++x) {
@@ -145,7 +144,7 @@ void enabled_picture() {
                     cell.pixels[static_cast<std::size_t>(y * cell.width + x)];
                 // The whole square of k x k pixels has its pixel's colour.
                 const int px = x < k ? -1 : (x - k) / k;
-                const int py = y < top ? -1 : (y - top) / k;
+                const int py = y < k ? -1 : (y - k) / k;
                 std::uint32_t expected = 0xf0f0f0;
                 if (px == 0 && py == 0) expected = 0x010101;
                 if (px == 15 && py == 0) expected = 0x909090;
@@ -165,11 +164,10 @@ void disabled_picture() {
     for (const int k : {1, 2, 3, 5}) {
         const auto cell = ui::toolbar_button_picture(picture, kColours, k, true);
         assert(cell.width == 18 * k);
-        assert(cell.height == 22 * k - 2);
-        const int top = 7 * k / 2 - 1;
+        assert(cell.height == 17 * k);
         const auto at = [&](int x, int y) {
             return cell.pixels[static_cast<std::size_t>(
-                (top + y * k) * cell.width + k + x * k)];
+                (y + 1) * k * cell.width + (x + 1) * k)];
         };
         // Silver and white do not show; the rest is etched in two colours,
         // and the highlight of the last column and row fits in the margin.
@@ -197,9 +195,9 @@ void disabled_picture() {
     line.pixels[0] = 0x000000;
     line.pixels[17] = 0x000000;
     const auto cell = ui::toolbar_button_picture(line, kColours, 1, true);
-    assert(cell.pixels[2 * 18 + 1] == 0x909090);
-    assert(cell.pixels[3 * 18 + 2] == 0x909090);
-    assert(cell.pixels[4 * 18 + 3] == 0xfefefe);
+    assert(cell.pixels[1 * 18 + 1] == 0x909090);
+    assert(cell.pixels[2 * 18 + 2] == 0x909090);
+    assert(cell.pixels[3 * 18 + 3] == 0xfefefe);
 }
 
 void small_picture() {

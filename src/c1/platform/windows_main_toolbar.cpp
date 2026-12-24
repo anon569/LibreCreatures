@@ -13,10 +13,11 @@ using creatures1::ui::ToolbarColours;
 using creatures1::ui::ToolbarPicture;
 
 // The speech box's parts at the original size: its sunken frame, the arrow's
-// button (a scroll bar's width at 96 DPI) and the room left of the text.
+// button (a scroll bar's width at 96 DPI), and the room left of the text,
+// half of it the edit window's margin.
 constexpr int kFrame = 2;
 constexpr int kArrowButton = 17;
-constexpr int kTextIndent = 3;
+constexpr int kTextIndent = 6;
 // The height the dropped list is given (MyToolBar::Create @ 00421c00).
 constexpr int kDroppedHeight = 100;
 
@@ -121,6 +122,8 @@ void C1SpeechBox::place(const CRect& slot, int multiple) {
     if (GetSafeHwnd() == nullptr) {
         return;
     }
+    // Windows selects a combo's text when its size changes.
+    const DWORD selection = GetEditSel();
     if (multiple != multiple_) {
         set_multiple(multiple);
     }
@@ -140,6 +143,7 @@ void C1SpeechBox::place(const CRect& slot, int multiple) {
         }
     }
     place_edit();
+    SetEditSel(LOWORD(selection), HIWORD(selection));
     Invalidate();
 }
 
@@ -192,7 +196,9 @@ void C1SpeechBox::place_edit() {
         return;
     }
     const CRect button = button_rect();
-    const int left = kTextIndent * multiple_;
+    const int left = kTextIndent / 2 * multiple_;
+    ::SendMessage(edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN,
+                  MAKELPARAM(left, left));
     const int width = (std::max)(static_cast<int>(button.left) - left, 0);
     const int height =
         (std::min)(static_cast<int>(metrics.tmHeight), button.Height());
@@ -401,9 +407,15 @@ void C1MainToolBar::fit(CSize frame, C1SpeechBox& speech_box) {
     SetRedraw(FALSE);
     if (same_pictures || use_pictures(layout.multiple)) {
         layout_ = layout;
-        // Less room round a picture than the common controls' default, which
-        // the pictures' own margins replace.
-        SendMessage(TB_SETPADDING, 0, MAKELPARAM(2, 2));
+        // The room round a picture: the common controls either put it half
+        // of this below the button's top or centre it, and may paint all of
+        // the picture's rectangle, so it must end inside the button's edges.
+        CSize picture(0, 0);
+        ::ImageList_GetIconSize(images_, reinterpret_cast<int*>(&picture.cx),
+                                reinterpret_cast<int*>(&picture.cy));
+        SendMessage(TB_SETPADDING, 0,
+                    MAKELPARAM(2 * ::GetSystemMetrics(SM_CXEDGE),
+                               layout.button_height - picture.cy));
         SendMessage(TB_SETBUTTONSIZE, 0,
                     MAKELPARAM(layout.button_width, layout.button_height));
         const int count = GetToolBarCtrl().GetButtonCount();
