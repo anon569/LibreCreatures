@@ -103,6 +103,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {110, "moving vehicle redraws all that goes along", "World, objects and vehicles", FixTier::locked},
     {111, "hand lets go of what a script takes", "The hand and the interface", FixTier::locked},
     {112, "a script goes on after scrx", "Kit protocol and sound", FixTier::locked},
+    {113, "kit command waits for the player's answer", "Kit protocol and sound", FixTier::locked},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

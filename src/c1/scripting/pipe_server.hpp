@@ -135,6 +135,9 @@ public:
     virtual bool post_pipe_command(PipeServerCommandHandle* posted) = 0;
     virtual CommandWaitResult wait_for_pipe_command(
         std::uint32_t timeout_milliseconds) = 0;
+    // Whether the main window has a message box or another modal dialog
+    // open.  Called from the pipe worker thread.
+    virtual bool question_open() const = 0;
 
     virtual bool debug_console_exists() const = 0;
     virtual void log(std::string_view message) = 0;
