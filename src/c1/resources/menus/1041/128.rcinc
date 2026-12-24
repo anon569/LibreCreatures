@@ -63,6 +63,7 @@ BEGIN
             MENUITEM "標準", 32960
             MENUITEM "2倍", 32961
         END
+        MENUITEM "画面をスリープさせない", 32963
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

@@ -64,6 +64,7 @@ BEGIN
             MENUITEM "&Normal", 32960
             MENUITEM "&Double", 32961
         END
+        MENUITEM "&Keep display awake", 32963
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END

@@ -214,6 +214,9 @@ private:
 // Not native: View > Toolbar size, automatic, normal, double.  Stored as
 // the ToolbarSize setting (0, 1, 2).
 constexpr UINT kToolbarSizeFirst = 32959;
+// Not native: View > Keep display awake, off unless chosen.  Setting
+// KeepDisplayAwake.
+constexpr UINT kKeepDisplayAwake = 32963;
 
 class C1MainFrame final
     : public CFrameWnd,
@@ -305,6 +308,9 @@ public:
     afx_msg void OnImportEgg();
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
+    afx_msg void OnKeepDisplayAwake();
+    afx_msg void OnUpdateKeepDisplayAwake(CCmdUI* command_ui);
+    afx_msg void OnSysCommand(UINT command, LPARAM parameter);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();

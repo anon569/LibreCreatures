@@ -63,6 +63,7 @@ BEGIN
             MENUITEM "&Normale", 32960
             MENUITEM "&Doppia", 32961
         END
+        MENUITEM "&Tieni acceso lo schermo", 32963
         MENUITEM "", 0
         MENUITEM "CAOS Console\tCtrl+Shift+C", 32896
     END
