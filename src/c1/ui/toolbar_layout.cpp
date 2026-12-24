@@ -16,28 +16,18 @@ constexpr std::uint32_t kWhite = 0xffffff;
 // the same at any size.
 constexpr int kButtonEdge = 2;
 
-// The speech box at its shortest, in the pixels of the original: one short
-// word beside the arrow.
-constexpr int kShortestBox = 60;
+// The least the parts give way to, in picture pixels: a box that shows two
+// short words, such as "push food", or in the end one; and a separator's
+// line with one pixel on each side of it.
+constexpr int kTwoWordBox = 95;
+constexpr int kOneWordBox = 60;
+constexpr int kNarrowSeparator = 3;
 
-ToolbarLayout natural_layout(int multiple) {
-    const ToolbarLayout original;
-    return {multiple, original.button_width * multiple,
-            original.button_height * multiple,
-            original.separator_width * multiple,
-            original.box_width * multiple};
-}
-
-// As narrow as the buttons get: the pictures keep one picture pixel on each
-// side, a separator's line one on each side of it, and the box still shows
-// two short words, such as "push food".
-ToolbarLayout compact_layout(int multiple) {
-    ToolbarLayout layout = natural_layout(multiple);
-    layout.button_width =
-        (kToolbarPictureWidth + 2) * multiple + 2 * kButtonEdge;
-    layout.separator_width = 3 * multiple;
-    layout.box_width = 95 * multiple;
-    return layout;
+// The picture with one picture pixel on each side of it, inside the raised
+// edges.
+int narrow_button(int multiple) {
+    const int edges = (2 * kButtonEdge + multiple - 1) / multiple;
+    return kToolbarPictureWidth + 2 + edges;
 }
 
 int total_width(const ToolbarLayout& layout, ToolbarItems items) {
@@ -65,58 +55,44 @@ bool operator==(const ToolbarLayout& a, const ToolbarLayout& b) {
            a.box_width == b.box_width;
 }
 
-int fitting_multiple(ToolbarItems items, int width, int most) {
-    int multiple = most;
-    while (multiple > 1 &&
-           total_width(lay_out_toolbar(items, width, multiple), items) >
-               width) {
-        --multiple;
-    }
-    return multiple;
-}
-
 ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int multiple) {
-    const ToolbarLayout natural = natural_layout(multiple);
-    const ToolbarLayout compact = compact_layout(multiple);
-    const int range = total_width(natural, items) - total_width(compact, items);
-    const int spare = width - total_width(compact, items);
-    if (spare >= range) {
-        return natural;
-    }
-    if (spare <= 0) {
-        ToolbarLayout layout = compact;
-        layout.box_width = (std::max)(
-            (compact.box_width + spare) / multiple * multiple,
-            kShortestBox * multiple);
-        return layout;
-    }
-    const auto share = [&](int from, int to) {
-        return from + static_cast<int>(static_cast<std::int64_t>(to - from) *
-                                       spare / range);
+    // In picture pixels up to the last step.
+    ToolbarLayout layout;
+    int missing = total_width(layout, items) - width / multiple;
+    const auto narrow = [&](int& size, int least, int count) {
+        if (missing > 0 && count > 0) {
+            const int each =
+                (std::min)((missing + count - 1) / count, size - least);
+            size -= each;
+            missing -= each * count;
+        }
     };
-    ToolbarLayout layout = compact;
-    layout.button_width = share(compact.button_width, natural.button_width);
-    layout.separator_width =
-        share(compact.separator_width, natural.separator_width);
-    // The box takes what the rounding left, so that the last button ends at
-    // the window's edge.
-    layout.box_width = 0;
-    const int box = width - total_width(layout, items);
-    layout.box_width =
-        (std::min)(box / multiple * multiple, natural.box_width);
-    return layout;
+    narrow(layout.box_width, kTwoWordBox, 1);
+    narrow(layout.separator_width, kNarrowSeparator, items.separators);
+    narrow(layout.button_width, narrow_button(multiple), items.buttons);
+    narrow(layout.box_width, kOneWordBox, 1);
+    return {multiple, layout.button_width * multiple,
+            layout.button_height * multiple,
+            layout.separator_width * multiple, layout.box_width * multiple};
 }
 
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
-                                      int multiple, int padding,
-                                      bool disabled) {
-    const int button_height = natural_layout(multiple).button_height;
+                                      const ToolbarLayout& layout,
+                                      int padding, bool disabled) {
+    const int multiple = layout.multiple;
+    // The free picture pixels left of the picture and above it, less what
+    // lies outside the rectangle.
+    const int left = (layout.button_width / multiple - kToolbarPictureWidth) /
+                         2 * multiple -
+                     kButtonEdge;
     const int top =
-        (button_height - kToolbarPictureHeight * multiple) / 2 - padding / 2;
+        (layout.button_height / multiple - kToolbarPictureHeight) / 2 *
+            multiple -
+        padding / 2;
     ToolbarPicture result;
-    result.width = (kToolbarPictureWidth + 2) * multiple;
-    result.height = button_height - padding;
+    result.width = layout.button_width - 2 * kButtonEdge;
+    result.height = layout.button_height - padding;
     result.pixels.assign(static_cast<std::size_t>(result.width) *
                              static_cast<std::size_t>(result.height),
                          colours.face);
@@ -127,7 +103,7 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                 result.pixels.begin() +
                 static_cast<std::ptrdiff_t>(top + y * multiple + row) *
                     result.width +
-                (x + 1) * multiple;
+                left + x * multiple;
             std::fill(first, first + multiple, colour);
         }
     };

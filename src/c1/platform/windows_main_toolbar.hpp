@@ -54,10 +54,8 @@ public:
     int add_picture(HBITMAP bitmap);
 
     // Lays the bar and the speech box in it out for a frame of this client
-    // size, enlarged `multiple` times.  One that `may_shrink` takes the next
-    // smaller multiple in a frame too narrow for all of it.
-    void fit(CSize frame, int multiple, bool may_shrink,
-             C1SpeechBox& speech_box);
+    // size, enlarged `multiple` times.
+    void fit(CSize frame, int multiple, C1SpeechBox& speech_box);
 
 protected:
     afx_msg BOOL OnEraseBkgnd(CDC* dc);
@@ -66,8 +64,8 @@ protected:
 
 private:
     creatures1::ui::ToolbarItems items() const;
-    // Makes the image lists for this multiple and hands them to the toolbar.
-    bool use_pictures(int multiple);
+    // Makes the image lists for this layout and hands them to the toolbar.
+    bool use_pictures(const creatures1::ui::ToolbarLayout& layout);
     // The same for pictures or colours that changed.
     void renew_pictures();
     void size_buttons();
@@ -76,7 +74,7 @@ private:
     std::vector<creatures1::ui::ToolbarPicture> pictures_;
     CImageList images_;
     CImageList disabled_images_;
-    int images_multiple_ = 0;  // 0 before the first fit()
+    bool laid_out_ = false;
     creatures1::ui::ToolbarLayout layout_;
 };
 

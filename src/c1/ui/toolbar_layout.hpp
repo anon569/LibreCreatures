@@ -14,9 +14,10 @@ struct ToolbarItems {
 
 // Sizes of the main toolbar's parts in pixels.  A default layout is the
 // original's own: 23 x 22 buttons, 10 pixel separators, a 150 pixel box.
+// An enlarged one is made of picture pixels, each `multiple` pixels wide and
+// high: every size is a multiple of that, so all of the pictures' pixels
+// have the same size and lie on one grid.
 struct ToolbarLayout {
-    // Every pixel of a button's picture is drawn this many pixels wide and
-    // high, so that all of them have the same size at any size of the bar.
     int multiple = 1;
     int button_width = 23;
     int button_height = 22;
@@ -26,15 +27,12 @@ struct ToolbarLayout {
 
 bool operator==(const ToolbarLayout& a, const ToolbarLayout& b);
 
-// The largest multiple, up to `most`, with which all of the toolbar fits
-// into `width` pixels; 1 if it fits with none.
-int fitting_multiple(ToolbarItems items, int width, int most);
-
 // Fits a toolbar with its pictures enlarged `multiple` times into `width`
-// pixels.  The room between the pictures, and the speech box, give way when
-// the bar would not fit, all in the same proportion, and then the box alone.
-// A window wider than the bar leaves the rest empty, and one too narrow for
-// it cuts the last buttons off, as the original does.
+// pixels.  Where the original's spacing is too wide, the parts give way one
+// after the other: the speech box, the gaps between the groups of buttons,
+// the room beside the pictures, and then the box once more.  The room a
+// wider window leaves stays empty, and one too narrow even so cuts the last
+// buttons off, as the original does.
 ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int multiple);
 
 // A rectangle of pixels, top row first, each 0x00RRGGBB.
@@ -64,14 +62,14 @@ inline constexpr int kToolbarPictureHeight = 15;
 inline constexpr int kToolbarPadding = 5;
 
 // A button's picture as the toolbar's image list holds it: enlarged, in the
-// system's colours, on the button face, and with a margin of at least one
-// picture pixel round it for the white edge of a disabled button's picture.
-// Its rectangle is `padding` lower than the button, half of which the
-// toolbar leaves above it; the picture is in the middle of the button
-// whatever the padding is.
+// system's colours, on the button face.  Its rectangle fills the button
+// from one raised edge to the other and is `padding` lower than it, half of
+// which the toolbar leaves above it.  The picture stands where the original
+// has it, three picture pixels below the button's top, and leaves one free
+// to its right and below for the white edge of a disabled button's.
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
-                                      int multiple, int padding,
-                                      bool disabled);
+                                      const ToolbarLayout& layout,
+                                      int padding, bool disabled);
 
 } // namespace creatures1::ui

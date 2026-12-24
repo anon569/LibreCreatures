@@ -1,5 +1,5 @@
-// The main toolbar's layout: pictures grow by whole multiples only, and the
-// room between them follows the window's width.
+// The main toolbar's layout: pictures grow by whole multiples only and stay
+// on one grid, and the room between them follows the window's width.
 
 #include "ui/toolbar_layout.hpp"
 
@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <set>
+#include <vector>
 
 namespace ui = creatures1::ui;
 
@@ -18,6 +19,9 @@ namespace {
 constexpr ui::ToolbarItems kTenKits{18, 6};
 constexpr ui::ToolbarItems kNoKits{8, 5};
 constexpr ui::ToolbarItems kTwentyKits{28, 6};
+
+// The narrowest button for each multiple up to 5, in picture pixels.
+constexpr int kNarrowButton[] = {0, 22, 20, 20, 19, 19};
 
 int total(const ui::ToolbarLayout& layout, ui::ToolbarItems items) {
     return layout.box_width + items.buttons * layout.button_width +
@@ -39,82 +43,80 @@ void original_layout() {
 void narrow_windows() {
     struct Case {
         int width;
+        int multiple;
         int button;
         int separator;
         int box;
     };
-    // The double bar takes 1248 pixels with the original's spacing and 946
-    // with the tightest; below that only the speech box gets shorter, down
-    // to 120 pixels, and then the last buttons are cut off.
+    // The speech box gives way first, down to 95 picture pixels, then the
+    // separators, down to 3, then the buttons, and then the box again, down
+    // to 60.  A still narrower window cuts the last buttons off.
     for (const Case& c :
-         {Case{4000, 46, 20, 300}, Case{1248, 46, 20, 300},
-          Case{1247, 45, 19, 300}, Case{1097, 43, 13, 244},
-          Case{960, 40, 6, 204}, Case{946, 40, 6, 190}, Case{945, 40, 6, 188},
-          Case{900, 40, 6, 144}, Case{876, 40, 6, 120}, Case{875, 40, 6, 120},
-          Case{300, 40, 6, 120}}) {
-        const auto layout = ui::lay_out_toolbar(kTenKits, c.width, 2);
-        assert(layout.multiple == 2 && layout.button_height == 44);
-        assert(layout.button_width == c.button);
-        assert(layout.separator_width == c.separator);
-        assert(layout.box_width == c.box);
+         {Case{624, 1, 23, 10, 150}, Case{623, 1, 23, 10, 149},
+          Case{569, 1, 23, 10, 95}, Case{568, 1, 23, 9, 95},
+          Case{527, 1, 23, 3, 95}, Case{526, 1, 22, 3, 95},
+          Case{509, 1, 22, 3, 95}, Case{508, 1, 22, 3, 94},
+          Case{474, 1, 22, 3, 60}, Case{473, 1, 22, 3, 60},
+          Case{4000, 2, 46, 20, 300}, Case{1248, 2, 46, 20, 300},
+          Case{1247, 2, 46, 20, 298}, Case{1138, 2, 46, 20, 190},
+          Case{1137, 2, 46, 18, 190}, Case{1054, 2, 46, 6, 190},
+          Case{1053, 2, 44, 6, 190}, Case{1018, 2, 44, 6, 190},
+          Case{1017, 2, 42, 6, 190}, Case{946, 2, 40, 6, 190},
+          Case{945, 2, 40, 6, 188}, Case{876, 2, 40, 6, 120},
+          Case{875, 2, 40, 6, 120}, Case{300, 2, 40, 6, 120},
+          Case{1872, 3, 69, 30, 450}, Case{1419, 3, 60, 9, 285},
+          Case{1314, 3, 60, 9, 180}, Case{1313, 3, 60, 9, 180}}) {
+        const auto layout = ui::lay_out_toolbar(kTenKits, c.width, c.multiple);
+        assert((layout == ui::ToolbarLayout{c.multiple, c.button,
+                                            22 * c.multiple, c.separator,
+                                            c.box}));
     }
-}
-
-void fitting_multiples() {
-    struct Case {
-        int width;
-        int most;
-        int multiple;
-    };
-    // With ten kits the bar needs 876 pixels at double size and 1278 at
-    // triple.
-    for (const Case& c : {Case{4000, 1, 1}, Case{4000, 2, 2}, Case{4000, 3, 3},
-                          Case{1278, 3, 3}, Case{1277, 3, 2}, Case{876, 3, 2},
-                          Case{876, 2, 2}, Case{875, 2, 1}, Case{875, 3, 1},
-                          Case{876, 1, 1}, Case{10, 2, 1}, Case{10, 1, 1}}) {
-        assert(ui::fitting_multiple(kTenKits, c.width, c.most) == c.multiple);
-    }
-    // Fewer kits need less room, more kits more.
-    assert(ui::fitting_multiple(kNoKits, 470, 2) == 2);
-    assert(ui::fitting_multiple(kNoKits, 469, 2) == 1);
-    assert(ui::fitting_multiple(kTwentyKits, 1276, 2) == 2);
-    assert(ui::fitting_multiple(kTwentyKits, 1275, 2) == 1);
 }
 
 void every_width() {
     for (const ui::ToolbarItems items : {kTenKits, kNoKits, kTwentyKits}) {
-        for (const int k : {1, 2, 3, 4}) {
-            const int buttons = items.buttons * (18 * k + 4) +
-                                items.separators * 3 * k;
+        for (const int k : {1, 2, 3, 4, 5}) {
+            const int narrow = kNarrowButton[k] * k;
+            const int least = items.buttons * narrow +
+                              items.separators * 3 * k + 60 * k;
             const int natural = items.buttons * 23 * k +
                                 items.separators * 10 * k + 150 * k;
-            for (int width = 1; width <= 4000; ++width) {
+            ui::ToolbarLayout last{k, narrow, 22 * k, 3 * k, 60 * k};
+            for (int width = 1; width <= 5000; ++width) {
                 const auto layout = ui::lay_out_toolbar(items, width, k);
                 assert(layout.multiple == k);
                 assert(layout.button_height == 22 * k);
-                assert(layout.button_width >= 18 * k + 4 &&
-                       layout.button_width <= 23 * k);
-                assert(layout.separator_width >= 3 * k &&
-                       layout.separator_width <= 10 * k);
-                assert(layout.box_width >= 60 * k &&
-                       layout.box_width <= 150 * k);
-                assert(layout.box_width % k == 0);
-                // The buttons only move apart once the box has its room.
-                assert(layout.box_width >= 95 * k ||
-                       layout.button_width == 18 * k + 4);
+                // Everything is on the grid of the enlarged pixels.
+                assert(layout.button_width % k == 0 &&
+                       layout.separator_width % k == 0 &&
+                       layout.box_width % k == 0);
+                // No part gets narrower as the window gets wider.
+                assert(layout.button_width >= last.button_width &&
+                       layout.separator_width >= last.separator_width &&
+                       layout.box_width >= last.box_width);
+                last = layout;
 
                 const int used = total(layout, items);
-                if (width <= buttons + 60 * k) {
-                    assert(used == buttons + 60 * k);  // cut off
+                if (width < least) {
+                    assert(used == least);  // cut off
                 } else if (width >= natural) {
-                    assert(used == natural);  // empty room to the right
+                    assert(used == natural);
                 } else {
-                    // Fits, and ends at the window's edge but for rounding.
+                    // Fits, and has no room for one more picture pixel in
+                    // the parts that gave way last.
                     assert(used <= width);
-                    assert(width - used < k ||
-                           layout.box_width == 150 * k);
+                    const int parts = layout.box_width != 95 * k ? 1
+                                      : layout.button_width < 23 * k
+                                          ? items.buttons
+                                      : layout.separator_width < 10 * k
+                                          ? items.separators
+                                          : 1;
+                    assert(width - used < parts * k);
                 }
             }
+            assert(last.button_width == 23 * k &&
+                   last.separator_width == 10 * k &&
+                   last.box_width == 150 * k);
         }
     }
 }
@@ -137,25 +139,49 @@ ui::ToolbarPicture sample_picture() {
 constexpr ui::ToolbarColours kColours{0x010101, 0x909090, 0xe3e3e3, 0xf0f0f0,
                                       0xfefefe};
 
-// Multiples with the most padding, and with less.
-constexpr struct {
-    int multiple;
+// A button of an enlarged toolbar, and the place of its picture's rectangle
+// and of the picture in that.
+struct Button {
+    ui::ToolbarLayout layout;
     int padding;
-} kSizes[] = {{1, 5}, {2, 10}, {3, 15}, {5, 25}, {1, 2}, {2, 2}, {3, 2},
-              {1, 0}, {2, 5},  {3, 7}};
+    int left;
+    int top;
+};
+
+// Every spacing of every multiple, with the most padding and with less.
+std::vector<Button> buttons() {
+    std::vector<Button> all;
+    for (const int k : {1, 2, 3, 4, 5}) {
+        for (int width = kNarrowButton[k]; width <= 23; ++width) {
+            for (const int padding : {5 * k, 2, 0, 3 * k}) {
+                Button button;
+                button.layout = {k, width * k, 22 * k, 10 * k, 150 * k};
+                button.padding = padding;
+                // The common controls leave 2 pixels of the button free on
+                // each side of the rectangle, and half the padding above it.
+                button.left = (width - 16) / 2 * k - 2;
+                button.top = 3 * k - padding / 2;
+                all.push_back(button);
+            }
+        }
+    }
+    return all;
+}
 
 void enabled_picture() {
     const auto picture = sample_picture();
-    for (const auto [k, padding] : kSizes) {
-        const auto cell =
-            ui::toolbar_button_picture(picture, kColours, k, padding, false);
-        assert(cell.width == 18 * k);
-        assert(cell.height == 22 * k - padding);
-        // Wherever its rectangle starts, the picture is 3 pixels below the
-        // top of an original button, and as near to that as half pixels
-        // allow in a larger one.
-        const int top = 7 * k / 2 - padding / 2;
-        assert(top >= k && top + 16 * k <= cell.height);
+    for (const Button& button : buttons()) {
+        const int k = button.layout.multiple;
+        const int left = button.left;
+        const int top = button.top;
+        const auto cell = ui::toolbar_button_picture(
+            picture, kColours, button.layout, button.padding, false);
+        assert(cell.width == button.layout.button_width - 4);
+        assert(cell.height == button.layout.button_height - button.padding);
+        // The picture and a highlight one picture pixel further right and
+        // down fit into the rectangle.
+        assert(left >= 0 && left + 17 * k <= cell.width);
+        assert(top >= 0 && top + 16 * k <= cell.height);
         assert(cell.pixels.size() ==
                static_cast<std::size_t>(cell.width * cell.height));
         int found = 0;
@@ -164,7 +190,7 @@ void enabled_picture() {
                 const std::uint32_t colour =
                     cell.pixels[static_cast<std::size_t>(y * cell.width + x)];
                 // The whole square of k x k pixels has its pixel's colour.
-                const int px = x < k ? -1 : (x - k) / k;
+                const int px = x < left ? -1 : (x - left) / k;
                 const int py = y < top ? -1 : (y - top) / k;
                 std::uint32_t expected = 0xf0f0f0;
                 if (px == 0 && py == 0) expected = 0x010101;
@@ -182,17 +208,17 @@ void enabled_picture() {
 
 void disabled_picture() {
     const auto picture = sample_picture();
-    for (const auto [k, padding] : kSizes) {
-        const auto cell =
-            ui::toolbar_button_picture(picture, kColours, k, padding, true);
-        assert(cell.width == 18 * k);
-        assert(cell.height == 22 * k - padding);
-        const int top = 7 * k / 2 - padding / 2;
-        const int width = cell.width;
-        const int step = k;
+    for (const Button& button : buttons()) {
+        const int k = button.layout.multiple;
+        const int left = button.left;
+        const int top = button.top;
+        const auto cell = ui::toolbar_button_picture(
+            picture, kColours, button.layout, button.padding, true);
+        assert(cell.width == button.layout.button_width - 4);
+        assert(cell.height == button.layout.button_height - button.padding);
         const auto at = [&](int x, int y) {
             return cell.pixels[static_cast<std::size_t>(
-                (top + y * step) * width + (x + 1) * step)];
+                (top + y * k) * cell.width + left + x * k)];
         };
         // Silver and white do not show; the rest is etched in two colours,
         // and the highlight of the last column and row fits in the margin.
@@ -219,10 +245,13 @@ void disabled_picture() {
     line.pixels.assign(16 * 15, 0xc0c0c0);
     line.pixels[0] = 0x000000;
     line.pixels[17] = 0x000000;
-    const auto cell = ui::toolbar_button_picture(line, kColours, 1, 5, true);
-    assert(cell.pixels[1 * 18 + 1] == 0x909090);
-    assert(cell.pixels[2 * 18 + 2] == 0x909090);
-    assert(cell.pixels[3 * 18 + 3] == 0xfefefe);
+    const auto cell =
+        ui::toolbar_button_picture(line, kColours, ui::ToolbarLayout{}, 5,
+                                   true);
+    assert(cell.width == 19);
+    assert(cell.pixels[1 * 19 + 1] == 0x909090);
+    assert(cell.pixels[2 * 19 + 2] == 0x909090);
+    assert(cell.pixels[3 * 19 + 3] == 0xfefefe);
 }
 
 void small_picture() {
@@ -231,8 +260,8 @@ void small_picture() {
     picture.width = 2;
     picture.height = 1;
     picture.pixels = {0xff0000, 0x0000ff};
-    const auto cell =
-        ui::toolbar_button_picture(picture, kColours, 2, 10, false);
+    const auto cell = ui::toolbar_button_picture(
+        picture, kColours, ui::lay_out_toolbar(kTenKits, 4000, 2), 10, false);
     std::set<std::uint32_t> colours(cell.pixels.begin(), cell.pixels.end());
     assert((colours == std::set<std::uint32_t>{0xf0f0f0, 0xff0000, 0x0000ff}));
 }
@@ -242,7 +271,6 @@ void small_picture() {
 int main() {
     original_layout();
     narrow_windows();
-    fitting_multiples();
     every_width();
     enabled_picture();
     disabled_picture();
