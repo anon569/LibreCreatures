@@ -83,6 +83,11 @@ jobs:
           toolbar_probe.exe > probe.txt
           echo exit code %ERRORLEVEL% >> probe.txt
           type probe.txt
+          cl /nologo /std:c++17 /W4 /EHsc /MD /DNDEBUG /external:W0 /external:I ..\..\third_party\SDL3\include eye_probe.cpp /link /SUBSYSTEM:CONSOLE ..\..\third_party\SDL3\lib\${{ matrix.arch }}\SDL3.lib user32.lib gdi32.lib || exit /b 1
+          copy ..\..\third_party\SDL3\lib\${{ matrix.arch }}\SDL3.dll .
+          eye_probe.exe > eye.txt
+          echo exit code %ERRORLEVEL% >> eye.txt
+          type eye.txt
 
       - name: Upload what it saw
         if: always()
@@ -92,6 +97,7 @@ jobs:
           path: |
             tests/windows/*.ppm
             tests/windows/probe.txt
+            tests/windows/eye.txt
             tests/windows/toolbar_probe.exe
 
   # Exercise artifact download and verify package names without publishing.

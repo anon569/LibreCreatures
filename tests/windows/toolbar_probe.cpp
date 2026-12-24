@@ -37,6 +37,15 @@ void pump(DWORD milliseconds) {
     } while (static_cast<LONG>(end - ::GetTickCount()) > 0);
 }
 
+bool blank(const std::uint32_t* pixels, int count) {
+    for (int i = 1; i < count; ++i) {
+        if (((pixels[i] ^ pixels[0]) & 0xffffff) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The client area's upper `height` rows, as the desktop shows them.
 Shot capture(CWnd& window, int height, const std::string& name) {
     window.RedrawWindow(nullptr, nullptr,
@@ -55,8 +64,17 @@ Shot capture(CWnd& window, int height, const std::string& name) {
         ::CreateDIBSection(nullptr, &format, DIB_RGB_COLORS, &bits, nullptr, 0);
     const HDC memory = ::CreateCompatibleDC(nullptr);
     const HGDIOBJ old = ::SelectObject(memory, bitmap);
-    const BOOL printed = ::PrintWindow(window, memory, 1 | 2);
+    BOOL printed = ::PrintWindow(window, memory, 1 | 2);
     ::GdiFlush();
+    if (blank(static_cast<const std::uint32_t*>(bits),
+              client.Width() * client.Height())) {
+        // Wine prints nothing; its window's own surface holds the children.
+        const HDC dc = ::GetDC(window);
+        printed = ::BitBlt(memory, 0, 0, client.Width(), client.Height(), dc,
+                           0, 0, SRCCOPY);
+        ::ReleaseDC(window, dc);
+        ::GdiFlush();
+    }
     Shot shot;
     shot.width = client.Width();
     shot.height = height < client.Height() ? height : client.Height();
@@ -86,6 +104,11 @@ void compare(const char* what, const Shot& a, const Shot& b) {
     CRect where(0, 0, 0, 0);
     if (a.width != b.width || a.height != b.height) {
         std::printf("COMPARE %s: sizes differ\n", what);
+        return;
+    }
+    if (blank(a.pixels.data(), a.width * a.height) ||
+        blank(b.pixels.data(), b.width * b.height)) {
+        std::printf("COMPARE %s: BLANK\n", what);
         return;
     }
     for (int y = 0; y < a.height; ++y) {
