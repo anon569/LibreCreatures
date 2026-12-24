@@ -1139,7 +1139,7 @@ First run (2026-11-09):
 - Controls: the display name and genome moniker swapped make every case
   differ; the age at 0x83c makes 1,560 of 2,000 differ.
 
-## The status bar: `CEventBar::UpdateStatusPanes` @004168b0 (CE 10.3)
+## The status bar: `CEventBar::UpdateStatusPanes` @004168b0, `DefWindowProc` @00416b80 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_status_bar.sh \
         <CE 10.3 Creatures.exe> <cases> <build-dir> <install-dir>
@@ -1170,6 +1170,22 @@ minute; 11,779 with ten hours or more).
   dead creatures ("DEATH" where the original shows "Life Force: 0%"); with
   only L55 fixed, the 5,316 one-digit minutes ("0h:7m" where the original
   shows "0h:07m").
+
+The pane layout runs next, with the same number of cases. CStatusBar sends
+the panes' right edges with SB_SETPARTS straight to `DefWindowProc`, which
+CEventBar overrides (vtable slot 73; the inventory lists the function as
+`CEventBar::WindowProc`): it takes the room of the hidden panes away and
+pulls the panes back inside the window. `GetPaneInfo`, the window's style,
+client rectangle, parent and the size grip's width are stubs both sides
+share; the message and the edges that reach the default procedure must be
+the same. The test covers the rule, not that the game calls it: which
+function the control bar calls is MFC's, and the lab shows it (L86).
+
+First run (2026-12-24): 20,000 layouts (15,484 with a hidden pane, 10,189
+longer than the window; 2,677 messages passed on unchanged).
+- LC native and LC as shipped: 0 differing cases.
+- Before L86: 1,092 cases differ, all with a pane of negative width, which
+  the original leaves alone and LC took into the shrinking. The game never sets one.
 
 ## The runtime reset: `Creature::InitializeRuntimeState` @00408520 (CE 10.3)
 
