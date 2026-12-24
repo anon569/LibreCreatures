@@ -146,6 +146,9 @@ class DesignerPage : public c1kitshell::LayoutPage {
 public:
     explicit DesignerPage(HatcherySheet& sheet);
     ~DesignerPage() override;
+    // The smallest page everything on this one fits, measured on `shown`, a
+    // page of the same font that is already there.
+    CSize smallest_size(CWnd& shown) const;
 
 protected:
     void create_controls() override;
@@ -166,6 +169,9 @@ private:
     static constexpr int kFaceTile = 56;  // its height
     static constexpr int kFaceGap = 4;
     static constexpr int kFaceLabelWidth = 60;
+    static constexpr int kFaceRows = 2 * kFaceTile + kFaceGap;  // both rows' height
+    static constexpr int kRandomiseLeft = 350;  // from the margin
+    static constexpr int kRandomiseWidth = 90;
     void load_settings();
     void save_settings();
     void update_swatch();
