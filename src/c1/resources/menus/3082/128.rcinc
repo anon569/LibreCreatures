@@ -62,6 +62,8 @@ BEGIN
             MENUITEM "&Automático", 32959
             MENUITEM "&Normal", 32960
             MENUITEM "&Doble", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "&Iconos detallados", 32964
         END
         MENUITEM "Mantener la &pantalla encendida", 32963
         MENUITEM "", 0

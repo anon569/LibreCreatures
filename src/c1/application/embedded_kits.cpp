@@ -159,7 +159,9 @@ void populate_embedded_kit_menu_and_toolbar(EmbeddedKitMenuApi& api) {
     for (const Loaded& kit : loaded) {
         int image_index = api.add_toolbar_bitmap(kit.definition.prog_id);
         if (image_index < 0) {
-            image_index = static_cast<int>(kit.definition.adjusted_type_code) - 0x30;
+            image_index = api.add_program_icon(
+                kit.definition.prog_id,
+                static_cast<int>(kit.definition.adjusted_type_code) - 0x30);
         }
         const std::uint32_t command_id =
             kFirstToolCommand + static_cast<std::uint32_t>(kit.tool_index);

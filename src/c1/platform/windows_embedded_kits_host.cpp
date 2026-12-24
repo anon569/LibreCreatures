@@ -91,6 +91,10 @@ int C1NativeEmbeddedKitMenuPlatform::add_toolbar_bitmap(std::string_view prog_id
     return frame_.add_kit_toolbar_bitmap(prog_id);
 }
 
+int C1NativeEmbeddedKitMenuPlatform::add_program_icon(std::string_view prog_id, int image_index) {
+    return frame_.add_kit_program_icon(prog_id, image_index);
+}
+
 void C1NativeEmbeddedKitMenuPlatform::set_toolbar_button(std::size_t position, std::uint32_t command_id, int image_index) {
     frame_.set_embedded_kit_toolbar_button(position, command_id,
                                             image_index);
