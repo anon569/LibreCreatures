@@ -1,4 +1,5 @@
 #include "skeleton.hpp"
+#include "head_pictures.hpp"
 #include "joint_tables.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
@@ -491,8 +492,8 @@ bool Skeleton::construct_body_parts(
         // norns, where they do not fit the pictures (joint_tables).
         // Skeleton::LoadGenome @0043c800 looks up a part's picture and its
         // joints separately, each falling back to a younger life stage.  The
-        // joints of three old heads are named for stage 3, so from then on
-        // the head of a younger picture was hung by the old one's neck.
+        // joints of the old heads are named for stage 3, so from then on two
+        // breeds' adult heads were hung by the old one's neck.
         if (LC_FIX(116)) {
             if (part == BodyPartIndex::head &&
                 is_shipped_old_head_table(joints_stem,
@@ -1572,6 +1573,17 @@ void Skeleton::recompute_body_part_layout() {
         }
     }
 
+    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
+    // LibreCreatures deviation (row 117): one shipped head has its views to
+    // the left in reverse order (head_pictures), so that norn looked up when
+    // it should look down, and down when it should look up.
+    if (LC_FIX(117) && head != nullptr) {
+        head->attachment_frame_index =
+            head_picture_of_view(*head, head->attachment_frame_index);
+        head->set_image_index(static_cast<std::uint8_t>(
+            head->image_index_base() + head->attachment_frame_index));
+    }
+
     const BodyLimbChain down_leg =
         down_foot == DownFoot::left ? BodyLimbChain::left_leg
                                     : BodyLimbChain::right_leg;
@@ -1641,7 +1653,6 @@ void Skeleton::recompute_body_part_layout() {
 
     // Native 0043b8ca..0043b8d9 selects the expression-only offset when
     // eyes are open (CMOVNZ); only closed eyes use the additional 13 frames.
-    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
     if (head != nullptr) {
         std::uint8_t head_frame_offset = 0;
         if (drive_threshold_state != 0 &&
@@ -1664,6 +1675,17 @@ void Skeleton::recompute_body_part_layout() {
         head->set_image_index(static_cast<std::uint8_t>(
             head->image_index_base() + head_frame_offset +
             head->attachment_frame_index));
+        // LibreCreatures deviation (row 118): the ten views' joints also
+        // place the faces and the pictures with the eyes shut, but in some
+        // shipped heads those are cut differently (head_pictures), so the
+        // head jumped aside when the norn blinked, slept or felt something.
+        if (LC_FIX(118)) {
+            const HeadPictureShift shift = head_picture_shift(
+                *head, static_cast<std::uint8_t>(
+                           head_frame_offset + head->attachment_frame_index));
+            head->set_world_x(wrap_world_x_once(head->world_x() - shift.x));
+            head->set_world_y(head->world_y() - shift.y);
+        }
     }
 }
 

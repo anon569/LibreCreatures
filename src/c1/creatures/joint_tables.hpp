@@ -35,9 +35,9 @@ void correct_shipped_joints(BodyPartFilenameStem stem,
                             const JointPictureSizes& pictures,
                             LimbAttachmentTable& table);
 
-// Whether this is one of the three shipped head tables that were made for
-// the pictures of an old norn's head (life stage 6) but are named for life
-// stage 3.
+// Whether this is one of the two shipped head tables that fit only the
+// pictures of an old norn's head (life stage 6) but are named for life stage
+// 3.  (The third, A430, fits the younger head's pictures too.)
 bool is_shipped_old_head_table(BodyPartFilenameStem stem,
                                const LimbAttachmentTable& table);
 

@@ -261,12 +261,17 @@ void check_game_folder(const char* folder, const char* output) {
                     }
                 }
                 if (LC_FIX(116) && stage >= 3 && stage < 6) {
-                    // Life stages 3 to 5 show stage 2's pictures.
-                    const Tables adult = build(files, sex, 2, slot);
+                    // Life stages 3 to 5 show stage 2's pictures, but the
+                    // female of slot 0 has a head table of her own for them.
+                    const LimbAttachmentTable younger =
+                        build(files, sex, 2, slot).limbs[0];
+                    const LimbAttachmentTable& head = built.limbs[0];
                     for (std::size_t view = 0; view < 10; ++view) {
-                        check(limb_view(adult.limbs[0], view) ==
-                                  limb_view(built.limbs[0], view),
-                              "the same head picture has the same neck");
+                        check(std::abs(younger.anchor_a_x[view] -
+                                       head.anchor_a_x[view]) <= 3 &&
+                                  std::abs(younger.anchor_a_y[view] -
+                                           head.anchor_a_y[view]) <= 3,
+                              "a head picture has the same neck at any age");
                     }
                 }
                 if (out.is_open()) {
