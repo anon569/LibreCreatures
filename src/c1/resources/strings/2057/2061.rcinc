@@ -2,5 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Show the toolbar at its original size\nNormal toolbar size"
     32961 "Show the toolbar at twice its size\nDouble toolbar size"
-    32962 "Show the Creature's view at twice its size when the display is scaled to 150% or more\nAutomatic size"
+    32962 "Enlarge the Creature's view by the whole multiple nearest the display scale (double from 150%, triple from 250%)\nAutomatic size"
 END

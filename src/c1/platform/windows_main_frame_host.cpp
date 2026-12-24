@@ -693,12 +693,12 @@ std::uint32_t toolbar_size_setting() {
     return value <= 2 ? value : 0;
 }
 
+} // namespace
+
 int automatic_toolbar_scale() {
     const int scale = (toolbar_dpi() + 48) / 96;
     return scale > 1 ? scale : 1;
 }
-
-} // namespace
 
 bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
     std::uintptr_t parent_window, std::uint32_t window_style,

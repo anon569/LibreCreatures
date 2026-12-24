@@ -140,8 +140,8 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
-// Creature's view size > Automatic: double when the display is scaled to
-// 150% or more, normal below.
+// Creature's view size > Automatic: enlarged by the whole multiple nearest
+// the display scale, as an automatic toolbar is.
 constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
@@ -153,6 +153,9 @@ constexpr UINT kRoomTipFormat = 32958;
 // Not native: View > Toolbar size, automatic, normal, double.  Stored as
 // the ToolbarSize setting (0, 1, 2).
 constexpr UINT kToolbarSizeFirst = 32959;
+// The whole multiple nearest the display scale, by which an automatic
+// toolbar and an automatic Creature's view are enlarged.
+int automatic_toolbar_scale();
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -2203,6 +2206,8 @@ public:
         std::int32_t initial_viewport_top);
 
     void redraw_full_view();
+    // Resizes the open view to the document's eye_view_zoom().
+    void resize_to_zoom();
 
     // EyeViewHost.
     std::string localized_eye_view_title() const override;
@@ -2274,6 +2279,9 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // Hands the window to SDL, or draws with GDI at 1x if that fails.
+    void start_sdl();
+
     C1WindowsDocument& document_;
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     std::unique_ptr<creatures1::platform::WindowsWorldRendererGdiHost>
