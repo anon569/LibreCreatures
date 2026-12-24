@@ -29,14 +29,14 @@ ToolbarLayout natural_layout(int multiple) {
 }
 
 // As narrow as the bar gets: the pictures keep one picture pixel on each
-// side, a separator's line one on each side of it, and the box shows about
-// ten letters.
+// side, a separator's line one on each side of it, and the box still shows
+// two short words, such as "push food".
 ToolbarLayout compact_layout(int multiple) {
     ToolbarLayout layout = natural_layout(multiple);
     layout.button_width =
         (kToolbarPictureWidth + 2) * multiple + 2 * kButtonEdge;
     layout.separator_width = 3 * multiple;
-    layout.box_width = 85 * multiple;
+    layout.box_width = 95 * multiple;
     return layout;
 }
 

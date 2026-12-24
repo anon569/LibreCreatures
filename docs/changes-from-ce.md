@@ -309,7 +309,7 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   one.  Its pictures are enlarged by whole multiples only, so every pixel
   stays a sharp square of the same size: the multiple nearest to how much
   larger the window is than CE's was on a 640 x 480 screen, if the bar fits
-  with it.  With the ten standard kits that is double from 938 x 623 pixels
+  with it.  With the ten standard kits that is double from 958 x 623 pixels
   inside the window's frame, and triple from 1541 x 1078.  The buttons'
   spacing and the length of the speech box (the combo where words are typed
   for the hand to say) make up the difference.  The box, its arrow and its

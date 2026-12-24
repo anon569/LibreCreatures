@@ -356,9 +356,9 @@ int main() {
         UINT choice;
     };
     for (const Size& size :
-         {Size{800, 560, 0}, Size{952, 694, 0}, Size{1024, 700, 0},
+         {Size{800, 560, 0}, Size{972, 694, 0}, Size{1024, 700, 0},
           Size{1272, 934, 0}, Size{1600, 1100, 0}, Size{1920, 1100, 0},
-          Size{700, 500, 2}, Size{952, 694, 2}, Size{1272, 934, 2}}) {
+          Size{700, 500, 2}, Size{972, 694, 2}, Size{1272, 934, 2}}) {
         game.size(size.width, size.height);
         game.choose(size.choice);
         const std::string name = "game-" + std::to_string(size.choice) + "-" +
@@ -368,7 +368,7 @@ int main() {
     }
 
     // The enlarged arrow's button answers over its whole width.
-    game.size(952, 694);
+    game.size(972, 694);
     game.choose(0);
     CRect box;
     game.speech.GetClientRect(&box);
@@ -415,7 +415,7 @@ int main() {
     game.toolbar.SendMessage(WM_SYSCOLORCHANGE);
     compare("normal, colours renewed", plain_idle,
             capture(game, 40, "game-1-colours"));
-    game.size(952, 694);
+    game.size(972, 694);
     game.choose(2);
     ::SetFocus(game);
     const Shot twice = capture(game, 80, "game-2-idle");
