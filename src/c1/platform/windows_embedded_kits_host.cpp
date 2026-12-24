@@ -208,6 +208,8 @@ public:
     void rebuild_tool_menu_and_toolbar() override {
         if (frame_ != nullptr) {
             frame_->populate_embedded_kit_menu_and_toolbar();
+            // One more button can change the toolbar's layout.
+            frame_->RecalcLayout();
         }
     }
 
