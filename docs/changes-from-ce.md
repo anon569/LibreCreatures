@@ -327,6 +327,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   nothing.  CE crashed on a lobe past the ninth and summed other memory
   for the rest.  (row 103)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
+- The Tools menu lists each kit once, also after a kit has registered
+  itself while the game runs.  (row 119)
 - The toolbar and the Tools menu show the kits in the order of the 1996
   kits, with the Biochemistry Kit after the Observation Kit.  CE showed them
   in slot order, which put it second.  A slot without a kit leaves no gap
