@@ -46,9 +46,8 @@ private:
 };
 
 // Rebuilds a creature's generated <moniker>.spr from its genome, which is
-// what native's ValidateBodySprites does when the file no longer matches the
-// gallery.  Only the Skeleton is reloaded; brain, biochemistry and voice keep
-// the state they already hold.
+// what native's ValidateBodySprites does as a world opens.  Only the Skeleton
+// is reloaded; brain, biochemistry and voice keep the state they already hold.
 bool rebuild_creature_body_sprites(C1WindowsDocument& document,
                                    creatures1::creatures::Creature& creature);
 
