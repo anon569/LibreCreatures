@@ -176,12 +176,12 @@ void enabled_picture() {
         const int top = button.top;
         const auto cell = ui::toolbar_button_picture(
             picture, kColours, button.layout, button.padding, false);
-        assert(cell.width == button.layout.button_width - 4);
+        // Pressed, it moves a pixel to the right and stays between the
+        // button's edges of 2 pixels.
+        assert(cell.width == button.layout.button_width - 5);
         assert(cell.height == button.layout.button_height - button.padding);
-        // The picture and a highlight one picture pixel further right and
-        // down fit into the rectangle.
-        assert(left >= 0 && left + 17 * k <= cell.width);
-        assert(top >= 0 && top + 16 * k <= cell.height);
+        assert(left >= 0 && left + 16 * k <= cell.width);
+        assert(top >= 0 && top + 15 * k <= cell.height);
         assert(cell.pixels.size() ==
                static_cast<std::size_t>(cell.width * cell.height));
         int found = 0;
@@ -216,6 +216,8 @@ void disabled_picture() {
             picture, kColours, button.layout, button.padding, true);
         assert(cell.width == button.layout.button_width - 4);
         assert(cell.height == button.layout.button_height - button.padding);
+        assert(left >= 0 && left + 17 * k <= cell.width);
+        assert(top >= 0 && top + 16 * k <= cell.height);
         const auto at = [&](int x, int y) {
             return cell.pixels[static_cast<std::size_t>(
                 (top + y * k) * cell.width + left + x * k)];

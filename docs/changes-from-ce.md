@@ -312,9 +312,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   while the menus and status bar grew.  View > Toolbar size (automatic,
   normal, double) chooses the size instead.
 - In a window too narrow for the toolbar, the speech box gets shorter and
-  the buttons move closer together; CE cut the last buttons off.  With the
-  ten standard kits the bar fits from 486 pixels inside the window's frame
-  instead of 636, and at double size from 888 instead of 1260.
+  the buttons move closer together; CE cut the last buttons off, as a still
+  narrower window does here.  With the ten standard kits the bar fits from
+  486 pixels inside the window's frame instead of 636, and at double size
+  from 888 instead of 1260.
 
 ### Kit protocol (in the game)
 

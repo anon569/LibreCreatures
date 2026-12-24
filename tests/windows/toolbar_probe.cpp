@@ -389,6 +389,39 @@ void edges(const char* what, const Shot& shot, CWnd& frame, CToolBar& bar) {
                 where.c_str());
 }
 
+// A disabled button's black frame has a white edge to its right that is one
+// picture pixel wide: how many of its rows are not.
+void etched(const Shot& shot, CWnd& frame, CToolBar& bar, int multiple) {
+    const COLORREF system = ::GetSysColor(COLOR_BTNHIGHLIGHT);
+    const std::uint32_t white = static_cast<std::uint32_t>(
+        GetRValue(system) << 16 | GetGValue(system) << 8 | GetBValue(system));
+    int wrong = 0;
+    int rows = 0;
+    for (int i = 1; i < 25; ++i) {
+        CRect item;
+        bar.GetItemRect(i, &item);
+        bar.MapWindowPoints(&frame, &item);
+        if ((bar.GetButtonStyle(i) & TBBS_SEPARATOR) != 0 ||
+            item.right > shot.width) {
+            continue;
+        }
+        const int left =
+            (item.Width() / multiple - 16) / 2 * multiple + 16 * multiple;
+        for (int y = 4 * multiple; y < 19 * multiple; ++y) {
+            int wide = 0;
+            for (int x = left; x < item.Width() - 2; ++x) {
+                wide += shot.pixels[static_cast<std::size_t>(
+                            (item.top + y) * shot.width + item.left + x)] ==
+                        white;
+            }
+            ++rows;
+            wrong += wide != multiple;
+        }
+    }
+    std::printf("ETCHED %d of %d rows without a whole white edge\n", wrong,
+                rows);
+}
+
 void type(CComboBox& box, const char* text) {
     COMBOBOXINFO info{};
     info.cbSize = sizeof(info);
@@ -500,31 +533,28 @@ int main() {
     capture(game, 80, "game-2-held");
     hold(game.toolbar, false);
 
-    // What the common controls do with the image list's own background.
-    for (const int width : {972, 1272}) {
+    // Pressed, checked and disabled buttons, tight and with all their room.
+    for (const auto& [width, choice] :
+         {std::pair{500, 1}, {972, 1}, {972, 2}, {1272, 2}, {1440, 3},
+          {1920, 3}}) {
         game.size(width, 694);
+        game.choose(choice);
         hold(game.toolbar, true);
-        const std::string name = "game-2-" + std::to_string(width);
+        const std::string name =
+            "game-" + std::to_string(choice) + "-" + std::to_string(width);
         edges((name + " held").c_str(), capture(game, 80, name + "-held"),
               game, game.toolbar);
-        CImageList* const list = game.toolbar.GetToolBarCtrl().GetImageList();
-        const COLORREF old = list->GetBkColor();
-        std::printf("image list background %08lx\n", old);
-        list->SetBkColor(CLR_NONE);
-        std::printf("image list background now %08lx\n", list->GetBkColor());
-        edges((name + " held, no background").c_str(),
-              capture(game, 80, name + "-held-none"), game, game.toolbar);
-        std::printf("image list background after painting %08lx\n",
-                    list->GetBkColor());
-        list->SetBkColor(old);
         hold(game.toolbar, false);
         edges((name + " raised").c_str(),
               capture(game, 80, name + "-raised"), game, game.toolbar);
         enable(game.toolbar, game.speech, false);
-        edges((name + " disabled").c_str(),
-              capture(game, 80, name + "-disabled"), game, game.toolbar);
+        const Shot off = capture(game, 80, name + "-disabled");
+        edges((name + " disabled").c_str(), off, game, game.toolbar);
+        etched(off, game, game.toolbar, choice);
         enable(game.toolbar, game.speech, true);
     }
+    game.size(972, 694);
+    game.choose(2);
 
     // Back at the original size everything is as it was, however often.
     game.size(640, 420);

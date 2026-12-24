@@ -91,7 +91,8 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
             multiple -
         padding / 2;
     ToolbarPicture result;
-    result.width = layout.button_width - 2 * kButtonEdge;
+    result.width =
+        layout.button_width - 2 * kButtonEdge - (disabled ? 0 : 1);
     result.height = layout.button_height - padding;
     result.pixels.assign(static_cast<std::size_t>(result.width) *
                              static_cast<std::size_t>(result.height),
