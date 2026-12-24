@@ -640,6 +640,9 @@ public:
 
     void append_tool_menu_item(std::uint32_t command_id, std::string_view display_name) override;
 
+    // For a kit that registers itself while the game runs (row 119).
+    void remove_tool_menu_item(std::uint32_t command_id);
+
     void invalidate_toolbar_and_menu() override;
 
 private:
