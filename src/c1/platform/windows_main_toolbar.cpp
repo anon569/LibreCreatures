@@ -429,14 +429,20 @@ creatures1::ui::ToolbarItems C1MainToolBar::items() const {
     return items;
 }
 
-void C1MainToolBar::fit(CSize frame, int multiple, C1SpeechBox& speech_box) {
+void C1MainToolBar::fit(CSize frame, int multiple, bool may_shrink,
+                        C1SpeechBox& speech_box) {
     if (GetSafeHwnd() == nullptr || pictures_.empty()) {
         return;
     }
     CRect inside(CPoint(0, 0), frame);
     CalcInsideRect(inside, TRUE);
+    const creatures1::ui::ToolbarItems shown = items();
+    if (may_shrink) {
+        multiple =
+            creatures1::ui::fitting_multiple(shown, inside.Width(), multiple);
+    }
     const creatures1::ui::ToolbarLayout layout =
-        creatures1::ui::lay_out_toolbar(items(), inside.Width(), multiple);
+        creatures1::ui::lay_out_toolbar(shown, inside.Width(), multiple);
     if (layout.multiple == images_multiple_ && layout == layout_) {
         return;
     }

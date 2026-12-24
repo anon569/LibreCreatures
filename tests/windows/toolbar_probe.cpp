@@ -243,19 +243,21 @@ public:
         CRect client;
         GetClientRect(&client);
         if (!client.IsRectEmpty()) {
-            toolbar.fit(client.Size(), multiple_, speech);
+            toolbar.fit(client.Size(), multiple_, may_shrink_, speech);
         }
         CFrameWnd::RecalcLayout(notify);
     }
 
-    void choose(int multiple) {
+    void choose(int multiple, bool may_shrink = false) {
         multiple_ = multiple;
+        may_shrink_ = may_shrink;
         RecalcLayout(TRUE);
         pump(50);
     }
 
 private:
     int multiple_ = 1;
+    bool may_shrink_ = false;
 };
 
 void report(const char* what, CToolBar& bar, CComboBox& box) {
@@ -368,6 +370,14 @@ int main() {
                                  std::to_string(size.width);
         report(name.c_str(), game.toolbar, game.speech);
         capture(game, 80, name);
+    }
+
+    // An automatic bar steps down where it cannot fit, and up again.
+    for (const int width : {1000, 860, 1000}) {
+        game.choose(2, true);
+        game.size(width, 694);
+        report(("game-auto-" + std::to_string(width)).c_str(), game.toolbar,
+               game.speech);
     }
 
     // The enlarged arrow's button answers over its whole width.

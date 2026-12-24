@@ -54,8 +54,10 @@ public:
     int add_picture(HBITMAP bitmap);
 
     // Lays the bar and the speech box in it out for a frame of this client
-    // size, enlarged `multiple` times.
-    void fit(CSize frame, int multiple, C1SpeechBox& speech_box);
+    // size, enlarged `multiple` times.  One that `may_shrink` takes the next
+    // smaller multiple in a frame too narrow for all of it.
+    void fit(CSize frame, int multiple, bool may_shrink,
+             C1SpeechBox& speech_box);
 
 protected:
     afx_msg BOOL OnEraseBkgnd(CDC* dc);

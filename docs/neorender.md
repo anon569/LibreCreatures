@@ -268,9 +268,12 @@ the kit tools' range):
 - **Maximum detail**: SPR, S32 or @2x S32. Drawing takes the best tier at or
   under this; @2x is used only while magnified.
 - **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
-  Automatic is the whole multiple the toolbar's automatic size takes, which
-  follows the size of the game's window. An open view changes its size in
-  place, and grows away from an edge of the screen it would cross.
+  Automatic is the toolbar's automatic size: the whole multiple nearest the
+  display scale (Double from 150%, 3x from 250%), and at least Double at
+  zoom 2x. It is worked out from the system display DPI, not from the
+  monitor the window is on, and does not change when the window moves to a
+  monitor with another scale. An open view changes its size in place, and
+  grows away from an edge of the screen it would cross.
 
 Settings `Zoom`, `MaxImageDetail` and `EyeViewZoom` sit beside the game's
 other view settings in the registry. All three need SDL; with the GDI
@@ -295,11 +298,11 @@ renderer. Below 1x the words shrink with their balloon. Changing the zoom
 keeps the middle of the view where it was.
 
 The eye view is drawn by SDL too, with SDL's software renderer (the view is
-at most 256x192, and under Wine a second Direct3D renderer beside the main
-view's failed an assertion in `vkAllocateDescriptorSets`). Its back buffer
-always stays the 128x96 follow viewport. Changing its size closes and
-reopens it; resizing the open window left it short by a caption's height
-under Wine.
+small, and under Wine a second Direct3D renderer beside the main view's
+failed an assertion in `vkAllocateDescriptorSets`). Its back buffer always
+stays the 128x96 follow viewport. SDL lets go of the window while its size
+changes: it takes any popup for a borderless window, and resized in its
+hands the view came out short by a caption's height.
 
 Checked in the lab: 2x draws the `@2x` tier (an outlined `back@2x.s32`),
 and the hand sits under the mouse. Scale-to-height shows the whole world

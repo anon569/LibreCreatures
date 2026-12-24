@@ -1747,10 +1747,11 @@ void C1MainFrame::RecalcLayout(BOOL notify) {
     CRect client;
     GetClientRect(&client);
     if (!client.IsRectEmpty()) {
+        const bool automatic = toolbar_size_ == 0;
         main_toolbar_.fit(client.Size(),
-                          toolbar_size_ == 0 ? automatic_multiple()
-                                             : static_cast<int>(toolbar_size_),
-                          creature_selector_);
+                          automatic ? automatic_multiple()
+                                    : static_cast<int>(toolbar_size_),
+                          automatic, creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
 }

@@ -60,6 +60,27 @@ void narrow_windows() {
     }
 }
 
+void fitting_multiples() {
+    struct Case {
+        int width;
+        int most;
+        int multiple;
+    };
+    // With ten kits the bar needs 876 pixels at double size and 1278 at
+    // triple.
+    for (const Case& c : {Case{4000, 1, 1}, Case{4000, 2, 2}, Case{4000, 3, 3},
+                          Case{1278, 3, 3}, Case{1277, 3, 2}, Case{876, 3, 2},
+                          Case{876, 2, 2}, Case{875, 2, 1}, Case{875, 3, 1},
+                          Case{876, 1, 1}, Case{10, 2, 1}, Case{10, 1, 1}}) {
+        assert(ui::fitting_multiple(kTenKits, c.width, c.most) == c.multiple);
+    }
+    // Fewer kits need less room, more kits more.
+    assert(ui::fitting_multiple(kNoKits, 470, 2) == 2);
+    assert(ui::fitting_multiple(kNoKits, 469, 2) == 1);
+    assert(ui::fitting_multiple(kTwentyKits, 1276, 2) == 2);
+    assert(ui::fitting_multiple(kTwentyKits, 1275, 2) == 1);
+}
+
 void every_width() {
     for (const ui::ToolbarItems items : {kTenKits, kNoKits, kTwentyKits}) {
         for (const int k : {1, 2, 3, 4}) {
@@ -221,6 +242,7 @@ void small_picture() {
 int main() {
     original_layout();
     narrow_windows();
+    fitting_multiples();
     every_width();
     enabled_picture();
     disabled_picture();

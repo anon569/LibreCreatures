@@ -2,5 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Mostrar la barra de herramientas a su tamaño original\nBarra normal"
     32961 "Mostrar la barra de herramientas al doble de tamaño\nBarra doble"
-    32962 "Ajustar la vista de la criatura al tamaño de la ventana del juego; crece en múltiplos enteros\nTamaño automático"
+    32962 "Ampliar la vista de la criatura con la escala de la pantalla (doble desde el 150 %, triple desde el 250 %), y al menos al doble con el zoom 2x\nTamaño automático"
 END
