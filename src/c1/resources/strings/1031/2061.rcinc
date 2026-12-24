@@ -3,4 +3,5 @@ BEGIN
     32960 "Die Klickleiste in Originalgröße zeigen; ab dem nächsten Start\nNormale Größe der Klickleiste"
     32961 "Die Klickleiste in doppelter Größe zeigen; ab dem nächsten Start\nDoppelte Größe der Klickleiste"
     32962 "Das Betrachtungsfenster ab 150 % Anzeigeskalierung in doppelter Größe zeigen\nAutomatische Größe"
+    32963 "Die Anzeige eingeschaltet und den Bildschirmschoner aus lassen, solange das Spiel offen ist\nAnzeige wach halten"
 END

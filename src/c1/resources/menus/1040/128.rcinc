@@ -90,6 +90,7 @@ BEGIN
             MENUITEM "&5x", 32955
             MENUITEM "1&0x", 32956
         END
+        MENUITEM "&Tieni acceso lo schermo", 32963
         POPUP "Vista &sviluppatore"
         BEGIN
             MENUITEM "Mostra le &stanze", 32957

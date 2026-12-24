@@ -153,6 +153,9 @@ constexpr UINT kRoomTipFormat = 32958;
 // the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
 // change shows from the next start.
 constexpr UINT kToolbarSizeFirst = 32959;
+// Not native: View > Keep display awake, off unless chosen.  Setting
+// KeepDisplayAwake.
+constexpr UINT kKeepDisplayAwake = 32963;
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -356,6 +359,9 @@ public:
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
+    afx_msg void OnKeepDisplayAwake();
+    afx_msg void OnUpdateKeepDisplayAwake(CCmdUI* command_ui);
+    afx_msg void OnSysCommand(UINT command, LPARAM parameter);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();
