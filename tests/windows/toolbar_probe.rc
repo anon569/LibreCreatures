@@ -1,0 +1,2 @@
+#include <winresrc.h>
+128 BITMAP "strip.bmp"

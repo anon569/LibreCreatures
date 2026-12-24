@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         branch: [neorender]
-        arch: [x86]
+        arch: [x86, x64]
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
@@ -59,6 +59,40 @@ jobs:
           name: LibreCreatures-${{ matrix.branch }}-${{ matrix.arch }}
           path: dist/*.zip
           if-no-files-found: error
+
+  toolbar-probe:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Build and run the toolbar probe
+        shell: cmd
+        working-directory: tests/windows
+        run: |
+          python make_strip.py
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.arch }}
+          rc /nologo toolbar_probe.rc || exit /b 1
+          cl /nologo /std:c++17 /W4 /EHsc /MD /D_AFXDLL=1 /DNDEBUG toolbar_probe.cpp ..\..\src\c1\platform\windows_main_toolbar.cpp ..\..\src\c1\ui\toolbar_layout.cpp toolbar_probe.res /link /SUBSYSTEM:CONSOLE mfc140.lib mfcs140.lib user32.lib gdi32.lib comctl32.lib || exit /b 1
+          toolbar_probe.exe > probe.txt
+          echo exit code %ERRORLEVEL% >> probe.txt
+          type probe.txt
+
+      - name: Upload what it saw
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: toolbar-probe-${{ matrix.arch }}
+          path: |
+            tests/windows/*.ppm
+            tests/windows/probe.txt
+            tests/windows/toolbar_probe.exe
 
   # Exercise artifact download and verify package names without publishing.
   check-packages:

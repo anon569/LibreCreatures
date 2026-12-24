@@ -1,0 +1,370 @@
+// Shows the main toolbar on a real desktop in windows of several sizes,
+// compares its normal size with a plain CToolBar and writes pictures of it.
+// Built by hand in the workflow, with a strip of made-up pictures.
+
+#include "../../src/c1/platform/windows_prelude.hpp"
+
+#include "../../src/c1/platform/windows_main_toolbar.hpp"
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using namespace creatures1::platform;
+
+CWinApp application;
+
+namespace {
+
+constexpr UINT kStrip = 128;
+
+struct Shot {
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint32_t> pixels;
+};
+
+void pump(DWORD milliseconds) {
+    const DWORD end = ::GetTickCount() + milliseconds;
+    MSG message;
+    do {
+        while (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+            ::TranslateMessage(&message);
+            ::DispatchMessage(&message);
+        }
+        ::Sleep(5);
+    } while (static_cast<LONG>(end - ::GetTickCount()) > 0);
+}
+
+// The client area's upper `height` rows, as the desktop shows them.
+Shot capture(CWnd& window, int height, const std::string& name) {
+    window.RedrawWindow(nullptr, nullptr,
+                        RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    pump(150);
+    CRect client;
+    window.GetClientRect(&client);
+    BITMAPINFO format{};
+    format.bmiHeader.biSize = sizeof(format.bmiHeader);
+    format.bmiHeader.biWidth = client.Width();
+    format.bmiHeader.biHeight = -client.Height();
+    format.bmiHeader.biPlanes = 1;
+    format.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    const HBITMAP bitmap =
+        ::CreateDIBSection(nullptr, &format, DIB_RGB_COLORS, &bits, nullptr, 0);
+    const HDC memory = ::CreateCompatibleDC(nullptr);
+    const HGDIOBJ old = ::SelectObject(memory, bitmap);
+    const BOOL printed = ::PrintWindow(window, memory, 1 | 2);
+    ::GdiFlush();
+    Shot shot;
+    shot.width = client.Width();
+    shot.height = height < client.Height() ? height : client.Height();
+    const auto* const pixels = static_cast<const std::uint32_t*>(bits);
+    for (int i = 0; i < shot.width * shot.height; ++i) {
+        shot.pixels.push_back(pixels[i] & 0xffffff);
+    }
+    ::SelectObject(memory, old);
+    ::DeleteDC(memory);
+    ::DeleteObject(bitmap);
+    if (FILE* const file = std::fopen((name + ".ppm").c_str(), "wb")) {
+        std::fprintf(file, "P6\n%d %d\n255\n", shot.width, shot.height);
+        for (const std::uint32_t pixel : shot.pixels) {
+            std::fputc(pixel >> 16 & 255, file);
+            std::fputc(pixel >> 8 & 255, file);
+            std::fputc(pixel & 255, file);
+        }
+        std::fclose(file);
+    }
+    std::printf("%s: %d x %d%s\n", name.c_str(), shot.width, shot.height,
+                printed ? "" : " PRINT FAILED");
+    return shot;
+}
+
+void compare(const char* what, const Shot& a, const Shot& b) {
+    int count = 0;
+    CRect where(0, 0, 0, 0);
+    if (a.width != b.width || a.height != b.height) {
+        std::printf("COMPARE %s: sizes differ\n", what);
+        return;
+    }
+    for (int y = 0; y < a.height; ++y) {
+        for (int x = 0; x < a.width; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y * a.width + x);
+            if (a.pixels[i] != b.pixels[i]) {
+                ++count;
+                where.UnionRect(where, CRect(x, y, x + 1, y + 1));
+            }
+        }
+    }
+    std::printf("COMPARE %s: %d pixels differ, in %ld,%ld-%ld,%ld\n", what,
+                count, where.left, where.top, where.right, where.bottom);
+}
+
+void fill(CToolBar& bar) {
+    struct Button {
+        int index;
+        UINT id;
+        UINT style;
+        int image;
+    };
+    constexpr int kCount = 25;
+    bar.SetButtons(nullptr, kCount);
+    for (int i = 0; i < kCount; ++i) {
+        bar.SetButtonInfo(i, 0, TBBS_SEPARATOR, 10);
+    }
+    for (const Button& button :
+         {Button{0, 0xe803, TBBS_SEPARATOR, 150}, Button{2, 0xe802, 0, 0},
+          Button{4, 0xe145, 0, 1}, Button{6, 0x8040, 0, 0x13},
+          Button{8, 0x8045, 0, 0x14}, Button{9, 0x8046, 0, 0x15},
+          Button{11, 0x800f, 0, 3}, Button{12, 0x71, 0, 5},
+          Button{13, 0x8003, TBBS_CHECKBOX, 4}}) {
+        bar.SetButtonInfo(button.index, button.id, button.style, button.image);
+    }
+    for (int kit = 0; kit < 10; ++kit) {
+        bar.SetButtonInfo(15 + kit, 0x9000u + static_cast<UINT>(kit), 0,
+                          6 + kit);
+    }
+}
+
+void enable(CToolBar& bar, CComboBox& box, bool on) {
+    for (int i = 0; i < 25; ++i) {
+        if ((bar.GetButtonStyle(i) & TBBS_SEPARATOR) == 0) {
+            bar.GetToolBarCtrl().EnableButton(static_cast<int>(bar.GetItemID(i)),
+                                              on ? TRUE : FALSE);
+        }
+    }
+    box.EnableWindow(on ? TRUE : FALSE);
+}
+
+class PlainFrame : public CFrameWnd {
+public:
+    CToolBar bar;
+    CComboBox box;
+    CFont font;
+
+    bool make() {
+        if (!Create(nullptr, _T("plain"), WS_OVERLAPPEDWINDOW,
+                    CRect(0, 0, 640, 480)) ||
+            !bar.Create(this, 0x50002830, 0xe800) || !bar.LoadBitmap(kStrip)) {
+            return false;
+        }
+        fill(bar);
+        return finish(bar, box);
+    }
+
+    bool finish(CToolBar& toolbar, CComboBox& combo) {
+        CRect slot;
+        toolbar.GetItemRect(0, &slot);
+        slot.top = 0;
+        slot.bottom = 100;
+        if (!combo.Create(WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN, slot, &toolbar,
+                          0xe803)) {
+            return false;
+        }
+        font.CreateFontA(-12, 0, 0, 0, 700, FALSE, FALSE, 0, ANSI_CHARSET,
+                         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                         DEFAULT_QUALITY, FF_DONTCARE, "Arial");
+        combo.SetFont(&font);
+        combo.AddString(_T("push toy"));
+        combo.AddString(_T("hello norn"));
+        return true;
+    }
+
+    // A client area of this size, larger than the desktop if need be.
+    void size(int width, int height) {
+        CRect window(0, 0, width, height);
+        ::AdjustWindowRect(&window, GetStyle(), FALSE);
+        SetWindowPos(nullptr, 0, 0, window.Width(), window.Height(),
+                     SWP_NOZORDER);
+        pump(50);
+    }
+
+protected:
+    afx_msg void OnGetMinMaxInfo(MINMAXINFO* info) {
+        info->ptMaxTrackSize = CPoint(10000, 10000);
+    }
+    DECLARE_MESSAGE_MAP()
+};
+
+BEGIN_MESSAGE_MAP(PlainFrame, CFrameWnd)
+    ON_WM_GETMINMAXINFO()
+END_MESSAGE_MAP()
+
+class GameFrame : public PlainFrame {
+public:
+    C1MainToolBar toolbar;
+    C1SpeechBox speech;
+
+    bool make_game() {
+        if (!Create(nullptr, _T("game"), WS_OVERLAPPEDWINDOW,
+                    CRect(0, 0, 640, 480)) ||
+            !toolbar.Create(this, 0x50002830, 0xe800) ||
+            !toolbar.load_pictures(kStrip)) {
+            return false;
+        }
+        fill(toolbar);
+        return finish(toolbar, speech);
+    }
+
+    void RecalcLayout(BOOL notify) override {
+        CRect client;
+        GetClientRect(&client);
+        if (!client.IsRectEmpty()) {
+            toolbar.fit(client.Size(), speech);
+        }
+        CFrameWnd::RecalcLayout(notify);
+    }
+
+    void choose(UINT choice) {
+        toolbar.set_size_choice(choice);
+        RecalcLayout(TRUE);
+        pump(50);
+    }
+};
+
+void report(const char* what, CToolBar& bar, CComboBox& box) {
+    CRect rect;
+    bar.GetWindowRect(&rect);
+    std::printf("%s: bar %d x %d", what, rect.Width(), rect.Height());
+    for (const int index : {0, 1, 2, 24}) {
+        bar.GetItemRect(index, &rect);
+        std::printf(", item %d %ld,%ld-%ld,%ld", index, rect.left, rect.top,
+                    rect.right, rect.bottom);
+    }
+    box.GetWindowRect(&rect);
+    bar.ScreenToClient(&rect);
+    std::printf("\n  box %ld,%ld-%ld,%ld", rect.left, rect.top, rect.right,
+                rect.bottom);
+    COMBOBOXINFO info{};
+    info.cbSize = sizeof(info);
+    ::GetComboBoxInfo(box, &info);
+    CRect edit;
+    ::GetWindowRect(info.hwndItem, &edit);
+    box.ScreenToClient(&edit);
+    const DWORD margins =
+        static_cast<DWORD>(::SendMessage(info.hwndItem, EM_GETMARGINS, 0, 0));
+    const LRESULT first =
+        ::SendMessage(info.hwndItem, EM_POSFROMCHAR, 0, 0);
+    LOGFONT font{};
+    box.GetFont()->GetLogFont(&font);
+    std::printf(", edit %ld,%ld-%ld,%ld, margins %d %d, first letter %d,%d, "
+                "arrow %ld,%ld-%ld,%ld, field %d, font %ld\n",
+                edit.left, edit.top, edit.right, edit.bottom, LOWORD(margins),
+                HIWORD(margins), static_cast<short>(LOWORD(first)),
+                static_cast<short>(HIWORD(first)), info.rcButton.left,
+                info.rcButton.top, info.rcButton.right, info.rcButton.bottom,
+                box.GetItemHeight(-1), font.lfHeight);
+}
+
+void type(CComboBox& box, const char* text) {
+    COMBOBOXINFO info{};
+    info.cbSize = sizeof(info);
+    ::GetComboBoxInfo(box, &info);
+    ::SetWindowText(info.hwndItem, "");
+    ::SetFocus(info.hwndItem);
+    for (const char* letter = text; *letter != 0; ++letter) {
+        ::SendMessage(info.hwndItem, WM_CHAR, static_cast<WPARAM>(*letter), 1);
+    }
+    char read[100] = "";
+    ::GetWindowText(box, read, sizeof(read));
+    std::printf("  typed \"%s\"\n", read);
+}
+
+} // namespace
+
+int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(),
+                    SW_SHOW)) {
+        std::puts("AfxWinInit failed");
+        return 1;
+    }
+    std::printf("desktop %d x %d, scroll bar %d, menu font box %d, DBCS %d\n",
+                ::GetSystemMetrics(SM_CXSCREEN), ::GetSystemMetrics(SM_CYSCREEN),
+                ::GetSystemMetrics(SM_CXVSCROLL), ::GetSystemMetrics(SM_CYMENU),
+                ::GetSystemMetrics(SM_DBCSENABLED));
+
+    // Frame windows delete themselves when they are destroyed.
+    PlainFrame& plain = *new PlainFrame;
+    GameFrame& game = *new GameFrame;
+    if (!plain.make() || !game.make_game()) {
+        std::puts("no toolbar");
+        return 1;
+    }
+    plain.ShowWindow(SW_SHOWNOACTIVATE);
+    plain.size(640, 420);
+    report("plain", plain.bar, plain.box);
+    type(plain.box, "hello norn");
+    const Shot plain_on = capture(plain, 40, "plain-on");
+    enable(plain.bar, plain.box, false);
+    const Shot plain_off = capture(plain, 40, "plain-off");
+
+    game.ShowWindow(SW_SHOWNOACTIVATE);
+    game.size(640, 420);
+    report("game, automatic at 640", game.toolbar, game.speech);
+    type(game.speech, "hello norn");
+    compare("normal, enabled", plain_on, capture(game, 40, "game-1-on"));
+    enable(game.toolbar, game.speech, false);
+    compare("normal, disabled", plain_off, capture(game, 40, "game-1-off"));
+    enable(game.toolbar, game.speech, true);
+
+    struct Size {
+        int width;
+        int height;
+        UINT choice;
+    };
+    for (const Size& size :
+         {Size{800, 560, 0}, Size{952, 694, 0}, Size{1024, 700, 0},
+          Size{1272, 934, 0}, Size{1600, 1100, 0}, Size{1920, 1100, 0},
+          Size{700, 500, 2}, Size{952, 694, 2}, Size{1272, 934, 2}}) {
+        game.size(size.width, size.height);
+        game.choose(size.choice);
+        const std::string name = "game-" + std::to_string(size.choice) + "-" +
+                                 std::to_string(size.width);
+        report(name.c_str(), game.toolbar, game.speech);
+        capture(game, 80, name);
+    }
+
+    // The enlarged arrow's button answers over its whole width.
+    game.size(952, 694);
+    game.choose(0);
+    CRect box;
+    game.speech.GetClientRect(&box);
+    const CPoint arrow(box.right - 4 - 30, box.bottom / 2);
+    const LPARAM at = MAKELPARAM(arrow.x, arrow.y);
+    game.speech.SendMessage(WM_LBUTTONDOWN, MK_LBUTTON, at);
+    pump(100);
+    std::printf("pressed at %ld of %ld: list %s\n", arrow.x, box.right,
+                game.speech.GetDroppedState() ? "open" : "CLOSED");
+    CRect list;
+    game.speech.GetDroppedControlRect(&list);
+    std::printf("  list %d x %d\n", list.Width(), list.Height());
+    capture(game, 80, "game-pressed");
+    game.speech.SendMessage(WM_LBUTTONUP, 0, at);
+    pump(100);
+    std::printf("released: list %s\n",
+                game.speech.GetDroppedState() ? "open" : "closed");
+    capture(game, 80, "game-released");
+    game.speech.ShowDropDown(FALSE);
+    pump(100);
+
+    enable(game.toolbar, game.speech, false);
+    capture(game, 80, "game-2-off");
+    enable(game.toolbar, game.speech, true);
+    game.toolbar.GetToolBarCtrl().CheckButton(0x8003, TRUE);
+    game.toolbar.GetToolBarCtrl().PressButton(0x8046, TRUE);
+    capture(game, 80, "game-2-checked");
+    game.toolbar.GetToolBarCtrl().CheckButton(0x8003, FALSE);
+    game.toolbar.GetToolBarCtrl().PressButton(0x8046, FALSE);
+
+    // Back at the original size everything is as it was.
+    game.size(640, 420);
+    game.choose(1);
+    report("game, normal again", game.toolbar, game.speech);
+    compare("normal again", plain_on, capture(game, 40, "game-1-again"));
+
+    game.DestroyWindow();
+    plain.DestroyWindow();
+    return 0;
+}
