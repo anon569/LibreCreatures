@@ -3,6 +3,8 @@
 #include "../scripting/classifier_scripts.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <string>
 
@@ -247,6 +249,50 @@ void apply_selected_creature(
     }
     host.refresh_event_bar();
     host.invalidate_main_toolbar();
+}
+
+void write_creature_history(
+    CreatureSelectionCycleHost& host,
+    creatures1::creatures::Creature& creature,
+    std::string_view text,
+    const std::function<void()>& rebuild_selection_menu) {
+    // The text is split on bars into the ten history fields, stopping at the
+    // first field with no terminator.
+    for (std::string* field : creature.register_state().history_entries()) {
+        const std::size_t separator = text.find('|');
+        if (separator == std::string_view::npos) {
+            break;
+        }
+        *field = std::string(text.substr(0, separator));
+        text.remove_prefix(separator + 1);
+    }
+
+    rebuild_selection_menu();
+
+    // The name goes into learned word slot 0x10, as both the recognised and
+    // the spoken form, at full reinforcement.
+    const std::string& display_name =
+        creature.register_state().history().display_name;
+    creatures1::creatures::LearnedWordRecord& record =
+        creature.learned_word_record(0x10);
+    const std::size_t copied = (std::min)(
+        display_name.size(),
+        creatures1::creatures::kLearnedWordTextCapacity - 1);
+    std::memcpy(record.recognized_word, display_name.data(), copied);
+    record.recognized_word[copied] = '\0';
+    std::memcpy(record.response_word, display_name.data(), copied);
+    record.response_word[copied] = '\0';
+    std::rand();  // 0041bebc: the original draws here and drops the value
+    record.reinforcement = 0xff;
+
+    if (&creature == host.selected_creature()) {
+        host.broadcast_selection_state(7u);
+        if (host.eye_view_exists()) {
+            host.update_eye_view_title();
+            host.invalidate_eye_view_follow_position();
+        }
+        host.update_main_window_title();
+    }
 }
 
 void select_creature_by_menu_command(CreatureSelectionCycleHost& host,
