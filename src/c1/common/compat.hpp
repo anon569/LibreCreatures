@@ -294,6 +294,9 @@
 #ifndef LC_FIX_76
 #define LC_FIX_76 LC_FIX_DEFAULT  // kit pipe waits for a starting kit
 #endif
+#ifndef LC_FIX_112
+#define LC_FIX_112 LC_FIX_DEFAULT  // a script goes on after scrx
+#endif
 
 namespace creatures1::common {
 
