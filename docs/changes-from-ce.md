@@ -119,7 +119,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The shipped norns' heads, arms and legs are joined where their pictures
   need it: some of the game's joint tables (`Body Data/*.att`) do not fit.
   The male Banana Norn's head no longer sinks into its chest from youth on,
-  and the male Purple Mountain Norn no longer falls apart seen from behind.
+  and the male Purple Mountain Norn no longer falls apart seen from behind
+  or hangs by its nose when it looks up.
   The tables are corrected in memory when a body is built, at birth and at
   each new life stage; the files are not changed, and other breeds and
   edited tables or pictures are left as they are.  (row 116)
