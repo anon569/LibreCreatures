@@ -660,40 +660,7 @@ void C1MainFrame::show_unsupported_language_warning() {
     ::ExitProcess(static_cast<UINT>(exit_code));
 }
 
-BEGIN_MESSAGE_MAP(C1MainToolBar, CToolBar)
-    ON_WM_ERASEBKGND()
-END_MESSAGE_MAP()
-
-BOOL C1MainToolBar::OnEraseBkgnd(CDC* dc) {
-    // Native's MyToolBar leaves erasing to the system ToolbarWindow32 class,
-    // which on Windows fills COLOR_BTNFACE.  Wine's comctl32 toolbar erases
-    // nothing, so the bar showed black and a button changing state (the eye
-    // view check) kept its old pixels under the new glyph.  Fill explicitly.
-    // CControlBar::EraseNonClient sends this with a window DC clipped to
-    // the border area, so fill whatever the DC exposes, not just the client.
-    CRect exposed;
-    dc->GetClipBox(&exposed);
-    dc->FillSolidRect(&exposed, ::GetSysColor(COLOR_BTNFACE));
-    return TRUE;
-}
-
 namespace {
-
-// Not native: the toolbar art is 1996 pixel art drawn for 96 DPI.  The
-// game's manifest declares it DPI aware, so above 100% display scaling
-// Windows enlarges the menus and the status bar but leaves the toolbar at
-// its pixel size.  The toolbar enlarges itself instead, by the whole
-// multiple nearest the display scale (125% stays 1x, 150% to 200% are 2x),
-// so every picture pixel stays a sharp square.  View > Toolbar size can
-// fix it at normal or double instead.
-int toolbar_dpi() {
-    const HDC screen = ::GetDC(nullptr);
-    const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
-    if (screen != nullptr) {
-        ::ReleaseDC(nullptr, screen);
-    }
-    return dpi > 96 ? dpi : 96;
-}
 
 // The ToolbarSize setting: 0 automatic, 1 normal, 2 double.
 std::uint32_t toolbar_size_setting() {
@@ -708,66 +675,6 @@ std::uint32_t toolbar_size_setting() {
     return value <= 2 ? value : 0;
 }
 
-int automatic_toolbar_scale() {
-    const int scale = (toolbar_dpi() + 48) / 96;
-    return scale > 1 ? scale : 1;
-}
-
-// Worked out once: every picture added to the toolbar during the session,
-// kit icons included, has to be the size its image list was made for.
-int toolbar_scale() {
-    static const int scale = [] {
-        const std::uint32_t setting = toolbar_size_setting();
-        return setting == 0 ? automatic_toolbar_scale()
-                            : static_cast<int>(setting);
-    }();
-    return scale;
-}
-
-// A copy of `source` with every pixel repeated `scale` times each way.
-HBITMAP scale_toolbar_bitmap(HBITMAP source, int scale) {
-    BITMAP info{};
-    if (source == nullptr ||
-        ::GetObject(source, sizeof(info), &info) != sizeof(info)) {
-        return nullptr;
-    }
-    const int width = info.bmWidth * scale;
-    const int height = info.bmHeight * scale;
-    const HDC screen = ::GetDC(nullptr);
-    const HDC from = ::CreateCompatibleDC(screen);
-    const HDC to = ::CreateCompatibleDC(screen);
-    HBITMAP result = screen != nullptr
-                         ? ::CreateCompatibleBitmap(screen, width, height)
-                         : nullptr;
-    bool copied = false;
-    if (from != nullptr && to != nullptr && result != nullptr) {
-        const HGDIOBJ old_from = ::SelectObject(from, source);
-        const HGDIOBJ old_to = ::SelectObject(to, result);
-        if (old_from != nullptr && old_from != HGDI_ERROR &&
-            old_to != nullptr && old_to != HGDI_ERROR) {
-            ::SetStretchBltMode(to, COLORONCOLOR);
-            copied = ::StretchBlt(to, 0, 0, width, height, from, 0, 0,
-                                  info.bmWidth, info.bmHeight,
-                                  SRCCOPY) != FALSE;
-        }
-        if (old_from != nullptr && old_from != HGDI_ERROR) {
-            ::SelectObject(from, old_from);
-        }
-        if (old_to != nullptr && old_to != HGDI_ERROR) {
-            ::SelectObject(to, old_to);
-        }
-    }
-    // A bitmap whose copy failed holds no valid picture: return none.
-    if (!copied && result != nullptr) {
-        ::DeleteObject(result);
-        result = nullptr;
-    }
-    if (from != nullptr) ::DeleteDC(from);
-    if (to != nullptr) ::DeleteDC(to);
-    if (screen != nullptr) ::ReleaseDC(nullptr, screen);
-    return result;
-}
-
 } // namespace
 
 bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
@@ -779,34 +686,7 @@ bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
 
 bool C1MainFrame::WindowsToolbarPlatform::load_toolbar_bitmap(
     std::uint32_t resource_id) {
-    const int scale = toolbar_scale();
-    if (scale <= 1) {
-        return frame_.main_toolbar_.LoadBitmap(resource_id) != FALSE;
-    }
-    // CToolBar::LoadBitmap's own steps, with the picture enlarged and the
-    // button and image sizes (CToolBar's defaults, 23 x 22 and 16 x 15)
-    // scaled to match.
-    const LPCTSTR name = MAKEINTRESOURCE(resource_id);
-    const HINSTANCE instance = AfxFindResourceHandle(name, RT_BITMAP);
-    const HRSRC resource = ::FindResource(instance, name, RT_BITMAP);
-    if (resource == nullptr) {
-        return false;
-    }
-    const HBITMAP plain = AfxLoadSysColorBitmap(instance, resource);
-    const HBITMAP scaled = scale_toolbar_bitmap(plain, scale);
-    if (plain != nullptr) {
-        ::DeleteObject(plain);
-    }
-    if (scaled == nullptr) {
-        return false;
-    }
-    frame_.main_toolbar_.SetSizes(
-        CSize(23 * scale, 22 * scale), CSize(16 * scale, 15 * scale));
-    if (frame_.main_toolbar_.SetBitmap(scaled) == FALSE) {
-        ::DeleteObject(scaled);
-        return false;
-    }
-    return true;
+    return frame_.main_toolbar_.load_pictures(resource_id);
 }
 
 bool C1MainFrame::WindowsToolbarPlatform::set_button_count(
@@ -818,15 +698,9 @@ bool C1MainFrame::WindowsToolbarPlatform::set_button_count(
 bool C1MainFrame::WindowsToolbarPlatform::set_button(
     std::uint32_t index, std::uint32_t command_id, std::uint32_t style,
     std::uint32_t image_index) {
-    // A separator's "image" is its width (button 0's is the room left for
-    // the creature selector), so it grows with the buttons.
-    int image = static_cast<int>(image_index);
-    if ((style & TBBS_SEPARATOR) != 0) {
-        image *= toolbar_scale();
-    }
     frame_.main_toolbar_.SetButtonInfo(
         static_cast<int>(index), static_cast<UINT>(command_id),
-        static_cast<UINT>(style), image);
+        static_cast<UINT>(style), static_cast<int>(image_index));
     return true;
 }
 
@@ -859,9 +733,7 @@ bool C1MainFrame::WindowsToolbarPlatform::create_creature_selector(
     // whatever parent_window the frame passed into create_toolbar -- this
     // adapter already knows that toolbar, so the generic handle argument
     // is unused here.
-    // The dropped-down list's height is fixed in 96 DPI pixels.
-    CRect selector_rect(rect.left, rect.top, rect.right,
-                        rect.top + (rect.bottom - rect.top) * toolbar_scale());
+    CRect selector_rect(rect.left, rect.top, rect.right, rect.bottom);
     return frame_.creature_selector_.Create(
                WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWN, selector_rect,
                &frame_.main_toolbar_,
@@ -879,9 +751,8 @@ bool C1MainFrame::WindowsToolbarPlatform::uses_system_gui_font() const {
 
 bool C1MainFrame::WindowsToolbarPlatform::set_selector_font(
     const creatures1::ui::ToolbarFontSpec& font) {
-    // The height is in 96 DPI pixels; it grows with the rest of the toolbar.
     frame_.selector_font_.CreateFontA(
-        font.height * toolbar_scale(), 0, 0, 0, font.weight, FALSE, FALSE, 0, ANSI_CHARSET,
+        font.height, 0, 0, 0, font.weight, FALSE, FALSE, 0, ANSI_CHARSET,
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
         FF_DONTCARE, std::string(font.family).c_str());
     if (frame_.selector_font_.GetSafeHandle() == nullptr) {
@@ -899,35 +770,8 @@ void C1MainFrame::WindowsToolbarPlatform::use_default_selector_font() {
 
 void C1MainFrame::WindowsToolbarPlatform::apply_selector_font() {
     // Both branches above already call SetFont at the point they resolve
-    // their font, matching MyToolBar::Create exactly.  At 96 DPI the box
-    // then reaches the bottom of the toolbar buttons, as in the original.
-    // An enlarged toolbar keeps that: the box's selection field grows (or
-    // shrinks) until the box ends where the buttons do.
-    if (toolbar_scale() <= 1) {
-        return;
-    }
-    CToolBar& bar = frame_.main_toolbar_;
-    CComboBox& selector = frame_.creature_selector_;
-    const int count = bar.GetToolBarCtrl().GetButtonCount();
-    CRect button;
-    bool found = false;
-    for (int index = 0; index < count && !found; ++index) {
-        if ((bar.GetButtonStyle(index) & TBBS_SEPARATOR) == 0) {
-            bar.GetItemRect(index, &button);
-            found = true;
-        }
-    }
-    if (!found || selector.GetSafeHwnd() == nullptr) {
-        return;
-    }
-    CRect box;
-    selector.GetWindowRect(&box);
-    bar.ScreenToClient(&box);
-    const int missing = button.bottom - box.bottom;
-    const int field = selector.GetItemHeight(-1);
-    if (missing != 0 && field != CB_ERR && field + missing > 0) {
-        selector.SetItemHeight(-1, static_cast<UINT>(field + missing));
-    }
+    // their font, matching MyToolBar::Create exactly; there is no separate
+    // native step left to perform here.
 }
 
 bool C1MainFrame::WindowsToolbarPlatform::file_exists(
@@ -940,30 +784,27 @@ creatures1::ui::BitmapHandle
 C1MainFrame::WindowsToolbarPlatform::load_bitmap_file(std::string_view path,
                                                        std::uint32_t width,
                                                        std::uint32_t height) {
-    const HBITMAP bitmap = static_cast<HBITMAP>(
+    // AddKitToolbarBitmapFromProgId @ 0x00443ff0 passes 0x1010: the
+    // 3D-colour mapping turns the bitmap's silver, grey and light grey into
+    // the button face and shadow colours, so a kit icon drawn on 1996 silver
+    // has no grey square on a modern toolbar.  The toolbar does that mapping
+    // for all its pictures itself, and again when the colours change, so the
+    // bitmap is loaded with its own colours here.
+    return reinterpret_cast<creatures1::ui::BitmapHandle>(
         LoadImageA(nullptr, std::string(path).c_str(), IMAGE_BITMAP,
-                  static_cast<int>(width), static_cast<int>(height),
-                  // AddKitToolbarBitmapFromProgId @ 0x00443ff0 passes
-                  // 0x1010: the 3D-colour mapping turns the bitmap's
-                  // silver, grey and light grey into the button face and
-                  // shadow colours, so a kit icon drawn on 1996 silver has
-                  // no grey square on a modern toolbar.
-                  LR_LOADFROMFILE | LR_LOADMAP3DCOLORS));
-    // A kit's icon joins the toolbar's image list, so it is enlarged the
-    // same way as the toolbar's own pictures.
-    const int scale = toolbar_scale();
-    if (bitmap != nullptr && scale > 1) {
-        const HBITMAP scaled = scale_toolbar_bitmap(bitmap, scale);
-        DeleteObject(bitmap);
-        return reinterpret_cast<creatures1::ui::BitmapHandle>(scaled);
-    }
-    return reinterpret_cast<creatures1::ui::BitmapHandle>(bitmap);
+                   static_cast<int>(width), static_cast<int>(height),
+                   LR_LOADFROMFILE | LR_CREATEDIBSECTION));
 }
 
 std::int32_t C1MainFrame::WindowsToolbarPlatform::add_bitmap_to_toolbar(
     creatures1::ui::BitmapHandle bitmap) {
-    return frame_.main_toolbar_.GetToolBarCtrl().AddBitmap(
-        1, CBitmap::FromHandle(reinterpret_cast<HBITMAP>(bitmap)));
+    const int index =
+        frame_.main_toolbar_.add_picture(reinterpret_cast<HBITMAP>(bitmap));
+    // The toolbar keeps a copy; without one the caller frees the bitmap.
+    if (index >= 0) {
+        destroy_bitmap(bitmap);
+    }
+    return index;
 }
 
 void C1MainFrame::WindowsToolbarPlatform::destroy_bitmap(
@@ -976,6 +817,7 @@ bool C1MainFrame::create_main_toolbar() {
     // creatures1::ui::MainToolbar (ui/toolbars.cpp), exercised through the
     // WindowsToolbarPlatform adapter above; this function only supplies the
     // parent handle the policy needs to create the real CToolBar.
+    main_toolbar_.set_size_choice(toolbar_size_setting());
     WindowsToolbarPlatform platform(*this);
     return creatures1::ui::MainToolbar(platform).create(
         reinterpret_cast<std::uintptr_t>(static_cast<CWnd*>(this)));
@@ -1857,21 +1699,32 @@ void C1MainFrame::OnWorldSpeed(UINT command_id) {
 }
 
 void C1MainFrame::OnToolbarSize(UINT command_id) {
+    const UINT choice = command_id - kToolbarSizeFirst;
     HKEY key = nullptr;
     if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
-        write_registry_dword(key, "ToolbarSize",
-                             static_cast<std::uint32_t>(command_id -
-                                                        kToolbarSizeFirst));
+        write_registry_dword(key, "ToolbarSize", choice);
         RegCloseKey(key);
     }
+    main_toolbar_.set_size_choice(choice);
+    RecalcLayout();
 }
 
 void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
-    // Shows the stored choice, which the toolbar takes at the next start.
     command_ui->SetRadio(command_ui->m_nID - kToolbarSizeFirst ==
-                                 toolbar_size_setting()
+                                 main_toolbar_.size_choice()
                              ? TRUE
                              : FALSE);
+}
+
+void C1MainFrame::RecalcLayout(BOOL notify) {
+    // Not native: the toolbar follows the window's size, and its height is
+    // needed for placing the other windows.
+    CRect client;
+    GetClientRect(&client);
+    if (!client.IsRectEmpty()) {
+        main_toolbar_.fit(client.Size(), creature_selector_);
+    }
+    CFrameWnd::RecalcLayout(notify);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {
