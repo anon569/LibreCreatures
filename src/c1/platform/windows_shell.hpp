@@ -140,8 +140,8 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
-// Creature's view size > Automatic: double when the display is scaled to
-// 150% or more, normal below.
+// Creature's view size > Automatic: as many times larger as an automatic
+// toolbar.
 constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
@@ -346,6 +346,9 @@ public:
     afx_msg void OnUpdateShowRooms(CCmdUI* command_ui);
     afx_msg void OnWorldSpeed(UINT command_id);
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
+    afx_msg void OnEnterSizeMove();
+    afx_msg void OnExitSizeMove();
+    void update_eye_view_zoom();
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
@@ -372,6 +375,9 @@ public:
     void activate_frame_native(int show_command);
     void ActivateFrame(int show_command) override;
     void RecalcLayout(BOOL notify = TRUE) override;
+    // How many times larger this window is than the original's: the whole
+    // multiple an automatic toolbar and Creature's view take.
+    int automatic_multiple() const;
     // Not native: the "Maximised" value saved beside WindowPosn.
     bool saved_window_maximised() const;
 
@@ -594,6 +600,8 @@ private:
     CFont selector_font_;
     std::unique_ptr<C1NativeVolumeDialogHost> volume_dialog_host_;
     bool min_max_update_in_progress_ = false;
+    // A border or the title bar is being dragged.
+    bool in_size_move_ = false;
     CREATESTRUCT* pending_pre_create_struct_ = nullptr;
     BOOL pending_pre_create_result_ = FALSE;
     LPCREATESTRUCT pending_create_struct_ = nullptr;
@@ -1505,6 +1513,9 @@ public:
     // The EyeViewZoom setting: 0 automatic, 1 normal, 2 double.
     int eye_view_zoom_setting() const { return eye_view_zoom_setting_; }
     void set_eye_view_zoom(int setting);
+    // Gives the Creature's view the size its setting asks for now; the
+    // automatic one changes with the main window's.
+    void update_eye_view_zoom();
     // View > Smooth motion: SDL frames between ticks glide the view and
     // every sprite from where the last tick found them to where it left
     // them, so the world is drawn one tick behind.  Setting SmoothMotion.
