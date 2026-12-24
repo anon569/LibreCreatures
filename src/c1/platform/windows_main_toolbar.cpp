@@ -366,7 +366,7 @@ int C1MainToolBar::add_picture(HBITMAP bitmap) {
 }
 
 void C1MainToolBar::renew_pictures() {
-    if (images_multiple_ > 0 && use_pictures(images_multiple_)) {
+    if (laid_out_ && use_pictures(layout_)) {
         size_buttons();
     }
 }
@@ -376,13 +376,13 @@ void C1MainToolBar::size_buttons() {
                 MAKELPARAM(layout_.button_width, layout_.button_height));
 }
 
-bool C1MainToolBar::use_pictures(int multiple) {
+bool C1MainToolBar::use_pictures(const creatures1::ui::ToolbarLayout& layout) {
     // The common controls put a picture's rectangle half of the padding
     // below its button's top, or centre it, and may paint all of it, so it
     // must end inside the button's raised edges.  Wine takes no more than
     // two pixels for a padding, but paints nothing round a picture: the
     // rectangle is made for the padding that was taken.
-    const int most = creatures1::ui::kToolbarPadding * multiple;
+    const int most = creatures1::ui::kToolbarPadding * layout.multiple;
     const LRESULT old_padding = SendMessage(
         TB_SETPADDING, 0,
         MAKELPARAM(2 * ::GetSystemMetrics(SM_CXEDGE), most));
@@ -395,11 +395,11 @@ bool C1MainToolBar::use_pictures(int multiple) {
     for (const ToolbarPicture& picture : pictures_) {
         if (!add_image(images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, multiple, padding, false),
+                           picture, colours, layout, padding, false),
                        count) ||
             !add_image(disabled_images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, multiple, padding, true),
+                           picture, colours, layout, padding, true),
                        count)) {
             SendMessage(TB_SETPADDING, 0, static_cast<LPARAM>(old_padding));
             return false;
@@ -414,7 +414,6 @@ bool C1MainToolBar::use_pictures(int multiple) {
     images_.Attach(images.Detach());
     disabled_images_.DeleteImageList();
     disabled_images_.Attach(disabled_images.Detach());
-    images_multiple_ = multiple;
     return true;
 }
 
@@ -429,27 +428,24 @@ creatures1::ui::ToolbarItems C1MainToolBar::items() const {
     return items;
 }
 
-void C1MainToolBar::fit(CSize frame, int multiple, bool may_shrink,
-                        C1SpeechBox& speech_box) {
+void C1MainToolBar::fit(CSize frame, int multiple, C1SpeechBox& speech_box) {
     if (GetSafeHwnd() == nullptr || pictures_.empty()) {
         return;
     }
     CRect inside(CPoint(0, 0), frame);
     CalcInsideRect(inside, TRUE);
-    const creatures1::ui::ToolbarItems shown = items();
-    if (may_shrink) {
-        multiple =
-            creatures1::ui::fitting_multiple(shown, inside.Width(), multiple);
-    }
     const creatures1::ui::ToolbarLayout layout =
-        creatures1::ui::lay_out_toolbar(shown, inside.Width(), multiple);
-    if (layout.multiple == images_multiple_ && layout == layout_) {
+        creatures1::ui::lay_out_toolbar(items(), inside.Width(), multiple);
+    if (laid_out_ && layout == layout_) {
         return;
     }
-    if (layout.multiple != images_multiple_ && !use_pictures(layout.multiple)) {
+    if ((!laid_out_ || layout.multiple != layout_.multiple ||
+         layout.button_width != layout_.button_width) &&
+        !use_pictures(layout)) {
         return;
     }
     layout_ = layout;
+    laid_out_ = true;
     size_buttons();
     const int count = GetToolBarCtrl().GetButtonCount();
     for (int index = 0; index < count; ++index) {

@@ -1889,7 +1889,6 @@ void C1WindowsDocument::create_eye_view(
     if (eye_view_ != nullptr) {
         return;
     }
-    update_eye_view_zoom();
     auto view = std::make_unique<C1EyeViewWindow>(*this);
     if (!view->create(title, parameters, initial_viewport_left,
                       initial_viewport_top)) {
@@ -4656,6 +4655,17 @@ void C1WindowsDocument::request_sdl_frame_for(void* device_context) {
     }
 }
 
+namespace {
+
+// Creature's view size > Automatic: the view is 1996 pixel art as the
+// toolbar is, and as large as an automatic one.  Older builds read the
+// stored 0 as normal.
+int eye_view_zoom_for_setting(int setting) {
+    return setting == 0 ? automatic_toolbar_scale() : setting;
+}
+
+} // namespace
+
 void C1WindowsDocument::load_view_scale_settings() {
     std::uint32_t value = 0;
     read_view_setting("Zoom", value, 0);
@@ -4672,6 +4682,7 @@ void C1WindowsDocument::load_view_scale_settings() {
             : creatures1::display::ImageTier::s32_2x;
     read_view_setting("EyeViewZoom", value, 1);
     eye_view_zoom_setting_ = value <= 2 ? static_cast<int>(value) : 1;
+    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
     read_view_setting("SmoothMotion", value, 1);
     smooth_motion_ = value != 0;
     read_view_setting("ShowRooms", value, 0);
@@ -4724,12 +4735,6 @@ void C1WindowsDocument::apply_world_zoom() {
         renderer_ == nullptr
             ? 0
             : (renderer_->viewport_top() + renderer_->viewport_bottom()) / 2;
-    // An automatic toolbar is enlarged as the world is, which leaves the
-    // view another height.
-    if (C1MainFrame* const frame = active_main_frame(); frame != nullptr) {
-        frame->RecalcLayout();
-    }
-    update_eye_view_zoom();
     CRect client;
     renderer_view_->GetClientRect(&client);
     resize_renderer_for_view(*renderer_view_, client.Width(), client.Height());
@@ -4836,21 +4841,9 @@ void C1WindowsDocument::set_eye_view_zoom(int setting) {
     eye_view_zoom_setting_ = setting >= 0 && setting <= 2 ? setting : 1;
     write_view_setting("EyeViewZoom",
                        static_cast<std::uint32_t>(eye_view_zoom_setting_));
-    update_eye_view_zoom();
-}
-
-void C1WindowsDocument::update_eye_view_zoom() {
-    int zoom = eye_view_zoom_setting_;
-    if (zoom == 0) {
-        // Automatic: the view is 1996 pixel art as the toolbar is, and as
-        // large as an automatic one.  Older builds read the stored 0 as
-        // normal.
-        C1MainFrame* const frame = active_main_frame();
-        zoom = frame != nullptr ? frame->automatic_multiple() : 1;
-    }
-    const int shown = eye_view_zoom();
-    eye_view_zoom_ = zoom;
-    if (eye_view_ != nullptr && eye_view_zoom() != shown) {
+    const int shown = eye_view_zoom_;
+    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
+    if (eye_view_ != nullptr && eye_view_zoom_ != shown) {
         eye_view_->resize_to_zoom();
     }
 }

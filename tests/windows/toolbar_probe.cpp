@@ -8,7 +8,9 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace creatures1::platform;
@@ -243,21 +245,19 @@ public:
         CRect client;
         GetClientRect(&client);
         if (!client.IsRectEmpty()) {
-            toolbar.fit(client.Size(), multiple_, may_shrink_, speech);
+            toolbar.fit(client.Size(), multiple_, speech);
         }
         CFrameWnd::RecalcLayout(notify);
     }
 
-    void choose(int multiple, bool may_shrink = false) {
+    void choose(int multiple) {
         multiple_ = multiple;
-        may_shrink_ = may_shrink;
         RecalcLayout(TRUE);
         pump(50);
     }
 
 private:
     int multiple_ = 1;
-    bool may_shrink_ = false;
 };
 
 void report(const char* what, CToolBar& bar, CComboBox& box) {
@@ -292,6 +292,60 @@ void report(const char* what, CToolBar& bar, CComboBox& box) {
                 static_cast<short>(HIWORD(first)), info.rcButton.left,
                 info.rcButton.top, info.rcButton.right, info.rcButton.bottom,
                 box.GetItemHeight(-1), font.lfHeight);
+}
+
+// Where the buttons have their pictures, whose edges are black, and how many
+// of the pictures' enlarged pixels are not of one colour.
+void grid(const Shot& shot, CWnd& frame, CToolBar& bar, int multiple) {
+    std::set<std::pair<int, int>> places;
+    std::set<int> corners;
+    int uneven = 0;
+    int shown = 0;
+    for (int i = 1; i < 25; ++i) {
+        CRect item;
+        bar.GetItemRect(i, &item);
+        bar.MapWindowPoints(&frame, &item);
+        if ((bar.GetButtonStyle(i) & TBBS_SEPARATOR) != 0 ||
+            item.right > shot.width) {
+            continue;
+        }
+        const auto at = [&](int x, int y) {
+            return shot.pixels[static_cast<std::size_t>(
+                (item.top + y) * shot.width + item.left + x)];
+        };
+        int left = 2;
+        while (left < item.Width() - 2 && at(left, item.Height() / 2) != 0) {
+            ++left;
+        }
+        int top = 2;
+        while (top < item.Height() - 2 && at(item.Width() / 2, top) != 0) {
+            ++top;
+        }
+        ++shown;
+        places.insert({left, top});
+        corners.insert(item.left % multiple);
+        for (int y = 0; y < 15 * multiple; ++y) {
+            for (int x = 0; x < 16 * multiple; ++x) {
+                const int px = left + x;
+                const int py = top + y;
+                if (px >= item.Width() || py >= item.Height() ||
+                    at(px, py) != at(left + x / multiple * multiple,
+                                     top + y / multiple * multiple)) {
+                    ++uneven;
+                }
+            }
+        }
+    }
+    std::printf("GRID %d buttons, %d uneven pixels, pictures at", shown,
+                uneven);
+    for (const auto& [left, top] : places) {
+        std::printf(" %d,%d", left, top);
+    }
+    std::printf(", corners at");
+    for (const int corner : corners) {
+        std::printf(" %dn+%d", multiple, corner);
+    }
+    std::printf("\n");
 }
 
 void type(CComboBox& box, const char* text) {
@@ -361,23 +415,17 @@ int main() {
         int choice;
     };
     for (const Size& size :
-         {Size{500, 420, 1}, Size{972, 694, 1}, Size{700, 500, 2},
-          Size{940, 694, 2}, Size{972, 694, 2}, Size{1024, 700, 2},
-          Size{1272, 934, 2}, Size{1600, 1100, 3}, Size{1920, 1100, 3}}) {
+         {Size{500, 420, 1}, Size{590, 420, 1}, Size{972, 694, 1},
+          Size{700, 500, 2}, Size{888, 694, 2}, Size{972, 694, 2},
+          Size{1024, 700, 2}, Size{1050, 700, 2}, Size{1100, 700, 2},
+          Size{1200, 700, 2}, Size{1272, 934, 2}, Size{1440, 1100, 3},
+          Size{1600, 1100, 3}, Size{1920, 1100, 3}}) {
         game.size(size.width, size.height);
         game.choose(size.choice);
         const std::string name = "game-" + std::to_string(size.choice) + "-" +
                                  std::to_string(size.width);
         report(name.c_str(), game.toolbar, game.speech);
-        capture(game, 80, name);
-    }
-
-    // An automatic bar steps down where it cannot fit, and up again.
-    for (const int width : {1000, 860, 1000}) {
-        game.choose(2, true);
-        game.size(width, 694);
-        report(("game-auto-" + std::to_string(width)).c_str(), game.toolbar,
-               game.speech);
+        grid(capture(game, 80, name), game, game.toolbar, size.choice);
     }
 
     // The enlarged arrow's button answers over its whole width.

@@ -693,12 +693,12 @@ std::uint32_t toolbar_size_setting() {
     return value <= 2 ? value : 0;
 }
 
+} // namespace
+
 int automatic_toolbar_scale() {
     const int scale = (toolbar_dpi() + 48) / 96;
     return scale > 1 ? scale : 1;
 }
-
-} // namespace
 
 bool C1MainFrame::WindowsToolbarPlatform::create_toolbar(
     std::uintptr_t parent_window, std::uint32_t window_style,
@@ -1168,9 +1168,6 @@ void C1MainFrame::ActivateFrame(int show_command) {
     // Not native: the first showing restores a saved maximised window.
     if (!first_activation_done_) {
         first_activation_done_ = true;
-        // The view has read its zoom by now, which an automatic toolbar
-        // follows.
-        RecalcLayout();
         if (show_command != SW_HIDE && show_command != SW_MINIMIZE &&
             show_command != SW_SHOWMINIMIZED &&
             show_command != SW_SHOWMINNOACTIVE && saved_window_maximised()) {
@@ -1742,26 +1739,16 @@ void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
 }
 
 void C1MainFrame::RecalcLayout(BOOL notify) {
-    // Not native: the toolbar's spacing follows the window's width, and its
-    // height is needed for placing the other windows.
+    // Not native: the toolbar's spacing follows the window's width.
     CRect client;
     GetClientRect(&client);
     if (!client.IsRectEmpty()) {
-        const bool automatic = toolbar_size_ == 0;
         main_toolbar_.fit(client.Size(),
-                          automatic ? automatic_multiple()
-                                    : static_cast<int>(toolbar_size_),
-                          automatic, creature_selector_);
+                          toolbar_size_ == 0 ? automatic_toolbar_scale()
+                                             : static_cast<int>(toolbar_size_),
+                          creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
-}
-
-int C1MainFrame::automatic_multiple() {
-    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    const bool world_doubled = document != nullptr &&
-                               document->sdl_view_active() &&
-                               document->world_zoom() == WorldZoom::two;
-    return (std::max)(automatic_toolbar_scale(), world_doubled ? 2 : 1);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {

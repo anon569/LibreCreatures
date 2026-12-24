@@ -306,17 +306,15 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A maximised window is restored maximised.
 - Above 100% display scaling, the toolbar's pictures and buttons are
   enlarged by the whole multiple nearest the display scale (doubled from
-  150%, tripled from 250%), and at least doubled while View > Zoom doubles
-  the world.  Every pixel stays sharp, and the speech box (the combo where
-  words are typed for the hand to say), its arrow and its text grow with
-  the pictures.  CE left the toolbar at its 96 DPI size while the menus and
-  status bar grew.  View > Toolbar size (automatic, normal, double) chooses
-  the size instead.
-- In a window too narrow for the toolbar, the buttons move closer together
-  and the speech box gets shorter; CE cut the last buttons off.  With the
+  150%, tripled from 250%), with every pixel kept sharp, and the speech
+  box (the combo where words are typed for the hand to say), its arrow and
+  its text grow with them.  CE left the toolbar at its 96 DPI size
+  while the menus and status bar grew.  View > Toolbar size (automatic,
+  normal, double) chooses the size instead.
+- In a window too narrow for the toolbar, the speech box gets shorter and
+  the buttons move closer together; CE cut the last buttons off.  With the
   ten standard kits the bar fits from 486 pixels inside the window's frame
-  instead of 636, and at double size from 888 instead of 1260.  In a still
-  narrower window the automatic size takes the next smaller multiple.
+  instead of 636, and at double size from 888 instead of 1260.
 
 ### Kit protocol (in the game)
 
@@ -425,7 +423,8 @@ are fixed.
   drawing.
 - **View menu:** Zoom (1x, 2x, scale world height to window), Maximum
   detail (SPR, S32, @2x S32) and Creature's view size (automatic, normal,
-  double; automatic is as large as an automatic toolbar).
+  double; automatic is the whole multiple nearest the display scale, as
+  the toolbar's is).
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.

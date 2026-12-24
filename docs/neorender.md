@@ -268,9 +268,9 @@ the kit tools' range):
 - **Maximum detail**: SPR, S32 or @2x S32. Drawing takes the best tier at or
   under this; @2x is used only while magnified.
 - **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
-  Automatic is the toolbar's automatic size: the whole multiple nearest the
-  display scale (Double from 150%, 3x from 250%), and at least Double at
-  zoom 2x. It is worked out from the system display DPI, not from the
+  Automatic is the toolbar's automatic size, the whole multiple nearest
+  the display scale (Double from 150%, 3x from 250%). It is worked out
+  from the system display DPI when the setting is read, not from the
   monitor the window is on, and does not change when the window moves to a
   monitor with another scale. An open view changes its size in place, and
   grows away from an edge of the screen it would cross.
