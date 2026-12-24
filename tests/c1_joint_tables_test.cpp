@@ -294,17 +294,19 @@ BuiltBody build(FolderHost& files, const Creature& creature) {
 }
 
 // The outline of a picture without the empty border.  Mirror images have the
-// same outline: of the two ways round it is the one that sorts first.
+// same outline: of the two ways round it is the one that sorts first, or when
+// they are the same, the one the part has when it looks to the right or, for a
+// left limb, is seen from the front.
 struct Outline {
     std::string rows;
     int left = 0;
     int top = 0;
     int width = 0;
     bool mirrored = false;
-    bool symmetrical = false;
 };
 
-Outline outline_of(const std::string& sprite, std::size_t picture) {
+Outline outline_of(const std::string& sprite, std::size_t picture,
+                   bool right_limb) {
     const std::size_t record = 2 + picture * 8;
     const std::size_t pixels =
         static_cast<std::size_t>(word(sprite, record)) |
@@ -339,24 +341,26 @@ Outline outline_of(const std::string& sprite, std::size_t picture) {
         outline.rows += '\n';
         mirror += '\n';
     }
-    outline.symmetrical = mirror == outline.rows;
     outline.mirrored = mirror < outline.rows;
     if (outline.mirrored) {
         outline.rows = mirror;
+    } else if (mirror == outline.rows) {
+        outline.mirrored = picture >= 8 ? (picture == 8) == right_limb
+                                        : picture >= 4;
     }
     return outline;
 }
 
 // The joints measured from the corner of the drawing's outline.
-Joints on_outline(Joints joints, const Outline& outline, bool mirrored) {
+Joints on_outline(Joints joints, const Outline& outline) {
     for (std::array<int, 2>& joint : joints) {
         joint[0] -= outline.left;
         joint[1] -= outline.top;
-        if (mirrored) {
+        if (outline.mirrored) {
             joint[0] = outline.width - 1 - joint[0];
         }
     }
-    if (mirrored && joints.size() == 5) {  // left and right change places
+    if (outline.mirrored && joints.size() == 5) {  // a body: left is right
         std::swap(joints[1], joints[2]);
         std::swap(joints[3], joints[4]);
     }
@@ -397,10 +401,10 @@ public:
                     creature.breed == 0) {
                     continue;
                 }
-                const Outline outline = outline_of(sprite, view);
-                const Joints& joints = built.joints[part][view];
-                const Joints here = on_outline(joints, outline,
-                                               outline.mirrored);
+                const bool right_limb = (part >= 5 && part < 8) || part >= 10;
+                const Outline outline = outline_of(sprite, view, right_limb);
+                const Joints here =
+                    on_outline(built.joints[part][view], outline);
                 // The Forest breed has its ankles elsewhere on the drawings
                 // it shares, on the shin and on the foot alike.
                 const auto [first, is_new] = places_.insert(
@@ -408,12 +412,7 @@ public:
                 if (is_new) {
                     continue;
                 }
-                int apart = distance(first->second, here);
-                if (outline.symmetrical) {
-                    apart = std::min(
-                        apart, distance(first->second,
-                                        on_outline(joints, outline, true)));
-                }
+                const int apart = distance(first->second, here);
                 ++compared;
                 different += apart != 0;
                 largest = std::max(largest, apart);
