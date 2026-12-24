@@ -137,6 +137,15 @@ void enable(CToolBar& bar, CComboBox& box, bool on) {
     box.EnableWindow(on ? TRUE : FALSE);
 }
 
+// One button checked, one pressed and one both.
+void hold(CToolBar& bar, bool on) {
+    CToolBarCtrl& control = bar.GetToolBarCtrl();
+    control.CheckButton(0x8003, on ? TRUE : FALSE);
+    control.PressButton(0x8046, on ? TRUE : FALSE);
+    control.CheckButton(0x9002, on ? TRUE : FALSE);
+    control.PressButton(0x9002, on ? TRUE : FALSE);
+}
+
 class PlainFrame : public CFrameWnd {
 public:
     CToolBar bar;
@@ -297,6 +306,9 @@ int main() {
     report("plain", plain.bar, plain.box);
     type(plain.box, "hello norn");
     const Shot plain_on = capture(plain, 40, "plain-on");
+    hold(plain.bar, true);
+    const Shot plain_held = capture(plain, 40, "plain-held");
+    hold(plain.bar, false);
     enable(plain.bar, plain.box, false);
     const Shot plain_off = capture(plain, 40, "plain-off");
 
@@ -305,6 +317,10 @@ int main() {
     report("game, automatic at 640", game.toolbar, game.speech);
     type(game.speech, "hello norn");
     compare("normal, enabled", plain_on, capture(game, 40, "game-1-on"));
+    hold(game.toolbar, true);
+    compare("normal, checked and pressed", plain_held,
+            capture(game, 40, "game-1-held"));
+    hold(game.toolbar, false);
     enable(game.toolbar, game.speech, false);
     compare("normal, disabled", plain_off, capture(game, 40, "game-1-off"));
     enable(game.toolbar, game.speech, true);
@@ -352,11 +368,9 @@ int main() {
     enable(game.toolbar, game.speech, false);
     capture(game, 80, "game-2-off");
     enable(game.toolbar, game.speech, true);
-    game.toolbar.GetToolBarCtrl().CheckButton(0x8003, TRUE);
-    game.toolbar.GetToolBarCtrl().PressButton(0x8046, TRUE);
-    capture(game, 80, "game-2-checked");
-    game.toolbar.GetToolBarCtrl().CheckButton(0x8003, FALSE);
-    game.toolbar.GetToolBarCtrl().PressButton(0x8046, FALSE);
+    hold(game.toolbar, true);
+    capture(game, 80, "game-2-held");
+    hold(game.toolbar, false);
 
     // Back at the original size everything is as it was.
     game.size(640, 420);

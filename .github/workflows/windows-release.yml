@@ -33,7 +33,7 @@ jobs:
   # The full four-way matrix: each of {main, neorender} x {x86, x64},
   # packaged and uploaded. Only for a release tag or a manual run.
   build-matrix:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
