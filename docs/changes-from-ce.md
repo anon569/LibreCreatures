@@ -304,13 +304,15 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - One copy of the game per world: a world already open in another copy is
   refused with the reason, instead of the two saving over each other.
 - A maximised window is restored maximised.
-- Above 100% display scaling, the toolbar's pictures and buttons are
-  enlarged by the whole multiple nearest the display scale (doubled from
-  150%, tripled from 250%), with every pixel kept sharp, and the speech
-  box (the combo where words are typed for the hand to say) and its text
-  grow with them.  CE left the toolbar at its 96 DPI size
-  while the menus and status bar grew.  View > Toolbar size (automatic,
-  normal, double) chooses the size instead; it applies from the next start.
+- The toolbar follows the window's width.  CE kept it at its 96 DPI size:
+  small in a large window or on a scaled display, and cut off in a narrow
+  one.  Its pictures are enlarged by whole multiples only (the one nearest
+  the width, if the bar fits with it), so every pixel stays a sharp square
+  of the same size, and the room between the buttons and the speech box
+  (the combo where words are typed for the hand to say) make up the
+  difference.  The speech box, its arrow and its text grow with the
+  pictures.  View > Toolbar size (automatic, normal, double) can fix the
+  size instead.
 
 ### Kit protocol (in the game)
 
