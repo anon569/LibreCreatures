@@ -39,16 +39,16 @@ void original_layout() {
 
 void window_multiples() {
     struct Case {
-        int width;
+        int size;
         int multiple;
     };
-    // The bar needs 912 pixels at double size and 1350 at triple; between
+    // The bar needs 900 pixels at double size and 1332 at triple; between
     // two multiples that fit, the one nearer the window's width is taken.
-    for (const Case& c : {Case{300, 1}, Case{911, 1}, Case{912, 2},
+    for (const Case& c : {Case{300, 1}, Case{899, 1}, Case{900, 2},
                           Case{940, 2}, Case{1248, 2}, Case{1500, 2},
                           Case{1528, 2}, Case{1529, 3}, Case{1908, 3},
                           Case{2161, 3}, Case{2162, 4}, Case{3828, 6}}) {
-        const auto layout = ui::lay_out_toolbar(kTenKits, c.width, kTall, 0);
+        const auto layout = ui::lay_out_toolbar(kTenKits, c.size, kTall, 0);
         assert(layout.multiple == c.multiple);
         assert(layout.button_height == 22 * c.multiple);
     }
@@ -56,12 +56,13 @@ void window_multiples() {
     assert(ui::lay_out_toolbar(kNoKits, 560, kTall, 0).multiple == 2);
     assert(ui::lay_out_toolbar(kTwentyKits, 1200, kTall, 0).multiple == 1);
 
-    // The buttons take at most a tenth of the window's height.
-    assert(ui::lay_out_toolbar(kTenKits, 1908, 660, 0).multiple == 3);
-    assert(ui::lay_out_toolbar(kTenKits, 1908, 659, 0).multiple == 2);
-    assert(ui::lay_out_toolbar(kTenKits, 1908, 440, 0).multiple == 2);
-    assert(ui::lay_out_toolbar(kTenKits, 1908, 439, 0).multiple == 1);
-    assert(ui::lay_out_toolbar(kTenKits, 1908, 0, 0).multiple == 1);
+    // The height counts as well: the multiple nearest height / 480.
+    for (const Case& c : {Case{0, 1}, Case{480, 1}, Case{678, 1}, Case{679, 2},
+                          Case{960, 2}, Case{1175, 2}, Case{1176, 3},
+                          Case{1662, 3}, Case{1663, 4}, Case{2060, 4}}) {
+        assert(ui::lay_out_toolbar(kTenKits, 3828, c.size, 0).multiple ==
+               c.multiple);
+    }
     // A size the player chose is not limited.
     assert(ui::lay_out_toolbar(kTenKits, 1908, 100, 2).multiple == 2);
     assert(ui::lay_out_toolbar(kTenKits, 500, 100, 2).multiple == 2);
@@ -78,7 +79,7 @@ void every_width() {
                 assert(layout.button_height == 22 * k);
                 assert(layout.button_width >= 18 * k + 2 &&
                        layout.button_width <= 23 * k);
-                assert(layout.separator_width >= 4 * k &&
+                assert(layout.separator_width >= 3 * k &&
                        layout.separator_width <= 10 * k);
                 assert(layout.box_width >= 90 * k &&
                        layout.box_width <= 150 * k);
@@ -86,7 +87,7 @@ void every_width() {
 
                 const int used = total(layout, items);
                 const int compact =
-                    items.buttons * (18 * k + 2) + items.separators * 4 * k + 90 * k;
+                    items.buttons * (18 * k + 2) + items.separators * 3 * k + 90 * k;
                 const int natural =
                     items.buttons * 23 * k + items.separators * 10 * k + 150 * k;
                 if (width <= compact) {
@@ -103,7 +104,7 @@ void every_width() {
         }
     }
     // The double bar of a 952 pixel window.
-    const auto layout = ui::lay_out_toolbar(kTenKits, 940, 664, 0);
+    const auto layout = ui::lay_out_toolbar(kTenKits, 940, 694, 0);
     assert(layout.multiple == 2);
     assert(layout.button_width == 38);
     assert(total(layout, kTenKits) == 940);

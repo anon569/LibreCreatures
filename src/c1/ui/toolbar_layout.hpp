@@ -31,9 +31,9 @@ bool operator==(const ToolbarLayout& a, const ToolbarLayout& b);
 // bar would not fit, all in the same proportion.  A window wider than the
 // bar leaves the rest empty, as the original does.
 //
-// `multiple` is the size asked for, or 0 for the one that suits the window:
-// the multiple nearest the window's width, if the bar fits with it and takes
-// no more than a tenth of `height`, the height of the window.
+// `multiple` is the size asked for, or 0 for the one that suits a window of
+// this width and `height`: the bar is to the window what the original's was
+// to a 640 x 480 screen, as nearly as a whole multiple allows, if it fits.
 ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int height,
                               int multiple);
 

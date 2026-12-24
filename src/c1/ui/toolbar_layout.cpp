@@ -16,6 +16,9 @@ constexpr std::uint32_t kWhite = 0xffffff;
 // at least.
 constexpr int kPicturePadding = 2;
 
+// The height of the 640 x 480 screen the original's bar was made for.
+constexpr int kOriginalScreenHeight = 480;
+
 ToolbarLayout natural_layout(int multiple) {
     const ToolbarLayout original;
     return {multiple, original.button_width * multiple,
@@ -25,13 +28,13 @@ ToolbarLayout natural_layout(int multiple) {
 }
 
 // As narrow as the bar gets: the pictures keep one picture pixel on each
-// side, a separator is still wider than that, and the box shows about ten
-// letters.
+// side, a separator's line one on each side of it, and the box shows about
+// ten letters.
 ToolbarLayout compact_layout(int multiple) {
     ToolbarLayout layout = natural_layout(multiple);
     layout.button_width =
         (kToolbarPictureWidth + 2) * multiple + kPicturePadding;
-    layout.separator_width = 4 * multiple;
+    layout.separator_width = 3 * multiple;
     layout.box_width = 90 * multiple;
     return layout;
 }
@@ -42,15 +45,17 @@ int total_width(const ToolbarLayout& layout, ToolbarItems items) {
 }
 
 int multiple_for_window(ToolbarItems items, int width, int height) {
-    const std::int64_t natural = total_width(natural_layout(1), items);
-    const std::int64_t available = width;
-    int multiple = 1;
-    // k is nearer the window's width than k - 1 once the width passes their
+    // k is nearer to size / original than k - 1 is, once that passes their
     // geometric mean.
-    for (int k = 2;
-         total_width(compact_layout(k), items) <= width &&
-         natural_layout(k).button_height * 10 <= height &&
-         natural * natural * k * (k - 1) <= available * available;
+    const auto nearer = [](std::int64_t k, std::int64_t size,
+                           std::int64_t original) {
+        return original * original * k * (k - 1) <= size * size;
+    };
+    const int natural = total_width(natural_layout(1), items);
+    int multiple = 1;
+    for (int k = 2; total_width(compact_layout(k), items) <= width &&
+                    nearer(k, width, natural) &&
+                    nearer(k, height, kOriginalScreenHeight);
          ++k) {
         multiple = k;
     }

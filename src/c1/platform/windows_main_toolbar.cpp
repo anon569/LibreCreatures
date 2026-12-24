@@ -252,24 +252,27 @@ void C1SpeechBox::OnPaint() {
     // The system draws the box at the original size; enlarging that keeps
     // every pixel of it as large as a picture's.
     const CSize size(client.Width() / multiple_, client.Height() / multiple_);
+    const bool enabled = IsWindowEnabled() != FALSE;
+    const COLORREF field =
+        ::GetSysColor(enabled ? COLOR_WINDOW : COLOR_BTNFACE);
     CDC memory;
     CBitmap bitmap;
     if (size.cx <= 0 || size.cy <= 0 ||
         memory.CreateCompatibleDC(&dc) == FALSE ||
         bitmap.CreateCompatibleBitmap(&dc, size.cx, size.cy) == FALSE) {
-        dc.FillSolidRect(&client, ::GetSysColor(COLOR_WINDOW));
+        dc.FillSolidRect(&client, field);
         return;
     }
     CBitmap* const old_bitmap = memory.SelectObject(&bitmap);
     CRect box(CPoint(0, 0), size);
     memory.DrawEdge(&box, EDGE_SUNKEN, BF_RECT);
     box.DeflateRect(kFrame, kFrame);
-    memory.FillSolidRect(&box, ::GetSysColor(COLOR_WINDOW));
+    memory.FillSolidRect(&box, field);
     box.left = box.right - kArrowButton;
     memory.DrawFrameControl(&box, DFC_SCROLL,
                             DFCS_SCROLLCOMBOBOX |
                                 (pressed ? DFCS_PUSHED : 0u) |
-                                (IsWindowEnabled() ? 0u : DFCS_INACTIVE));
+                                (enabled ? 0u : DFCS_INACTIVE));
     dc.SetStretchBltMode(COLORONCOLOR);
     dc.StretchBlt(0, 0, size.cx * multiple_, size.cy * multiple_, &memory, 0,
                   0, size.cx, size.cy, SRCCOPY);
