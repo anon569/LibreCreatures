@@ -124,6 +124,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   The tables are corrected in memory when a body is built, at birth and at
   each new life stage; the files are not changed, and other breeds and
   edited tables or pictures are left as they are.  (row 116)
+- The old male Banana Norn looks where it turns its head.  Its file has the
+  head's four pictures to the left in reverse order, so it looked up when it
+  should look down, and down when it should look up.  (row 117)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

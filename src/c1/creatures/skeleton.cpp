@@ -1,4 +1,5 @@
 #include "skeleton.hpp"
+#include "head_pictures.hpp"
 #include "joint_tables.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
@@ -1572,6 +1573,17 @@ void Skeleton::recompute_body_part_layout() {
         }
     }
 
+    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
+    // LibreCreatures deviation (row 117): one shipped head has its views to
+    // the left in reverse order (head_pictures), so that norn looked up when
+    // it should look down, and down when it should look up.
+    if (LC_FIX(117) && head != nullptr) {
+        head->attachment_frame_index =
+            head_picture_of_view(*head, head->attachment_frame_index);
+        head->set_image_index(static_cast<std::uint8_t>(
+            head->image_index_base() + head->attachment_frame_index));
+    }
+
     const BodyLimbChain down_leg =
         down_foot == DownFoot::left ? BodyLimbChain::left_leg
                                     : BodyLimbChain::right_leg;
@@ -1641,7 +1653,6 @@ void Skeleton::recompute_body_part_layout() {
 
     // Native 0043b8ca..0043b8d9 selects the expression-only offset when
     // eyes are open (CMOVNZ); only closed eyes use the additional 13 frames.
-    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
     if (head != nullptr) {
         std::uint8_t head_frame_offset = 0;
         if (drive_threshold_state != 0 &&
