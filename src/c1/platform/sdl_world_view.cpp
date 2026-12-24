@@ -24,11 +24,17 @@ bool ensure_sdl_video() {
     }
     attempted = true;
     // SDL is a guest in an MFC window: MFC runs the message loop, owns the
-    // mouse capture, the menus and Alt+F4.  SDL only draws.
+    // mouse capture, the menus and Alt+F4.  SDL only draws.  Unless told
+    // otherwise it also keeps the display awake and the screen saver off.
     SDL_SetHint(SDL_HINT_WINDOWS_ENABLE_MESSAGELOOP, "0");
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
     SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0");
+    SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
     ready = SDL_Init(SDL_INIT_VIDEO);
+    // SDL makes every window it knows a drop target while these are enabled,
+    // so a file dropped on the view went to SDL and not to the main frame.
+    SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, false);
+    SDL_SetEventEnabled(SDL_EVENT_DROP_TEXT, false);
     return ready;
 }
 
@@ -56,26 +62,41 @@ int wrapped_screen_x(int world_x, int width, const world::WorldRect& view) {
     return x;
 }
 
-// The window property that holds SDL's procedure for the cursor hook.
+// The window properties that hold SDL's window procedure and the one the
+// window had before SDL wrapped it.
 constexpr char kSdlWindowProcProperty[] = "LibreCreatures.SdlWindowProc";
+constexpr char kMfcWindowProcProperty[] = "LibreCreatures.MfcWindowProc";
 
-// SDL's own procedure answers WM_SETCURSOR over the client area with SDL's
-// cursor, the system arrow, so the Windows pointer showed through the hand
-// each time Windows asked.  The window class's cursor is what Windows would
-// have used: blank for the world view (resource 132, as in the original),
-// the arrow for the eye view.
-LRESULT CALLBACK class_cursor_window_proc(HWND window, UINT message,
-                                          WPARAM w_param, LPARAM l_param) {
-    const auto sdl_proc = reinterpret_cast<WNDPROC>(
-        ::GetPropA(window, kSdlWindowProcProperty));
-    if (message == WM_SETCURSOR && LOWORD(l_param) == HTCLIENT) {
-        ::SetCursor(reinterpret_cast<HCURSOR>(
-            ::GetClassLongPtrA(window, GCLP_HCURSOR)));
-        return TRUE;
+// What SDL has to see to draw: that the window is shown, its size, the
+// display it is on, and what is to be painted.
+bool sdl_needs_message(UINT message) {
+    switch (message) {
+    case WM_SHOWWINDOW:
+    case WM_WINDOWPOSCHANGING:
+    case WM_WINDOWPOSCHANGED:
+    case WM_DISPLAYCHANGE:
+    case WM_PAINT:
+    case WM_ERASEBKGND:
+        return true;
+    default:
+        return false;
     }
-    return sdl_proc == nullptr
+}
+
+// SDL's own procedure passes most messages on to MFC's, but not all, and acts
+// on some first.  It drops SC_KEYMENU, so Alt and a letter opened no menu;
+// it sets its own cursor, the system arrow, when the mouse comes in and at
+// WM_SETCURSOR, so the Windows pointer showed through the hand; it turns off
+// press and hold, the right click of a touch screen.  So SDL gets only what
+// it needs to draw, and everything else goes straight to MFC.
+LRESULT CALLBACK guest_window_proc(HWND window, UINT message, WPARAM w_param,
+                                   LPARAM l_param) {
+    const auto procedure = reinterpret_cast<WNDPROC>(::GetPropA(
+        window, sdl_needs_message(message) ? kSdlWindowProcProperty
+                                           : kMfcWindowProcProperty));
+    return procedure == nullptr
                ? ::DefWindowProcA(window, message, w_param, l_param)
-               : ::CallWindowProcA(sdl_proc, window, message, w_param,
+               : ::CallWindowProcA(procedure, window, message, w_param,
                                    l_param);
 }
 
@@ -86,6 +107,8 @@ std::unique_ptr<SdlWorldView> SdlWorldView::create(void* window,
     if (window == nullptr || !ensure_sdl_video()) {
         return nullptr;
     }
+    HWND hwnd = static_cast<HWND>(window);
+    const LONG_PTR mfc_proc = ::GetWindowLongPtrA(hwnd, GWLP_WNDPROC);
     const SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetPointerProperty(properties,
                            SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, window);
@@ -94,6 +117,9 @@ std::unique_ptr<SdlWorldView> SdlWorldView::create(void* window,
     if (sdl_window == nullptr) {
         return nullptr;
     }
+    // SDL asks for WM_TOUCH, and Windows then makes no mouse messages of a
+    // touch.  The game knows only the mouse.
+    ::UnregisterTouchWindow(hwnd);
     SDL_Renderer* renderer = SDL_CreateRenderer(
         sdl_window, driver.empty() ? nullptr : driver.c_str());
     if (renderer == nullptr) {
@@ -101,25 +127,30 @@ std::unique_ptr<SdlWorldView> SdlWorldView::create(void* window,
         return nullptr;
     }
     std::unique_ptr<SdlWorldView> view(new SdlWorldView(sdl_window, renderer));
-    view->hook_cursor(window);
+    view->hook_messages(window, mfc_proc);
     return view;
 }
 
-void SdlWorldView::hook_cursor(void* window) {
+void SdlWorldView::hook_messages(void* window, std::intptr_t mfc_proc) {
     HWND hwnd = static_cast<HWND>(window);
     const LONG_PTR sdl_proc = ::GetWindowLongPtrA(hwnd, GWLP_WNDPROC);
-    if (sdl_proc == 0 ||
-        !::SetPropA(hwnd, kSdlWindowProcProperty,
-                    reinterpret_cast<HANDLE>(sdl_proc))) {
+    if (sdl_proc == 0 || mfc_proc == 0) {
+        return;
+    }
+    if (!::SetPropA(hwnd, kSdlWindowProcProperty,
+                    reinterpret_cast<HANDLE>(sdl_proc)) ||
+        !::SetPropA(hwnd, kMfcWindowProcProperty,
+                    reinterpret_cast<HANDLE>(mfc_proc))) {
+        ::RemovePropA(hwnd, kSdlWindowProcProperty);
         return;
     }
     ::SetWindowLongPtrA(hwnd, GWLP_WNDPROC,
-                        reinterpret_cast<LONG_PTR>(&class_cursor_window_proc));
+                        reinterpret_cast<LONG_PTR>(&guest_window_proc));
     hooked_window_ = window;
     sdl_window_proc_ = sdl_proc;
 }
 
-void SdlWorldView::unhook_cursor() {
+void SdlWorldView::unhook_messages() {
     if (hooked_window_ == nullptr) {
         return;
     }
@@ -127,10 +158,11 @@ void SdlWorldView::unhook_cursor() {
     // SDL puts MFC's procedure back when it lets go of the window, so its
     // own must be back in place first.
     if (::GetWindowLongPtrA(hwnd, GWLP_WNDPROC) ==
-        reinterpret_cast<LONG_PTR>(&class_cursor_window_proc)) {
+        reinterpret_cast<LONG_PTR>(&guest_window_proc)) {
         ::SetWindowLongPtrA(hwnd, GWLP_WNDPROC, sdl_window_proc_);
     }
     ::RemovePropA(hwnd, kSdlWindowProcProperty);
+    ::RemovePropA(hwnd, kMfcWindowProcProperty);
     hooked_window_ = nullptr;
 }
 
@@ -138,7 +170,7 @@ SdlWorldView::SdlWorldView(SDL_Window* window, SDL_Renderer* renderer)
     : window_(window), renderer_(renderer) {}
 
 SdlWorldView::~SdlWorldView() {
-    unhook_cursor();
+    unhook_messages();
     clear_textures();
     if (composed_ != nullptr) {
         SDL_DestroyTexture(composed_);
