@@ -169,6 +169,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A syntax error is written to the debug log and the script carries on.
   CE showed a modal "OK / Cancel" box from inside the running script, and
   Cancel on a script a kit had sent ended the game.  (row 65)
+- A script goes on after `scrx`, so removing a COB takes out all of its
+  scripts and objects.  CE stopped a kit's script at the first `scrx`.
+  (row 112)
 - `dde: died` also writes the time of death to `Funeral Kit Deaths` in the
   world folder, for the Funeral Kit.
 
@@ -319,6 +322,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A brain report is not limited by the kit's buffer.  CE wrote past it
   with more than about 1,365 active neurons.  (row 63)
 - A slow kit command no longer reads freed memory.  (row 34)
+- Under Wine, the Injector waits as long as the question about replacing a
+  script is open.  CE gave up after 30 s and left the COB half installed.
+  (row 113)
 - Under Wine, a kit that crashes or is killed has its slot closed, and the
   game no longer waits on it.  (row 64)
 - A snapshot (`dde: pict`, the Owner's Kit photograph) copies the right
