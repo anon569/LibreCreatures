@@ -145,7 +145,8 @@ void C1MainFrame::update_document_world() {
         document->recover_world_update_after_boundary_failure(
             std::runtime_error("unknown world-update exception"));
     }
-    refresh_event_bar_status(*document);
+    // Not native: the panes follow every world update.
+    update_event_bar_status(*document);
 }
 
 // --- MainFrameActivationPlatform, folded onto the frame -------------------
@@ -1089,6 +1090,13 @@ void C1MainFrame::refresh_event_bar_status(C1WindowsDocument& document) {
     C1EventBarStatusAdapter status(event_bar_, document);
     C1EventBarObjectAdapter objects(event_bar_, document);
     event_bar_.refresh_object_display_panes(status, objects);
+}
+
+// The same panes without the redraw: hardly any world update changes one.
+void C1MainFrame::update_event_bar_status(C1WindowsDocument& document) {
+    C1EventBarStatusAdapter status(event_bar_, document);
+    C1EventBarObjectAdapter objects(event_bar_, document);
+    event_bar_.update_object_display_panes(status, objects);
 }
 
 void C1MainFrame::add_event_bar_object(

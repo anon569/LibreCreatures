@@ -202,6 +202,13 @@ void EventBar::remove_object(objects::Object* object,
 void EventBar::refresh_object_display_panes(
     EventBarStatusApi& status,
     const EventBarObjectPolicyApi& policy) const {
+    update_object_display_panes(status, policy);
+    status.invalidate_status_bar();
+}
+
+void EventBar::update_object_display_panes(
+    EventBarStatusApi& status,
+    const EventBarObjectPolicyApi& policy) const {
     std::uint32_t pane_index = 10;
     for (std::size_t object_index = 0; object_index < displayed_count_;
          ++object_index, --pane_index) {
@@ -234,7 +241,6 @@ void EventBar::refresh_object_display_panes(
 
     status.set_pane_disabled(0x0b, !status.selected_creature_exists());
     update_status_panes(status);
-    status.invalidate_status_bar();
 }
 
 namespace {

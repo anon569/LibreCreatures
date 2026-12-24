@@ -192,6 +192,8 @@ public:
 
     void refresh_object_display_panes(creatures1::ui::EventBarStatusApi& status, const creatures1::ui::EventBarObjectPolicyApi& policy);
 
+    void update_object_display_panes(creatures1::ui::EventBarStatusApi& status, const creatures1::ui::EventBarObjectPolicyApi& policy);
+
     void add_object(creatures1::objects::Object* object, creatures1::ui::EventBarObjectPolicyApi& policy);
 
     void remove_object(creatures1::objects::Object* object, bool record_auxiliary_state, creatures1::ui::EventBarObjectPolicyApi& policy);
@@ -274,6 +276,7 @@ public:
     bool create();
 
     void refresh_event_bar_status(C1WindowsDocument& document);
+    void update_event_bar_status(C1WindowsDocument& document);
     void bind_event_bar_document(C1WindowsDocument* document);
     void remove_event_bar_object(C1WindowsDocument& document,
                                  creatures1::objects::Object& object,

@@ -8,9 +8,16 @@
 // edges that CStatusBar sends with SB_SETPARTS, a hidden pane gives its room
 // back to the first pane, and panes that would end past the window are pulled
 // back inside it.
+//
+// A refresh (CEventBar::RefreshObjectDisplayPanes @ 004166c0) sets all the
+// panes and then redraws the bar.  After a world update the panes are set in
+// the same way, but the bar is not redrawn.
 
 #include "ui/event_bar.hpp"
 
+#include "objects/object.hpp"
+
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <map>
@@ -37,12 +44,14 @@ public:
         case 0xef19: return "Score: 00000";
         case 0xef1a: return "Life Force: 100%";
         case 0xef1b: return "DEATH";
+        case 0xef1c: return "BIRTH";
+        case 0xef1d: return "EGG";
         default: return "?";
         }
     }
     std::string object_pane_text(const creatures1::objects::Object&,
-                                 std::uint32_t) const override {
-        return {};
+                                 std::uint32_t id) const override {
+        return load_string(id);
     }
     ui::StatusBarTextMetrics measure_text(std::string_view value) const override {
         return {static_cast<std::int32_t>(value.size()) * 7};
@@ -55,8 +64,10 @@ public:
         calls.push_back("width " + std::to_string(pane));
         width[pane] = value;
     }
-    void set_pane_disabled(std::uint32_t, bool) override {}
-    void invalidate_status_bar() override {}
+    void set_pane_disabled(std::uint32_t pane, bool value) override {
+        calls.push_back((value ? "hide " : "show ") + std::to_string(pane));
+    }
+    void invalidate_status_bar() override { calls.push_back("redraw"); }
     bool selected_creature_exists() const override { return creature; }
     bool selected_creature_is_dead() const override { return dead; }
     std::uint8_t selected_creature_glycogen() const override { return glycogen; }
@@ -128,6 +139,78 @@ void test_dead_creature() {
         assert(status.text[0x0b] == "Life Force: 0%");
         assert(status.width[0x0b] == 14 * 7);
     }
+}
+
+// The event list's objects, as far as their panes need them.
+class Objects final : public ui::EventBarObjectPolicyApi {
+public:
+    std::vector<const creatures1::objects::Object*> creatures, dead;
+    int refreshes = 0;
+
+    bool is_creature(const creatures1::objects::Object& object) const override {
+        return std::find(creatures.begin(), creatures.end(), &object) != creatures.end();
+    }
+    bool creature_is_dead(const creatures1::objects::Object& object) const override {
+        return std::find(dead.begin(), dead.end(), &object) != dead.end();
+    }
+    std::uint32_t genome_filename_id(const creatures1::objects::Object&) const override { return 0; }
+    std::size_t funeral_state_word_count() const override { return 0; }
+    void append_funeral_state_word(std::uint32_t) override {}
+    void flush_funeral_kit_state() override {}
+    void set_manual_viewport_navigation() override {}
+    void refresh_display_panes() override { ++refreshes; }
+};
+
+// A refresh redraws the bar once, after the panes.  The update that follows a
+// world step sets the same panes to the same values and does not redraw it.
+void test_only_a_refresh_redraws() {
+    creatures1::objects::Object egg, norn, body;
+    Objects objects;
+    objects.creatures = {&norn, &body};
+    objects.dead = {&body};
+    ui::EventBar bar;
+
+    for (const bool creature : {false, true}) {
+        for (creatures1::objects::Object* added : {static_cast<creatures1::objects::Object*>(nullptr),
+                                                   &egg, &norn, &body}) {
+            const int before = objects.refreshes;
+            bar.add_object(added, objects);
+            assert(objects.refreshes == before + (added != nullptr));
+
+            Status refreshed, updated;
+            for (Status* status : {&refreshed, &updated}) {
+                status->creature = creature;
+                status->glycogen = 200;
+                status->score = {1, 2};
+                status->ticks = 4321;
+            }
+            bar.refresh_object_display_panes(refreshed, objects);
+            bar.update_object_display_panes(updated, objects);
+
+            assert(std::count(refreshed.calls.begin(), refreshed.calls.end(), "redraw") == 1);
+            assert(refreshed.calls.back() == "redraw");
+            refreshed.calls.pop_back();
+            assert(updated.calls == refreshed.calls);
+            assert(updated.text == refreshed.text && updated.width == refreshed.width);
+        }
+    }
+
+    // The first event stands in pane 10, the next to its left; the other
+    // event panes are hidden, and pane 11 needs a selected creature.
+    Status status;
+    bar.update_object_display_panes(status, objects);
+    assert((status.calls ==
+            std::vector<std::string>{"text 10", "width 10", "show 10", "text 9", "width 9",
+                                     "show 9", "text 8", "width 8", "show 8", "hide 7", "hide 6",
+                                     "hide 5", "hide 4", "hide 3", "hide 2", "hide 1", "hide 11",
+                                     "width 12", "text 12", "width 13", "text 13"}));
+    assert(status.text[10] == "EGG" && status.text[9] == "BIRTH" && status.text[8] == "DEATH");
+
+    // Nor do the life force, the score and the clock on their own.
+    Status panes;
+    panes.creature = true;
+    bar.update_status_panes(panes);
+    assert(std::count(panes.calls.begin(), panes.calls.end(), "redraw") == 0);
 }
 
 class Window final : public ui::EventBarWindowApi {
@@ -248,6 +331,7 @@ int main() {
     test_clock();
     test_panes();
     test_dead_creature();
+    test_only_a_refresh_redraws();
     test_hidden_panes_take_no_room();
     test_panes_stay_inside_the_window();
     test_other_messages_pass_through();
