@@ -214,19 +214,34 @@ inline bool installed_script(const std::string& script, InstalledScript& out) {
            caos_integer(tokens[3], out.classifier.species) && caos_integer(tokens[4], out.event);
 }
 
+// Where the game files a script: `scrp` and `scrx` build one key, family <<
+// 24 | genus << 16 | species << 8 | event, from the full numbers (0x0041fdfc
+// and 0x00420a1d in Creatures.exe), so a number above 255 spills into the
+// field before it: 2 6 283 1 is the script of 2 7 27 1.
+inline InstalledScript filed_script(std::uint32_t family, std::uint32_t genus,
+                                    std::uint32_t species, std::uint32_t event) {
+    const std::uint32_t key = family << 24 | genus << 16 | species << 8 | event;
+    InstalledScript filed;
+    filed.classifier = {static_cast<int>(key >> 24), static_cast<int>(key >> 16 & 0xffu),
+                        static_cast<int>(key >> 8 & 0xffu)};
+    filed.event = static_cast<int>(key & 0xffu);
+    return filed;
+}
+
 // A `scrp`/`scrx` header as the game itself reads it (ParseRValue
 // @ 0x0041a9d0 in Creatures.exe): four numbers, each starting at the
 // character after the previous one's separator, so an extra space is read
-// as a digit (' ' - '0' is -16), and each number kept as a byte.  The 1996
-// Coconuts COB has `scrp 2 13 10  5`, which the game installs as event 101.
+// as a digit (' ' - '0' is -16).  The 1996 Coconuts COB has
+// `scrp 2 13 10  5`, which the game reads as event -155 and, with the key
+// above, files under 255 255 255 101.
 // False when the script is not such a header or a number is a variable.
 inline bool original_script_classifier(const std::string& script, InstalledScript& out) {
     if (script.size() < 5 || (script.compare(0, 4, "scrp") != 0 && script.compare(0, 4, "scrx") != 0)) {
         return false;
     }
     std::size_t at = 5;  // the command's four characters and its separator
-    int values[4] = {};
-    for (int& value : values) {
+    std::uint32_t values[4] = {};
+    for (std::uint32_t& value : values) {
         if (at >= script.size() || script[at] >= ':') return false;  // a variable
         std::uint32_t number = 0;
         if (script[at] == '-') {
@@ -245,47 +260,58 @@ inline bool original_script_classifier(const std::string& script, InstalledScrip
                 number = number * 10u + static_cast<std::uint32_t>(digit - '0');
             }
         }
-        value = static_cast<int>(number & 0xffu);
+        value = number;
     }
-    out.classifier = {values[0], values[1], values[2]};
-    out.event = values[3];
+    out = filed_script(values[0], values[1], values[2], values[3]);
     return true;
 }
 
 // Fix (Injector bug 2): a `scrp`/`scrx` header with extra spaces between
 // its numbers (or after the command) is sent with single spaces, so the
 // script goes where its author meant.  The original sent it as written,
-// and the game read the extra space as part of a number.  Everything after
-// the header is left alone.
+// and the game read the extra space as part of a number.  One separator
+// stays after the event number, a space if the author wrote no comma: the
+// game skips one character there and reads the first command after it.
+// Everything after the header is left alone.
 inline std::string tidy_script_header(const std::string& script) {
     if (script.size() < 5 || (script.compare(0, 4, "scrp") != 0 && script.compare(0, 4, "scrx") != 0)) {
         return script;
     }
+    const auto blank = [&script](std::size_t i) {
+        return script[i] == ' ' || script[i] == '\t' || script[i] == '\r' || script[i] == '\n';
+    };
     std::string header = script.substr(0, 4);
     std::size_t at = 4;
     for (int number = 0; number < 4; ++number) {
-        while (at < script.size() && (script[at] == ' ' || script[at] == '\t')) ++at;
+        while (at < script.size() && blank(at)) ++at;
         const std::size_t start = at;
-        while (at < script.size() && script[at] != ' ' && script[at] != '\t' && script[at] != ',') ++at;
+        while (at < script.size() && !blank(at) && script[at] != ',') ++at;
         if (start == at) return script;  // not four numbers: leave it as written
         header += ' ';
         header += script.substr(start, at - start);
     }
-    while (at < script.size() && (script[at] == ' ' || script[at] == '\t')) ++at;
+    while (at < script.size() && blank(at)) ++at;
+    if (at < script.size() && script[at] != ',') header += ' ';
     return header + script.substr(at);
 }
 
 // The scripts a COB installed in a world where its headers were read as
 // written (by the original Injector, or before the fix above): those whose
-// event or classifier differs from what the author meant.  Removing the COB
-// removes these too.
+// event or classifier differs from where the game files the header the author
+// meant.  Removing the COB removes these too.
 inline std::vector<InstalledScript> misfiled_scripts(const Cob& cob) {
     std::vector<InstalledScript> found;
     for (const std::string& install : cob.install_scripts) {
         InstalledScript meant;
         InstalledScript original;
-        if (installed_script(install, meant) && original_script_classifier(install, original) &&
-            (!(meant.classifier == original.classifier) || meant.event != original.event)) {
+        if (!installed_script(install, meant) || !original_script_classifier(install, original)) {
+            continue;
+        }
+        meant = filed_script(static_cast<std::uint32_t>(meant.classifier.family),
+                             static_cast<std::uint32_t>(meant.classifier.genus),
+                             static_cast<std::uint32_t>(meant.classifier.species),
+                             static_cast<std::uint32_t>(meant.event));
+        if (!(meant.classifier == original.classifier) || meant.event != original.event) {
             found.push_back(original);
         }
     }
