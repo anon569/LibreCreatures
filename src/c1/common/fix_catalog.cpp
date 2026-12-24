@@ -102,9 +102,9 @@ const FixCatalogEntry kFixCatalog[] = {
     {109, "hand keeps a creature its vehicle lets out", "The hand and the interface", FixTier::locked},
     {110, "moving vehicle redraws all that goes along", "World, objects and vehicles", FixTier::locked},
     {111, "hand lets go of what a script takes", "The hand and the interface", FixTier::locked},
-    {116, "norns' heads and limbs joined where they belong", "Creatures", FixTier::default_on},
-    {117, "the old Banana norn looks where it turns its head", "Creatures", FixTier::default_on},
-    {118, "a norn's head stays in place when it blinks", "Creatures", FixTier::default_on},
+    {116, "creatures' heads and limbs joined where they belong", "Creatures", FixTier::default_on},
+    {117, "misplaced pictures of three creatures shown in the right view", "Creatures", FixTier::default_on},
+    {118, "a head stays in place when the eyes shut or the face changes", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
