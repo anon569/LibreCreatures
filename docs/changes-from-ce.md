@@ -423,7 +423,7 @@ are fixed.
   drawing.
 - **View menu:** Zoom (1x, 2x, scale world height to window), Maximum
   detail (SPR, S32, @2x S32) and Creature's view size (automatic, normal,
-  double; automatic is double from 150% display scaling).
+  double; automatic grows with the window, as the toolbar does).
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.

@@ -2,5 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Montrer la barre d'outils à sa taille d'origine\nBarre d'outils normale"
     32961 "Montrer la barre d'outils au double de sa taille\nBarre d'outils double"
-    32962 "Afficher la vue de la créature deux fois plus grande quand l'affichage est mis à l'échelle à 150 % ou plus\nTaille automatique"
+    32962 "Adapter la vue de la créature à la taille de la fenêtre du jeu ; elle grandit par multiples entiers\nTaille automatique"
 END

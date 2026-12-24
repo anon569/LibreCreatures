@@ -1728,6 +1728,16 @@ void C1MainFrame::RecalcLayout(BOOL notify) {
         main_toolbar_.fit(client.Size(), creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
+    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
+    if (document != nullptr && !client.IsRectEmpty()) {
+        document->update_eye_view_zoom();
+    }
+}
+
+int C1MainFrame::automatic_multiple() const {
+    CRect client;
+    GetClientRect(&client);
+    return main_toolbar_.automatic_multiple(client.Size());
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {
