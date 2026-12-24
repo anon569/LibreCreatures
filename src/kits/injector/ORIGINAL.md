@@ -75,6 +75,11 @@ from its own scripts (BuildCobInjectionScript @ 0x0040a4c0): kill every
 object it makes and `scrx` every script it installs. For the Albian Carrot
 Beetle that is the same commands as its own `.rcb`.
 
+The original game stops a kit's script at its first `scrx`, so both kinds of
+removal leave the COB's other scripts in the world. That is a defect of the
+game, not of the kit, and is fixed there (row 112 of
+`docs/original-bugs.md`).
+
 ## Bugs in the original
 
 1. A COB with none left can still be injected: the count test accepts 0,
