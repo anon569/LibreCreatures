@@ -70,6 +70,13 @@ std::uint32_t system_colour(std::uint32_t pixel, const ToolbarColours& colours) 
 
 } // namespace
 
+bool operator==(const ToolbarLayout& a, const ToolbarLayout& b) {
+    return a.multiple == b.multiple && a.button_width == b.button_width &&
+           a.button_height == b.button_height &&
+           a.separator_width == b.separator_width &&
+           a.box_width == b.box_width;
+}
+
 ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int height,
                               int multiple) {
     if (multiple <= 0) {

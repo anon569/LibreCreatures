@@ -22,9 +22,9 @@ struct ToolbarLayout {
     int button_height = 22;
     int separator_width = 10;
     int box_width = 150;
-
-    bool operator==(const ToolbarLayout&) const = default;
 };
+
+bool operator==(const ToolbarLayout& a, const ToolbarLayout& b);
 
 // Fits the toolbar into `width` pixels.  Pictures only grow by whole
 // multiples; the room between them, and the speech box, give way when the
