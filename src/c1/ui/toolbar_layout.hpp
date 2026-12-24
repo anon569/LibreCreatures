@@ -26,6 +26,10 @@ struct ToolbarLayout {
 
 bool operator==(const ToolbarLayout& a, const ToolbarLayout& b);
 
+// The largest multiple, up to `most`, with which all of the toolbar fits
+// into `width` pixels; 1 if it fits with none.
+int fitting_multiple(ToolbarItems items, int width, int most);
+
 // Fits a toolbar with its pictures enlarged `multiple` times into `width`
 // pixels.  The room between the pictures, and the speech box, give way when
 // the bar would not fit, all in the same proportion, and then the box alone.

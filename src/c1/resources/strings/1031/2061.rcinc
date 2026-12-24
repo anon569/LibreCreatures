@@ -2,5 +2,5 @@ STRINGTABLE
 BEGIN
     32960 "Die Klickleiste in Originalgröße zeigen\nNormale Größe der Klickleiste"
     32961 "Die Klickleiste in doppelter Größe zeigen\nDoppelte Größe der Klickleiste"
-    32962 "Das Betrachtungsfenster der Größe des Spielfensters anpassen; es wächst in ganzzahligen Vielfachen\nAutomatische Größe"
+    32962 "Das Betrachtungsfenster mit der Anzeigeskalierung vergrößern (ab 150 % doppelt, ab 250 % dreifach), bei Vergrößerung 2x mindestens auf das Doppelte\nAutomatische Größe"
 END

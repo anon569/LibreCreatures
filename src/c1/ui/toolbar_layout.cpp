@@ -65,6 +65,16 @@ bool operator==(const ToolbarLayout& a, const ToolbarLayout& b) {
            a.box_width == b.box_width;
 }
 
+int fitting_multiple(ToolbarItems items, int width, int most) {
+    int multiple = most;
+    while (multiple > 1 &&
+           total_width(lay_out_toolbar(items, width, multiple), items) >
+               width) {
+        --multiple;
+    }
+    return multiple;
+}
+
 ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int multiple) {
     const ToolbarLayout natural = natural_layout(multiple);
     const ToolbarLayout compact = compact_layout(multiple);

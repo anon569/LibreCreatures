@@ -304,17 +304,19 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - One copy of the game per world: a world already open in another copy is
   refused with the reason, instead of the two saving over each other.
 - A maximised window is restored maximised.
-- The toolbar follows the window's size.  CE kept it at its 96 DPI size:
-  small in a large window or on a scaled display, and cut off in a narrow
-  one.  Its pictures are enlarged by whole multiples only, so every pixel
-  stays a sharp square of the same size: the multiple nearest to how much
-  larger the window is than CE's was on a 640 x 480 screen, if the bar fits
-  with it.  With the ten standard kits that is double from 958 x 623 pixels
-  inside the window's frame, and triple from 1541 x 1078.  The buttons'
-  spacing and the length of the speech box (the combo where words are typed
-  for the hand to say) make up the difference.  The box, its arrow and its
-  text grow with the pictures.  View > Toolbar size (automatic, normal,
-  double) can fix the size instead.
+- Above 100% display scaling, the toolbar's pictures and buttons are
+  enlarged by the whole multiple nearest the display scale (doubled from
+  150%, tripled from 250%), and at least doubled while View > Zoom doubles
+  the world.  Every pixel stays sharp, and the speech box (the combo where
+  words are typed for the hand to say), its arrow and its text grow with
+  the pictures.  CE left the toolbar at its 96 DPI size while the menus and
+  status bar grew.  View > Toolbar size (automatic, normal, double) chooses
+  the size instead.
+- In a window too narrow for the toolbar, the buttons move closer together
+  and the speech box gets shorter; CE cut the last buttons off.  With the
+  ten standard kits the bar fits from 486 pixels inside the window's frame
+  instead of 636, and at double size from 888 instead of 1260.  In a still
+  narrower window the automatic size takes the next smaller multiple.
 
 ### Kit protocol (in the game)
 
@@ -423,7 +425,7 @@ are fixed.
   drawing.
 - **View menu:** Zoom (1x, 2x, scale world height to window), Maximum
   detail (SPR, S32, @2x S32) and Creature's view size (automatic, normal,
-  double; automatic grows with the window, as the toolbar does).
+  double; automatic is as large as an automatic toolbar).
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.
