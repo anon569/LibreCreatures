@@ -664,6 +664,22 @@ void C1MainFrame::show_unsupported_language_warning() {
 
 namespace {
 
+// Not native: the toolbar art is 1996 pixel art drawn for 96 DPI.  The
+// game's manifest declares it DPI aware, so above 100% display scaling
+// Windows enlarges the menus and the status bar but leaves the toolbar at
+// its pixel size.  The toolbar enlarges itself instead, by the whole
+// multiple nearest the display scale (125% stays 1x, 150% to 200% are 2x),
+// so every picture pixel stays a sharp square.  View > Toolbar size can
+// fix it at normal or double instead.
+int toolbar_dpi() {
+    const HDC screen = ::GetDC(nullptr);
+    const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
+    if (screen != nullptr) {
+        ::ReleaseDC(nullptr, screen);
+    }
+    return dpi > 96 ? dpi : 96;
+}
+
 // The ToolbarSize setting: 0 automatic, 1 normal, 2 double.
 std::uint32_t toolbar_size_setting() {
     std::uint32_t value = 0;
@@ -675,6 +691,11 @@ std::uint32_t toolbar_size_setting() {
         RegCloseKey(key);
     }
     return value <= 2 ? value : 0;
+}
+
+int automatic_toolbar_scale() {
+    const int scale = (toolbar_dpi() + 48) / 96;
+    return scale > 1 ? scale : 1;
 }
 
 } // namespace
@@ -819,7 +840,7 @@ bool C1MainFrame::create_main_toolbar() {
     // creatures1::ui::MainToolbar (ui/toolbars.cpp), exercised through the
     // WindowsToolbarPlatform adapter above; this function only supplies the
     // parent handle the policy needs to create the real CToolBar.
-    main_toolbar_.set_size_choice(toolbar_size_setting());
+    toolbar_size_ = toolbar_size_setting();
     WindowsToolbarPlatform platform(*this);
     return creatures1::ui::MainToolbar(platform).create(
         reinterpret_cast<std::uintptr_t>(static_cast<CWnd*>(this)));
@@ -1147,6 +1168,9 @@ void C1MainFrame::ActivateFrame(int show_command) {
     // Not native: the first showing restores a saved maximised window.
     if (!first_activation_done_) {
         first_activation_done_ = true;
+        // The view has read its zoom by now, which an automatic toolbar
+        // follows.
+        RecalcLayout();
         if (show_command != SW_HIDE && show_command != SW_MINIMIZE &&
             show_command != SW_SHOWMINIMIZED &&
             show_command != SW_SHOWMINNOACTIVE && saved_window_maximised()) {
@@ -1708,36 +1732,35 @@ void C1MainFrame::OnToolbarSize(UINT command_id) {
         write_registry_dword(key, "ToolbarSize", choice);
         RegCloseKey(key);
     }
-    main_toolbar_.set_size_choice(choice);
+    toolbar_size_ = choice;
     RecalcLayout();
 }
 
 void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
-    command_ui->SetRadio(command_ui->m_nID - kToolbarSizeFirst ==
-                                 main_toolbar_.size_choice()
-                             ? TRUE
-                             : FALSE);
+    command_ui->SetRadio(
+        command_ui->m_nID - kToolbarSizeFirst == toolbar_size_ ? TRUE : FALSE);
 }
 
 void C1MainFrame::RecalcLayout(BOOL notify) {
-    // Not native: the toolbar follows the window's size, and its height is
-    // needed for placing the other windows.
+    // Not native: the toolbar's spacing follows the window's width, and its
+    // height is needed for placing the other windows.
     CRect client;
     GetClientRect(&client);
     if (!client.IsRectEmpty()) {
-        main_toolbar_.fit(client.Size(), creature_selector_);
+        main_toolbar_.fit(client.Size(),
+                          toolbar_size_ == 0 ? automatic_multiple()
+                                             : static_cast<int>(toolbar_size_),
+                          creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
-    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    if (document != nullptr && !client.IsRectEmpty()) {
-        document->update_eye_view_zoom();
-    }
 }
 
-int C1MainFrame::automatic_multiple() const {
-    CRect client;
-    GetClientRect(&client);
-    return main_toolbar_.automatic_multiple(client.Size());
+int C1MainFrame::automatic_multiple() {
+    auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
+    const bool world_doubled = document != nullptr &&
+                               document->sdl_view_active() &&
+                               document->world_zoom() == WorldZoom::two;
+    return (std::max)(automatic_toolbar_scale(), world_doubled ? 2 : 1);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {

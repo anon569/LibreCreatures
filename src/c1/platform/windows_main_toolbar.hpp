@@ -44,8 +44,8 @@ private:
 };
 
 // The main toolbar: CToolBar with the button-face erase the system class
-// provides on Windows, and with pictures and spacing that follow the
-// window's size.
+// provides on Windows, with pictures that can be enlarged at any time, and
+// with spacing that follows the window's width.
 class C1MainToolBar final : public CToolBar {
 public:
     // Takes the button pictures from a bitmap resource, side by side.
@@ -53,16 +53,9 @@ public:
     // Adds a kit's picture; its index for SetButtonInfo, or -1.
     int add_picture(HBITMAP bitmap);
 
-    // The View > Toolbar size choice: 0 automatic, 1 normal, 2 double.
-    // Takes effect with the next fit().
-    void set_size_choice(UINT choice) { size_choice_ = choice; }
-    UINT size_choice() const { return size_choice_; }
-    // How many times the automatic size enlarges the pictures in a frame of
-    // this client size.
-    int automatic_multiple(CSize frame) const;
     // Lays the bar and the speech box in it out for a frame of this client
-    // size.
-    void fit(CSize frame, C1SpeechBox& speech_box);
+    // size, enlarged `multiple` times.
+    void fit(CSize frame, int multiple, C1SpeechBox& speech_box);
 
 protected:
     afx_msg BOOL OnEraseBkgnd(CDC* dc);
@@ -71,7 +64,6 @@ protected:
 
 private:
     creatures1::ui::ToolbarItems items() const;
-    creatures1::ui::ToolbarLayout layout_for(CSize frame, UINT choice) const;
     // Makes the image lists for this multiple and hands them to the toolbar.
     bool use_pictures(int multiple);
     // The same for pictures or colours that changed.
@@ -84,7 +76,6 @@ private:
     CImageList disabled_images_;
     int images_multiple_ = 0;  // 0 before the first fit()
     creatures1::ui::ToolbarLayout layout_;
-    UINT size_choice_ = 0;
 };
 
 } // namespace creatures1::platform

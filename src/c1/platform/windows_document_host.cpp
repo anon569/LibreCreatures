@@ -4724,6 +4724,12 @@ void C1WindowsDocument::apply_world_zoom() {
         renderer_ == nullptr
             ? 0
             : (renderer_->viewport_top() + renderer_->viewport_bottom()) / 2;
+    // An automatic toolbar is enlarged as the world is, which leaves the
+    // view another height.
+    if (C1MainFrame* const frame = active_main_frame(); frame != nullptr) {
+        frame->RecalcLayout();
+    }
+    update_eye_view_zoom();
     CRect client;
     renderer_view_->GetClientRect(&client);
     resize_renderer_for_view(*renderer_view_, client.Width(), client.Height());
@@ -4836,9 +4842,10 @@ void C1WindowsDocument::set_eye_view_zoom(int setting) {
 void C1WindowsDocument::update_eye_view_zoom() {
     int zoom = eye_view_zoom_setting_;
     if (zoom == 0) {
-        // Automatic: the view is 1996 pixel art as the toolbar is, and grows
-        // with it.  Older builds read the stored 0 as normal.
-        const C1MainFrame* const frame = active_main_frame();
+        // Automatic: the view is 1996 pixel art as the toolbar is, and as
+        // large as an automatic one.  Older builds read the stored 0 as
+        // normal.
+        C1MainFrame* const frame = active_main_frame();
         zoom = frame != nullptr ? frame->automatic_multiple() : 1;
     }
     const int shown = eye_view_zoom();
