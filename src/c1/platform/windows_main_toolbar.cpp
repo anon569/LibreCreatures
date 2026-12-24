@@ -384,6 +384,9 @@ BOOL C1MainToolBar::OnEraseBkgnd(CDC* dc) {
 
 void C1MainToolBar::OnSysColorChange() {
     CToolBar::OnSysColorChange();
+    // CToolBar keeps the message to itself; without it the control goes on
+    // painting the buttons' faces and edges in the old colours.
+    Default();
     renew_pictures();
 }
 
