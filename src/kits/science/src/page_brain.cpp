@@ -216,22 +216,56 @@ void BrainPage::create_controls() {
     show_neuron_info();
 }
 
+namespace {
+
+constexpr int kShowLabelWidth = 38;  // with its gap
+constexpr int kModeWidth = 190;
+constexpr int kRuleWidth = 130;
+constexpr int kGridCheckWidth = 120;
+constexpr int kChoiceGap = 6;
+constexpr int kCheckGap = 12;
+constexpr int kSideWidth = 215;  // the column on the right, at its narrowest
+// What the map shows, in one row, or with the rule and the check box in a
+// second row under the measure.
+constexpr int kOneRowWidth = kShowLabelWidth + kModeWidth + kChoiceGap + kRuleWidth + kCheckGap +
+                             kGridCheckWidth;
+constexpr int kTwoRowsWidth = kShowLabelWidth + kRuleWidth + kCheckGap + kGridCheckWidth;
+constexpr int kInfoLines = 4;  // of what is pointed at, at the least
+
+int lobe_list_height(int text) {
+    return 10 * (text + 5) + 8;
+}
+
+} // namespace
+
+CSize BrainPage::smallest_size(const CWnd& shown) {
+    const int text = measure_text_height(shown);
+    return CSize(kTwoRowsWidth + kSideWidth + 3 * kMargin,
+                 kMargin + lobe_list_height(text) + kMargin + kInfoLines * text + 3 * kMargin +
+                     button_height(text));
+}
+
 // The map takes all the page but a column on the right, with what it shows
 // above it; the column holds the lobes, what is pointed at, and Close.
 void BrainPage::layout(int width, int height) {
     const int margin = kMargin;
     const int row = text_height() + 8;
-    const int side = (std::min)(250, (std::max)(215, width / 4));
+    const int side = (std::min)(250, (std::max)(kSideWidth, width / 4));
     const int grid_width = width - side - 3 * margin;
     place(mode_label_, margin, margin + 4, 36, text_height());
-    place(mode_, margin + 38, margin, 190, 200);
-    place(rule_, margin + 38 + 196, margin, 130, 200);
-    place(layout_check_, margin + 38 + 196 + 142, margin + 2, 120, text_height() + 4);
+    const int choices = margin + kShowLabelWidth;
+    place(mode_, choices, margin, kModeWidth, 200);
+    const bool one_row = grid_width >= kOneRowWidth;
+    const int rule_left = one_row ? choices + kModeWidth + kChoiceGap : choices;
+    const int rule_top = one_row ? margin : margin + row;
+    place(rule_, rule_left, rule_top, kRuleWidth, 200);
+    place(layout_check_, rule_left + kRuleWidth + kCheckGap, rule_top + 2, kGridCheckWidth,
+          text_height() + 4);
 
-    const int grid_top = margin + row + 4;
+    const int grid_top = rule_top + row + 4;
     place(grid_, margin, grid_top, grid_width, height - margin - grid_top);
     const int left = width - side - margin;
-    const int list_height = 10 * (text_height() + 5) + 8;
+    const int list_height = lobe_list_height(text_height());
     place(lobes_, left, margin, side, list_height);
     lobes_.SetColumnWidth(0, side - 48 - 54 - 6);
     const int info_top = margin + list_height + margin;
