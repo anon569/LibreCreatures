@@ -37,14 +37,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [neorender]
-        arch: [x86, x64]
+        include:
+          - {branch: toolbar, arch: x86, ref: a5269ee730c63efc5c89696cede8ecd21329652a}
+          - {branch: neorender, arch: x86, ref: 9ee5005b45a6986a68d2dff30f8d3be4574e2b6f}
+          - {branch: neorender, arch: x64, ref: 9ee5005b45a6986a68d2dff30f8d3be4574e2b6f}
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ matrix.ref }}
 
       - name: Build and package
         shell: pwsh
