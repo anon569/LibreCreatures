@@ -138,13 +138,13 @@ void C1SpeechBox::place(const CRect& slot, int multiple) {
     } else if (normal_height_ > 0) {
         set_height(normal_height_);
     }
-    place_edit();
     // The list keeps the original's width when the box is shorter.  A value
     // below the list's present width only makes it as wide as the box in
     // Wine, so that comes first.
     SetDroppedWidth(1);
     SetDroppedWidth(static_cast<UINT>(
         creatures1::ui::ToolbarLayout{}.box_width * multiple));
+    place_edit();
     // By way of the text's start: Wine leaves a text that did not fit
     // scrolled when the box has grown.
     SetEditSel(0, 0);
@@ -241,7 +241,7 @@ LRESULT C1SpeechBox::WindowProc(UINT message, WPARAM w_param, LPARAM l_param) {
     const LRESULT result = CComboBox::WindowProc(message, w_param, l_param);
     // After each of these the system has laid the edit window out again.
     if (message == WM_SIZE || message == WM_SETFONT ||
-        message == CB_SETITEMHEIGHT) {
+        message == CB_SETITEMHEIGHT || message == CB_SETDROPPEDWIDTH) {
         place_edit();
     }
     return result;

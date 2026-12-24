@@ -463,10 +463,17 @@ void long_text(const char* what, CComboBox& box, bool typed) {
     box.GetDroppedControlRect(&list);
     CRect outside;
     box.GetWindowRect(&outside);
+    // The arrow's button: 17 of the bar's 150 pixels, and 2 of the frame.
+    CRect inner;
+    ::GetWindowRect(info.hwndItem, &inner);
+    const int multiple = list.Width() / 150;
+    const int room =
+        outside.right - 19 * multiple - static_cast<int>(inner.right);
     std::printf("LONG %s: %d letters, box %d, edit %d, first letter at %d, "
-                "last at %d, list %d\n",
+                "last at %d, list %d, %s\n",
                 what, length, outside.Width(), edit.Width(), letter(0),
-                letter(length - 1), list.Width());
+                letter(length - 1), list.Width(),
+                room >= 0 ? "clear of the arrow" : "OVER THE ARROW");
 }
 
 } // namespace
@@ -665,8 +672,11 @@ int main() {
     ::GetWindowRect(open.hwndList, &dropped);
     std::printf("LONG open list: %d x %d\n", dropped.Width(),
                 dropped.Height());
+    long_text("list open", game.speech, false);
+    capture(game, 80, "long-open");
     game.speech.ShowDropDown(FALSE);
     pump(50);
+    long_text("list closed", game.speech, false);
 
     game.DestroyWindow();
     plain.DestroyWindow();

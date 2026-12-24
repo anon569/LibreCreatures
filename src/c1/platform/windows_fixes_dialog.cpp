@@ -237,13 +237,9 @@ protected:
 
         widen_for_choices(font);
 
-        // The whole window's size, frame and title included: that is what
-        // WM_GETMINMAXINFO limits.
-        CRect window;
-        GetWindowRect(&window);
-        min_size_ = window.Size();
         CRect client;
         GetClientRect(&client);
+        min_size_ = client.Size();
         layout(client.Width(), client.Height());
         const double body_ms = std::chrono::duration<double, std::milli>(
                                    std::chrono::steady_clock::now() - start)
@@ -263,9 +259,9 @@ protected:
         if (!::IsWindow(note_.GetSafeHwnd())) {
             return;
         }
-        const int inner_width = width - margin_px_ * 2;
         const int buttons_top = height - margin_px_ - button_height_px_;
-        place(note_, margin_px_, margin_px_, inner_width, note_height_px_);
+        note_.MoveWindow(margin_px_, margin_px_, width - margin_px_ * 2,
+                         note_height_px_);
         const int list_top = margin_px_ + note_height_px_ + margin_px_ / 2;
         // The caption line and one line per choice, when any row has them.
         const int choices_height =
@@ -274,47 +270,30 @@ protected:
                 : choice_line_px_ * static_cast<int>(max_choices_ + 1) +
                       choice_gap_px_ * 2;
         const int list_bottom = buttons_top - margin_px_ - choices_height;
-        place(list_, margin_px_, list_top, inner_width, list_bottom - list_top);
+        list_.MoveWindow(margin_px_, list_top, width - margin_px_ * 2,
+                         list_bottom - list_top);
         if (max_choices_ > 0) {
             int top = list_bottom + choice_gap_px_;
-            place(choice_caption_, margin_px_, top, inner_width,
-                  choice_line_px_);
+            choice_caption_.MoveWindow(margin_px_, top,
+                                       width - margin_px_ * 2,
+                                       choice_line_px_);
             for (std::size_t i = 0; i < max_choices_; ++i) {
                 top += choice_line_px_;
-                place(choice_buttons_[i], margin_px_ + choice_indent_px_, top,
-                      inner_width - choice_indent_px_, choice_line_px_);
+                choice_buttons_[i].MoveWindow(
+                    margin_px_ + choice_indent_px_, top,
+                    width - margin_px_ * 2 - choice_indent_px_,
+                    choice_line_px_);
             }
         }
         CRect list_client;
         list_.GetClientRect(&list_client);
         list_.SetColumnWidth(0, list_client.Width());
-        place(reset_, margin_px_, buttons_top, reset_button_width_px_,
-              button_height_px_);
-        place(cancel_, width - margin_px_ * 2 - button_width_px_ * 2,
-              buttons_top, button_width_px_, button_height_px_);
-        place(ok_, width - margin_px_ - button_width_px_, buttons_top,
-              button_width_px_, button_height_px_);
-    }
-
-    // Moves a control only if its place or size changes, and has it drawn
-    // afresh rather than moved with its picture: the controls move one after
-    // another, so the grown list can already lie over the old place of a
-    // button, whose picture would come along damaged.  Under Wine a list
-    // scrolled to its end that grew also kept old rows in its picture.
-    void place(CWnd& control, int x, int y, int width, int height) {
-        const CRect wanted(CPoint(x, y), CSize(width, height));
-        if (placed_rect(control) != wanted) {
-            control.SetWindowPos(nullptr, x, y, width, height,
-                                 SWP_NOZORDER | SWP_NOACTIVATE |
-                                     SWP_NOCOPYBITS);
-        }
-    }
-
-    CRect placed_rect(CWnd& control) {
-        CRect rect;
-        control.GetWindowRect(&rect);
-        ScreenToClient(&rect);
-        return rect;
+        reset_.MoveWindow(margin_px_, buttons_top, reset_button_width_px_,
+                          button_height_px_);
+        cancel_.MoveWindow(width - margin_px_ - button_width_px_ * 2 - margin_px_,
+                           buttons_top, button_width_px_, button_height_px_);
+        ok_.MoveWindow(width - margin_px_ - button_width_px_, buttons_top,
+                      button_width_px_, button_height_px_);
     }
 
     afx_msg void OnSize(UINT type, int cx, int cy) {
