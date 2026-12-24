@@ -1027,6 +1027,37 @@ places, 7,515 by the Home key's command), 36,328 removals.
   a removal, 5,197 at a command past the number of places, 1,830 at the Home
   key's command.
 
+## What shows the selected creature (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| `SetSelectedCreature` | 00433850 | `apply_selected_creature` |
+| `Macro::ExecuteDDECommand`, `putb data` | 0041bcb0 | `write_creature_history` |
+| `UpdateMainWindowTitleForSelectedCreature` | 00422720 | `update_main_window_title_for_selected_creature` |
+| `CEyeView::UpdateWindowTitleForSelectedCreature` | 004172f0 | `update_eye_view_title` |
+| `ReturnViewportNavigationToSelectedCreature` | 00437910 | `return_viewport_navigation_to_selected_creature` |
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_selection.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The kits' broadcast (004449e0), the renderer's origin request (004132a0), the
+status bar (004166c0), the Creatures menu (00422250), the deletion of the
+Creature's view and the imports for window titles, scroll bars and redraws are
+recorders. Each case has two creatures, alive or dead, one of them or nobody
+selected, the Creature's view open or not, and one of the three navigation
+modes. It selects one of the creatures or nobody, with or without the camera,
+then names a creature with a random history text, as the Owner's Kit does.
+After both steps the calls and their order, the selection, the navigation
+mode, the Creature's view, the ten history fields, the learned word and the
+number of `rand` calls must match.
+
+First run (2026-12-24): 20,000 cases, 6,661 namings of the selected creature
+and 13,339 of the other.
+- LC native and LC as shipped: 0 differing cases. No row switches these
+  functions.
+- Without the title's update, as before L92, 317 of 1,000 cases differ; without
+  the `rand` call every case does.
+
 ## Genome loci: `Creature::ResolveGenomeLocus` @00408d30 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_locus.sh \

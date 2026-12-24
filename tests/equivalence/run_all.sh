@@ -85,6 +85,7 @@ pointer_tool 20000 1000 -
 view 20000 1000 -
 scroll 20000 1000 -
 places 20000 1000 -
+selection 20000 1000 -
 locus 1 1 -
 bacterium 100000 5000 -
 infection 200000 10000 -
