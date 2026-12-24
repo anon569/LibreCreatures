@@ -924,8 +924,15 @@ public:
 
     creatures1::creatures::CreatureSelectionEntry* selection_at(std::size_t index) const override;
 
+private:
+    // The raw store, one step of SetSelectedCreature @ 0x00433850.  Private so
+    // that a selection goes through application::apply_selected_creature
+    // (which reaches it as CreatureSelectionCycleHost): a caller that only
+    // stores the pointer leaves the title, the kits, the eye view, the
+    // camera and the status bar with the creature selected before.
     void set_selected_creature(creatures1::creatures::CreatureSelectionEntry* creature) override;
 
+public:
     void broadcast_selection_state(std::uint32_t /*state_code*/) override;
 
     void persist_informative_menu_setting(bool enabled) override;

@@ -1998,7 +1998,11 @@ WindowsGeneratedCreatureHost::create_generated_creature(
 
 void WindowsGeneratedCreatureHost::set_selected_creature(
     creatures1::creatures::Creature* creature) {
-    document_.set_selected_creature(creature);
+    // Both native commands (00434806, 00434896) call SetSelectedCreature with
+    // 0: everything a selection does, but the view does not go to the
+    // creature.
+    creatures1::application::apply_selected_creature(document_, creature,
+                                                     false);
 }
 
 void WindowsGeneratedCreatureHost::set_edit_object(
