@@ -135,7 +135,8 @@ bool Body::load_attachment_table(std::uint32_t genus,
                                  GenomeSex sex,
                                  GenomeLifeStage life_stage,
                                  std::uint32_t variant,
-                                 const BodyResourceHost& resources) {
+                                 const BodyResourceHost& resources,
+                                 BodyPartFilenameStem* loaded_stem) {
     const BodyPartResourcePath resolved =
         resolve_existing_body_part_filename_with_fallback(
             BodyPartIndex::body, genus, sex, life_stage, variant, "ATT", 6,
@@ -163,6 +164,9 @@ bool Body::load_attachment_table(std::uint32_t genus,
             attachment_table.join_y[chain][view] =
                 static_cast<std::uint8_t>(values[value_index++]);
         }
+    }
+    if (loaded_stem != nullptr) {
+        *loaded_stem = resolved.stem;
     }
     return true;
 }
@@ -290,7 +294,8 @@ LimbAttachmentTable load_body_part_attachment_data(
     GenomeSex sex,
     GenomeLifeStage life_stage,
     std::uint32_t variant,
-    const BodyResourceHost& resources) {
+    const BodyResourceHost& resources,
+    BodyPartFilenameStem* loaded_stem) {
     LimbAttachmentTable attachment_data{};
     const BodyPartResourcePath resolved =
         resolve_existing_body_part_filename_with_fallback(
@@ -319,6 +324,9 @@ LimbAttachmentTable load_body_part_attachment_data(
             static_cast<std::uint8_t>(values[frame * 4 + 2]);
         attachment_data.anchor_b_y[frame] =
             static_cast<std::uint8_t>(values[frame * 4 + 3]);
+    }
+    if (loaded_stem != nullptr) {
+        *loaded_stem = resolved.stem;
     }
     return attachment_data;
 }
