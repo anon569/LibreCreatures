@@ -327,6 +327,11 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   nothing.  CE crashed on a lobe past the ninth and summed other memory
   for the rest.  (row 103)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
+- The toolbar and the Tools menu show the kits in the order of the 1996
+  kits, with the Biochemistry Kit after the Observation Kit.  CE showed them
+  in slot order, which put it second.  A slot without a kit leaves no gap
+  between the buttons.  Each kit keeps its slot and command, and other kits
+  follow in slot order.
 - A kit that cannot be started is reported with its ProgID and the COM
   error code when Windows has no text for the error.  CE said only "No
   error message is available".
