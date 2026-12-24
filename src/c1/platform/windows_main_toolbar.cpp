@@ -134,13 +134,9 @@ void C1SpeechBox::place(const CRect& slot, int multiple) {
                  slot.Width(), kDroppedHeight * multiple,
                  SWP_NOZORDER | SWP_NOACTIVATE);
     if (multiple > 1) {
-        CRect box;
-        GetWindowRect(&box);
-        const int field = GetItemHeight(-1);
-        const int missing = slot.Height() - box.Height();
-        if (missing != 0 && field != CB_ERR && field + missing > 0) {
-            SetItemHeight(-1, static_cast<UINT>(field + missing));
-        }
+        set_height(slot.Height());
+    } else if (normal_height_ > 0) {
+        set_height(normal_height_);
     }
     place_edit();
     SetEditSel(LOWORD(selection), HIWORD(selection));
@@ -153,7 +149,9 @@ void C1SpeechBox::set_multiple(int multiple) {
         if (font == nullptr || font->GetLogFont(&normal_font_) == 0) {
             normal_font_ = {};
         }
-        normal_field_height_ = GetItemHeight(-1);
+        CRect box;
+        GetWindowRect(&box);
+        normal_height_ = box.Height();
     }
     multiple_ = multiple;
     if (normal_font_.lfHeight != 0) {
@@ -167,8 +165,20 @@ void C1SpeechBox::set_multiple(int multiple) {
             font_.Attach(font.Detach());
         }
     }
-    if (multiple == 1 && normal_field_height_ > 0) {
-        SetItemHeight(-1, static_cast<UINT>(normal_field_height_));
+}
+
+// The height of the box follows that of the field in it, which Wine's combo
+// does not report as it was set: a second try goes by what the first did.
+void C1SpeechBox::set_height(int height) {
+    int field = GetItemHeight(-1);
+    for (int tries = 0; tries < 2; ++tries) {
+        CRect box;
+        GetWindowRect(&box);
+        field += height - box.Height();
+        if (box.Height() == height || field <= 0) {
+            return;
+        }
+        SetItemHeight(-1, static_cast<UINT>(field));
     }
 }
 

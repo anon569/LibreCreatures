@@ -372,9 +372,11 @@ int main() {
     capture(game, 80, "game-2-held");
     hold(game.toolbar, false);
 
-    // Back at the original size everything is as it was.
+    // Back at the original size everything is as it was, however often.
     game.size(640, 420);
-    game.choose(1);
+    for (const UINT choice : {2u, 1u, 2u, 1u}) {
+        game.choose(choice);
+    }
     report("game, normal again", game.toolbar, game.speech);
     compare("normal again", plain_on, capture(game, 40, "game-1-again"));
 

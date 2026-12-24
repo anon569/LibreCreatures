@@ -30,15 +30,16 @@ protected:
 
 private:
     void set_multiple(int multiple);
+    void set_height(int height);
     // The enlarged button, in the box's client coordinates.
     CRect button_rect() const;
     void place_edit();
 
     int multiple_ = 1;
     bool drawn_pressed_ = false;
-    // The font and the field height of the original size.
+    // The font and the box's height at the original size.
     LOGFONT normal_font_{};
-    int normal_field_height_ = 0;
+    int normal_height_ = 0;
     CFont font_;
 };
 
