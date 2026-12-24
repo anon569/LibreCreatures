@@ -8,6 +8,7 @@
 
 #include "../ui/toolbar_layout.hpp"
 
+#include <string>
 #include <vector>
 
 namespace creatures1::platform {
@@ -52,10 +53,15 @@ public:
     bool load_pictures(UINT resource_id);
     // Adds a kit's picture; its index for SetButtonInfo, or -1.
     int add_picture(HBITMAP bitmap);
+    // Adds picture `index` once more, with the larger icon of a kit's
+    // program for its detailed picture; its index, or `index` if that has a
+    // detailed picture already or the program has no such icon.
+    int add_kit_icon(int index, const std::string& program);
 
     // Lays the bar and the speech box in it out for a frame of this client
-    // size, enlarged `multiple` times.
-    void fit(CSize frame, int multiple, C1SpeechBox& speech_box);
+    // size, enlarged `multiple` times; an even multiple can show detailed
+    // pictures.
+    void fit(CSize frame, int multiple, bool detailed, C1SpeechBox& speech_box);
 
 protected:
     afx_msg BOOL OnEraseBkgnd(CDC* dc);
@@ -63,19 +69,28 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    struct Picture {
+        // As its bitmap holds it, in the 1996 colours.
+        creatures1::ui::ToolbarPicture original;
+        // Empty if there is none.
+        creatures1::ui::ToolbarPicture detailed;
+    };
+
     creatures1::ui::ToolbarItems items() const;
+    int add(Picture picture);
     // Makes the image lists for this layout and hands them to the toolbar.
-    bool use_pictures(const creatures1::ui::ToolbarLayout& layout);
+    bool use_pictures(const creatures1::ui::ToolbarLayout& layout,
+                      bool detailed);
     // The same for pictures or colours that changed.
     void renew_pictures();
     void size_buttons();
 
-    // As the bitmaps hold them, in the 1996 colours.
-    std::vector<creatures1::ui::ToolbarPicture> pictures_;
+    std::vector<Picture> pictures_;
     CImageList images_;
     CImageList disabled_images_;
     bool laid_out_ = false;
     creatures1::ui::ToolbarLayout layout_;
+    bool detailed_ = false;
 };
 
 } // namespace creatures1::platform

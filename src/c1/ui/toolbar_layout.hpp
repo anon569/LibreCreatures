@@ -57,6 +57,14 @@ struct ToolbarColours {
 inline constexpr int kToolbarPictureWidth = 16;
 inline constexpr int kToolbarPictureHeight = 15;
 
+// The width and height of a detailed picture, which an enlarged toolbar can
+// show in a picture's place (toolbar_pictures.hpp).  It has twice as many
+// pixels each way, and one row more above and below.
+inline constexpr int kDetailedPictureSize = 32;
+// A pixel of a detailed picture that shows the button's face.  Silver is a
+// colour like any other there.
+inline constexpr std::uint32_t kFacePixel = 0xff000000;
+
 // The most, for each multiple, that a button may be higher than the
 // rectangle its picture comes in.
 inline constexpr int kToolbarPadding = 5;
@@ -68,6 +76,9 @@ inline constexpr int kToolbarPadding = 5;
 // has it, three picture pixels below the button's top.  A disabled one has
 // a white edge one picture pixel further right and down; an enabled one
 // leaves a pixel free on the right, where it moves when it is pressed.
+// A detailed picture takes the same place with pixels half as large, so its
+// layout's multiple is even.  Disabled, it is in shades of the system's
+// shadow colour, where another picture is in one.
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
                                       const ToolbarLayout& layout,

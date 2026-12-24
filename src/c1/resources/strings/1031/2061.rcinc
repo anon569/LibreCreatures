@@ -3,4 +3,5 @@ BEGIN
     32960 "Die Klickleiste in Originalgröße zeigen\nNormale Größe der Klickleiste"
     32961 "Die Klickleiste in doppelter Größe zeigen\nDoppelte Größe der Klickleiste"
     32962 "Das Betrachtungsfenster um das ganzzahlige Vielfache vergrößern, das der Anzeigeskalierung am nächsten liegt (ab 150 % doppelt, ab 250 % dreifach)\nAutomatische Größe"
+    32964 "Bei doppelter Größe der Klickleiste feiner gezeichnete Symbole zeigen\nDetaillierte Symbole"
 END

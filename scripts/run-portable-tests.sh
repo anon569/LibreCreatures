@@ -27,6 +27,10 @@ rm -rf "$build/obj"
 mkdir -p "$build/obj"
 cd "$root"
 
+# Tests run in the build directory; one that reads files of the repository
+# finds them by this.
+export C1_SOURCE_ROOT="$root"
+
 # Engine sources: everything outside the platform layer, plus the platform
 # sources that are themselves portable.  Every one of them must compile.
 portable_platform_sources=(

@@ -1,5 +1,7 @@
 #include "windows_main_toolbar.hpp"
 
+#include "../ui/toolbar_pictures.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +22,8 @@ constexpr int kArrowButton = 17;
 constexpr int kTextIndent = 6;
 // The height the dropped list is given (MyToolBar::Create @ 00421c00).
 constexpr int kDroppedHeight = 100;
+// The icon of a kit's program.
+constexpr WORD kKitIcon = 128;
 
 BITMAPINFO picture_format(int width, int height) {
     BITMAPINFO format{};
@@ -32,8 +36,8 @@ BITMAPINFO picture_format(int width, int height) {
     return format;
 }
 
-// The bitmap's pixels, or an empty picture.
-ToolbarPicture read_bitmap(HBITMAP bitmap) {
+// The bitmap's pixels as 0xAARRGGBB, or an empty picture.
+ToolbarPicture read_pixels(HBITMAP bitmap) {
     ToolbarPicture picture;
     BITMAP info{};
     if (bitmap == nullptr ||
@@ -56,12 +60,61 @@ ToolbarPicture read_bitmap(HBITMAP bitmap) {
     if (rows != info.bmHeight) {
         return picture;
     }
-    for (std::uint32_t& pixel : pixels) {
-        pixel &= 0xffffff;
-    }
     picture.width = info.bmWidth;
     picture.height = info.bmHeight;
     picture.pixels = std::move(pixels);
+    return picture;
+}
+
+// The same without the transparency.
+ToolbarPicture read_bitmap(HBITMAP bitmap) {
+    ToolbarPicture picture = read_pixels(bitmap);
+    for (std::uint32_t& pixel : picture.pixels) {
+        pixel &= 0xffffff;
+    }
+    return picture;
+}
+
+// The icon of a kit's program as a detailed picture, or an empty one.  The
+// 1996 kits have there what their toolbar picture shows, drawn at 32 x 32
+// pixels.  The program is only read, not run.
+ToolbarPicture read_kit_icon(const std::string& program) {
+    ToolbarPicture picture;
+    const HMODULE file =
+        ::LoadLibraryExA(program.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE);
+    if (file == nullptr) {
+        return picture;
+    }
+    constexpr int kSize = creatures1::ui::kDetailedPictureSize;
+    const HICON icon = static_cast<HICON>(
+        ::LoadImage(file, MAKEINTRESOURCE(kKitIcon), IMAGE_ICON, kSize, kSize,
+                    LR_DEFAULTCOLOR));
+    ICONINFO parts{};
+    if (icon != nullptr && ::GetIconInfo(icon, &parts) != FALSE) {
+        picture = read_pixels(parts.hbmColor);
+        const ToolbarPicture mask = read_bitmap(parts.hbmMask);
+        ::DeleteObject(parts.hbmColor);
+        ::DeleteObject(parts.hbmMask);
+        if (picture.width != kSize || picture.height != kSize ||
+            mask.pixels.size() != picture.pixels.size()) {
+            picture = {};
+        }
+        // An icon of 32 bits has its transparency in its pixels, and not
+        // always in the mask as well.
+        const bool blended = std::any_of(
+            picture.pixels.begin(), picture.pixels.end(),
+            [](std::uint32_t pixel) { return pixel >> 24 != 0; });
+        for (std::size_t at = 0; at < picture.pixels.size(); ++at) {
+            std::uint32_t& pixel = picture.pixels[at];
+            const bool opaque = mask.pixels[at] == 0 &&
+                                (!blended || pixel >> 24 >= 0x80);
+            pixel = opaque ? pixel & 0xffffff : creatures1::ui::kFacePixel;
+        }
+    }
+    if (icon != nullptr) {
+        ::DestroyIcon(icon);
+    }
+    ::FreeLibrary(file);
     return picture;
 }
 
@@ -356,24 +409,51 @@ bool C1MainToolBar::load_pictures(UINT resource_id) {
                              static_cast<std::ptrdiff_t>(y) * strip.width + left;
             picture.pixels.insert(picture.pixels.end(), row, row + kWidth);
         }
-        pictures_.push_back(std::move(picture));
+        pictures_.push_back(
+            {picture, creatures1::ui::detailed_toolbar_picture(picture)});
     }
     return true;
 }
 
 int C1MainToolBar::add_picture(HBITMAP bitmap) {
-    ToolbarPicture picture = read_bitmap(bitmap);
+    const ToolbarPicture picture = read_bitmap(bitmap);
     if (picture.width <= 0) {
         return -1;
     }
+    return add({picture, creatures1::ui::detailed_toolbar_picture(picture)});
+}
+
+int C1MainToolBar::add_kit_icon(int index, const std::string& program) {
+    if (index < 0 || index >= static_cast<int>(pictures_.size()) ||
+        !pictures_[index].detailed.pixels.empty()) {
+        return index;
+    }
+    const ToolbarPicture icon = read_kit_icon(program);
+    if (icon.pixels.empty()) {
+        return index;
+    }
+    return add({pictures_[index].original, icon});
+}
+
+int C1MainToolBar::add(Picture picture) {
+    // The game asks for every kit's picture again when one more kit is
+    // registered while it runs.
+    const auto same = std::find_if(
+        pictures_.begin(), pictures_.end(), [&](const Picture& other) {
+            return other.original.pixels == picture.original.pixels &&
+                   other.detailed.pixels == picture.detailed.pixels;
+        });
+    if (same != pictures_.end()) {
+        return static_cast<int>(same - pictures_.begin());
+    }
     pictures_.push_back(std::move(picture));
-    // A kit registered while the game runs joins the pictures in use.
+    // The new one joins the pictures in use.
     renew_pictures();
     return static_cast<int>(pictures_.size()) - 1;
 }
 
 void C1MainToolBar::renew_pictures() {
-    if (laid_out_ && use_pictures(layout_)) {
+    if (laid_out_ && use_pictures(layout_, detailed_)) {
         size_buttons();
     }
 }
@@ -383,7 +463,8 @@ void C1MainToolBar::size_buttons() {
                 MAKELPARAM(layout_.button_width, layout_.button_height));
 }
 
-bool C1MainToolBar::use_pictures(const creatures1::ui::ToolbarLayout& layout) {
+bool C1MainToolBar::use_pictures(const creatures1::ui::ToolbarLayout& layout,
+                                 bool detailed) {
     // The common controls put a picture's rectangle half of the padding
     // below its button's top, or centre it, and may paint all of it, so it
     // must end inside the button's raised edges.  Wine takes no more than
@@ -399,14 +480,19 @@ bool C1MainToolBar::use_pictures(const creatures1::ui::ToolbarLayout& layout) {
     const int count = static_cast<int>(pictures_.size());
     CImageList images;
     CImageList disabled_images;
-    for (const ToolbarPicture& picture : pictures_) {
+    for (const Picture& picture : pictures_) {
+        const ToolbarPicture& shown =
+            detailed && layout.multiple % 2 == 0 &&
+                    !picture.detailed.pixels.empty()
+                ? picture.detailed
+                : picture.original;
         if (!add_image(images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, layout, padding, false),
+                           shown, colours, layout, padding, false),
                        count) ||
             !add_image(disabled_images,
                        creatures1::ui::toolbar_button_picture(
-                           picture, colours, layout, padding, true),
+                           shown, colours, layout, padding, true),
                        count)) {
             SendMessage(TB_SETPADDING, 0, static_cast<LPARAM>(old_padding));
             return false;
@@ -435,7 +521,8 @@ creatures1::ui::ToolbarItems C1MainToolBar::items() const {
     return items;
 }
 
-void C1MainToolBar::fit(CSize frame, int multiple, C1SpeechBox& speech_box) {
+void C1MainToolBar::fit(CSize frame, int multiple, bool detailed,
+                        C1SpeechBox& speech_box) {
     if (GetSafeHwnd() == nullptr || pictures_.empty()) {
         return;
     }
@@ -443,15 +530,17 @@ void C1MainToolBar::fit(CSize frame, int multiple, C1SpeechBox& speech_box) {
     CalcInsideRect(inside, TRUE);
     const creatures1::ui::ToolbarLayout layout =
         creatures1::ui::lay_out_toolbar(items(), inside.Width(), multiple);
-    if (laid_out_ && layout == layout_) {
+    if (laid_out_ && layout == layout_ && detailed == detailed_) {
         return;
     }
     if ((!laid_out_ || layout.multiple != layout_.multiple ||
-         layout.button_width != layout_.button_width) &&
-        !use_pictures(layout)) {
+         layout.button_width != layout_.button_width ||
+         detailed != detailed_) &&
+        !use_pictures(layout, detailed)) {
         return;
     }
     layout_ = layout;
+    detailed_ = detailed;
     laid_out_ = true;
     size_buttons();
     const int count = GetToolBarCtrl().GetButtonCount();

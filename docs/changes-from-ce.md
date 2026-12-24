@@ -311,6 +311,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   its text grow with them.  CE left the toolbar at its 96 DPI size
   while the menus and status bar grew.  View > Toolbar size (automatic,
   normal, double) chooses the size instead.
+- A toolbar at twice its size shows more detailed icons, 32 pixels wide and
+  high.  Six kits have one from 1996 in their program (Owner's, Science,
+  Breeder's, Observation, Score and Funeral); the other buttons have new
+  drawings of what their picture shows.  On a disabled button they keep
+  their light and dark, in shades of grey.  View > Toolbar size > Detailed
+  icons turns them off, and the enlarged pictures come back.
 - In a window too narrow for the toolbar, the speech box gets shorter and
   the buttons move closer together; CE cut the last buttons off, as a still
   narrower window does here.  With the ten standard kits the bar fits from
@@ -412,7 +418,8 @@ are fixed.
   kept.  (12 fixes)
 - **Ecology Kit (new, Tools slot 10):** a map of the world, with rooms
   coloured by temperature, crowding, food, toys or disease, every creature
-  and every egg.  A click on a creature selects it and tracks it.
+  and every egg.  A click on a creature selects it and tracks it.  Its
+  toolbar button shows a flower.
 
 ## neorender build only
 
@@ -446,6 +453,7 @@ In `HKCU\Software\Gameware Development\Creatures 1\1.0`.  CE ignores them.
 | `Maximised` | both | The game window was maximised when it closed. |
 | `ExtendedBrainGrid` | both | 1: lobes may use the 208 x 208 grid.  Off by default. |
 | `ToolbarSize` | both | View > Toolbar size: 0 automatic, 1 normal, 2 double. |
+| `DetailedToolbar` | both | View > Toolbar size > Detailed icons: 1 on (the default), 0 off. |
 | `Zoom` | neorender | View > Zoom. |
 | `EyeViewZoom` | neorender | View > Creature's view size: 0 automatic, 1 normal, 2 double. |
 | `MaxImageDetail` | neorender | View > Maximum detail. |

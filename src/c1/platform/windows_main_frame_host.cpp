@@ -448,11 +448,14 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     // View > Developer view > Show rooms.
     ON_COMMAND(kShowRooms, &C1MainFrame::OnShowRooms)
     ON_UPDATE_COMMAND_UI(kShowRooms, &C1MainFrame::OnUpdateShowRooms)
-    // Not native: View > Toolbar size, 32959-32961.
+    // Not native: View > Toolbar size, 32959-32961 and 32964.
     ON_COMMAND_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
                      &C1MainFrame::OnToolbarSize)
     ON_UPDATE_COMMAND_UI_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
                                &C1MainFrame::OnUpdateToolbarSize)
+    ON_COMMAND(kDetailedToolbar, &C1MainFrame::OnDetailedToolbar)
+    ON_UPDATE_COMMAND_UI(kDetailedToolbar,
+                         &C1MainFrame::OnUpdateDetailedToolbar)
     ON_COMMAND(32804, &C1MainFrame::OnCreateMaleNorn)
     ON_COMMAND(32805, &C1MainFrame::OnCreateFemaleNorn)
     ON_COMMAND(32897, &C1MainFrame::OnMuteCreatureVoices)
@@ -680,17 +683,25 @@ int toolbar_dpi() {
     return dpi > 96 ? dpi : 96;
 }
 
-// The ToolbarSize setting: 0 automatic, 1 normal, 2 double.
-std::uint32_t toolbar_size_setting() {
-    std::uint32_t value = 0;
+// A setting of the toolbar, or `fallback` where it is not stored.
+std::uint32_t toolbar_setting(const char* name, std::uint32_t fallback) {
+    std::uint32_t value = fallback;
     HKEY key = nullptr;
     if (open_c1_secondary_registry(key, KEY_READ)) {
-        if (!read_registry_dword(key, "ToolbarSize", value)) {
-            value = 0;
+        if (!read_registry_dword(key, name, value)) {
+            value = fallback;
         }
         RegCloseKey(key);
     }
-    return value <= 2 ? value : 0;
+    return value;
+}
+
+void store_toolbar_setting(const char* name, std::uint32_t value) {
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
+        write_registry_dword(key, name, value);
+        RegCloseKey(key);
+    }
 }
 
 } // namespace
@@ -848,7 +859,11 @@ bool C1MainFrame::create_main_toolbar() {
     // creatures1::ui::MainToolbar (ui/toolbars.cpp), exercised through the
     // WindowsToolbarPlatform adapter above; this function only supplies the
     // parent handle the policy needs to create the real CToolBar.
-    toolbar_size_ = toolbar_size_setting();
+    toolbar_size_ = toolbar_setting("ToolbarSize", 0);
+    if (toolbar_size_ > 2) {
+        toolbar_size_ = 0;
+    }
+    detailed_toolbar_ = toolbar_setting("DetailedToolbar", 1) != 0;
     WindowsToolbarPlatform platform(*this);
     return creatures1::ui::MainToolbar(platform).create(
         reinterpret_cast<std::uintptr_t>(static_cast<CWnd*>(this)));
@@ -944,6 +959,15 @@ int C1MainFrame::add_kit_toolbar_bitmap(std::string_view prog_id) {
     WindowsComLocalServer com_resolver;
     return creatures1::ui::add_kit_toolbar_bitmap(platform, com_resolver,
                                                   prog_id);
+}
+
+int C1MainFrame::add_kit_program_icon(std::string_view prog_id,
+                                      int image_index) {
+    std::string program;
+    if (!WindowsComLocalServer().resolve_local_server_path(prog_id, program)) {
+        return image_index;
+    }
+    return main_toolbar_.add_kit_icon(image_index, program);
 }
 
 void C1MainFrame::GetMessageString(UINT command_id, CString& message) const {
@@ -1731,13 +1755,8 @@ void C1MainFrame::OnWorldSpeed(UINT command_id) {
 }
 
 void C1MainFrame::OnToolbarSize(UINT command_id) {
-    const UINT choice = command_id - kToolbarSizeFirst;
-    HKEY key = nullptr;
-    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
-        write_registry_dword(key, "ToolbarSize", choice);
-        RegCloseKey(key);
-    }
-    toolbar_size_ = choice;
+    toolbar_size_ = command_id - kToolbarSizeFirst;
+    store_toolbar_setting("ToolbarSize", toolbar_size_);
     RecalcLayout();
 }
 
@@ -1746,14 +1765,28 @@ void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
         command_ui->m_nID - kToolbarSizeFirst == toolbar_size_ ? TRUE : FALSE);
 }
 
+void C1MainFrame::OnDetailedToolbar() {
+    detailed_toolbar_ = !detailed_toolbar_;
+    store_toolbar_setting("DetailedToolbar", detailed_toolbar_ ? 1 : 0);
+    RecalcLayout();
+}
+
+void C1MainFrame::OnUpdateDetailedToolbar(CCmdUI* command_ui) {
+    command_ui->Enable(toolbar_multiple() % 2 == 0 ? TRUE : FALSE);
+    command_ui->SetCheck(detailed_toolbar_ ? 1 : 0);
+}
+
+int C1MainFrame::toolbar_multiple() const {
+    return toolbar_size_ == 0 ? automatic_toolbar_scale()
+                              : static_cast<int>(toolbar_size_);
+}
+
 void C1MainFrame::RecalcLayout(BOOL notify) {
     // Not native: the toolbar's spacing follows the window's width.
     CRect client;
     GetClientRect(&client);
     if (!client.IsRectEmpty()) {
-        main_toolbar_.fit(client.Size(),
-                          toolbar_size_ == 0 ? automatic_toolbar_scale()
-                                             : static_cast<int>(toolbar_size_),
+        main_toolbar_.fit(client.Size(), toolbar_multiple(), detailed_toolbar_,
                           creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
