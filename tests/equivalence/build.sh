@@ -206,6 +206,16 @@ for mode in fixed native rows; do
     $cxx $flags $define -o "$exe" "$here/skeleton_equivalence.cpp" "$here/native_image.cpp" \
         "$out/skeleton_traps_$mode.cpp" $skeleton
 done
+# The body sprite files made again at a world's load: the skeleton closure.
+for mode in fixed native; do
+    [ "$mode" = native ] && define=-DLC_NATIVE_MODE || define=
+    exe="$out/body_sprites_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/body_sprites_equivalence.cpp" \
+        "$here/native_image.cpp" $skeleton > "$out/body_sprites_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/body_sprites_$mode.link" "$out/body_sprites_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/body_sprites_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/body_sprites_traps_$mode.cpp" $skeleton
+done
 # Vehicles, lifts and call buttons: the skeleton closure with the objects.
 vehicle="$src/objects/vehicle.cpp $src/objects/lift.cpp $src/objects/call_button.cpp \
          $src/objects/simple_object.cpp $src/objects/compound_object.cpp $skeleton"
