@@ -143,6 +143,9 @@
 #ifndef LC_FIX_117
 #define LC_FIX_117 LC_FIX_DEFAULT  // the old Banana norn looks where it turns its head
 #endif
+#ifndef LC_FIX_118
+#define LC_FIX_118 LC_FIX_DEFAULT  // a norn's head stays in place when it blinks
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

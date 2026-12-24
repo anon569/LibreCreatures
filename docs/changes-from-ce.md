@@ -127,6 +127,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The old male Banana Norn looks where it turns its head.  Its file has the
   head's four pictures to the left in reverse order, so it looked up when it
   should look down, and down when it should look up.  (row 117)
+- A norn's head stays in place when it blinks, sleeps, or smiles or frowns.
+  In some shipped heads those pictures are cut differently from the others
+  they share their joints with: the old female Banana Norn's head jumped by
+  up to 10 pixels at every blink.  (row 118)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
