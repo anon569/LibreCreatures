@@ -243,16 +243,19 @@ public:
         CRect client;
         GetClientRect(&client);
         if (!client.IsRectEmpty()) {
-            toolbar.fit(client.Size(), speech);
+            toolbar.fit(client.Size(), multiple_, speech);
         }
         CFrameWnd::RecalcLayout(notify);
     }
 
-    void choose(UINT choice) {
-        toolbar.set_size_choice(choice);
+    void choose(int multiple) {
+        multiple_ = multiple;
         RecalcLayout(TRUE);
         pump(50);
     }
+
+private:
+    int multiple_ = 1;
 };
 
 void report(const char* what, CToolBar& bar, CComboBox& box) {
@@ -339,7 +342,7 @@ int main() {
 
     game.ShowWindow(SW_SHOWNOACTIVATE);
     game.size(640, 420);
-    report("game, automatic at 640", game.toolbar, game.speech);
+    report("game, normal at 640", game.toolbar, game.speech);
     type(game.speech, "hello norn");
     compare("normal, enabled", plain_on, capture(game, 40, "game-1-on"));
     hold(game.toolbar, true);
@@ -353,12 +356,12 @@ int main() {
     struct Size {
         int width;
         int height;
-        UINT choice;
+        int choice;
     };
     for (const Size& size :
-         {Size{800, 560, 0}, Size{972, 694, 0}, Size{1024, 700, 0},
-          Size{1272, 934, 0}, Size{1600, 1100, 0}, Size{1920, 1100, 0},
-          Size{700, 500, 2}, Size{972, 694, 2}, Size{1272, 934, 2}}) {
+         {Size{500, 420, 1}, Size{972, 694, 1}, Size{700, 500, 2},
+          Size{940, 694, 2}, Size{972, 694, 2}, Size{1024, 700, 2},
+          Size{1272, 934, 2}, Size{1600, 1100, 3}, Size{1920, 1100, 3}}) {
         game.size(size.width, size.height);
         game.choose(size.choice);
         const std::string name = "game-" + std::to_string(size.choice) + "-" +
@@ -369,7 +372,7 @@ int main() {
 
     // The enlarged arrow's button answers over its whole width.
     game.size(972, 694);
-    game.choose(0);
+    game.choose(2);
     CRect box;
     game.speech.GetClientRect(&box);
     const CPoint arrow(box.right - 4 - 30, box.bottom / 2);
@@ -399,7 +402,7 @@ int main() {
 
     // Back at the original size everything is as it was, however often.
     game.size(640, 420);
-    for (const UINT choice : {2u, 1u, 2u, 1u}) {
+    for (const int choice : {2, 1, 2, 1}) {
         game.choose(choice);
     }
     ::SetFocus(game);
@@ -428,7 +431,7 @@ int main() {
     // A hidden toolbar follows the window's size without showing.
     game.ShowControlBar(&game.toolbar, FALSE, FALSE);
     game.size(640, 420);
-    for (const UINT choice : {1u, 2u, 1u}) {
+    for (const int choice : {1, 2, 1}) {
         game.choose(choice);
         std::printf("hidden toolbar %s\n",
                     game.toolbar.IsWindowVisible() ? "SHOWS" : "stays hidden");

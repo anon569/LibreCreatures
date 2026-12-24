@@ -16,9 +16,9 @@ constexpr std::uint32_t kWhite = 0xffffff;
 // the same at any size.
 constexpr int kButtonEdge = 2;
 
-// What the title bar and the menu left of the height of a 640 x 480 screen,
-// which the original's bar was made for.
-constexpr int kOriginalHeight = 440;
+// The speech box at its shortest, in the pixels of the original: one short
+// word beside the arrow.
+constexpr int kShortestBox = 60;
 
 ToolbarLayout natural_layout(int multiple) {
     const ToolbarLayout original;
@@ -28,7 +28,7 @@ ToolbarLayout natural_layout(int multiple) {
             original.box_width * multiple};
 }
 
-// As narrow as the bar gets: the pictures keep one picture pixel on each
+// As narrow as the buttons get: the pictures keep one picture pixel on each
 // side, a separator's line one on each side of it, and the box still shows
 // two short words, such as "push food".
 ToolbarLayout compact_layout(int multiple) {
@@ -43,24 +43,6 @@ ToolbarLayout compact_layout(int multiple) {
 int total_width(const ToolbarLayout& layout, ToolbarItems items) {
     return layout.box_width + items.buttons * layout.button_width +
            items.separators * layout.separator_width;
-}
-
-int multiple_for_window(ToolbarItems items, int width, int height) {
-    // k is nearer to size / original than k - 1 is, once that passes their
-    // geometric mean.
-    const auto nearer = [](std::int64_t k, std::int64_t size,
-                           std::int64_t original) {
-        return original * original * k * (k - 1) <= size * size;
-    };
-    const int natural = total_width(natural_layout(1), items);
-    int multiple = 1;
-    for (int k = 2; total_width(compact_layout(k), items) <= width &&
-                    nearer(k, width, natural) &&
-                    nearer(k, height, kOriginalHeight);
-         ++k) {
-        multiple = k;
-    }
-    return multiple;
 }
 
 std::uint32_t system_colour(std::uint32_t pixel, const ToolbarColours& colours) {
@@ -83,11 +65,7 @@ bool operator==(const ToolbarLayout& a, const ToolbarLayout& b) {
            a.box_width == b.box_width;
 }
 
-ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int height,
-                              int multiple) {
-    if (multiple <= 0) {
-        multiple = multiple_for_window(items, width, height);
-    }
+ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int multiple) {
     const ToolbarLayout natural = natural_layout(multiple);
     const ToolbarLayout compact = compact_layout(multiple);
     const int range = total_width(natural, items) - total_width(compact, items);
@@ -96,7 +74,11 @@ ToolbarLayout lay_out_toolbar(ToolbarItems items, int width, int height,
         return natural;
     }
     if (spare <= 0) {
-        return compact;
+        ToolbarLayout layout = compact;
+        layout.box_width = (std::max)(
+            (compact.box_width + spare) / multiple * multiple,
+            kShortestBox * multiple);
+        return layout;
     }
     const auto share = [&](int from, int to) {
         return from + static_cast<int>(static_cast<std::int64_t>(to - from) *

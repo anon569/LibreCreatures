@@ -372,9 +372,10 @@ public:
     void activate_frame_native(int show_command);
     void ActivateFrame(int show_command) override;
     void RecalcLayout(BOOL notify = TRUE) override;
-    // How many times larger this window is than the original's: the whole
-    // multiple an automatic toolbar and Creature's view take.
-    int automatic_multiple() const;
+    // The whole multiple an automatic toolbar and Creature's view are
+    // enlarged by: the one nearest the display scale, and at least double
+    // while the world is.
+    int automatic_multiple();
     // Not native: the "Maximised" value saved beside WindowPosn.
     bool saved_window_maximised() const;
 
@@ -592,6 +593,7 @@ private:
 
     std::unique_ptr<creatures1::application::CMainFrame> frame_policy_;
     C1MainToolBar main_toolbar_;
+    UINT toolbar_size_ = 0;  // the ToolbarSize setting
     C1EventBar event_bar_;
     C1SpeechBox creature_selector_;
     CFont selector_font_;
@@ -1509,7 +1511,7 @@ public:
     int eye_view_zoom_setting() const { return eye_view_zoom_setting_; }
     void set_eye_view_zoom(int setting);
     // Gives the Creature's view the size its setting asks for now; the
-    // automatic one changes with the main window's.
+    // automatic one changes with the world's zoom.
     void update_eye_view_zoom();
     // View > Smooth motion: SDL frames between ticks glide the view and
     // every sprite from where the last tick found them to where it left

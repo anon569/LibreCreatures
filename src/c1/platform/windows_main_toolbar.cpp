@@ -429,24 +429,14 @@ creatures1::ui::ToolbarItems C1MainToolBar::items() const {
     return items;
 }
 
-creatures1::ui::ToolbarLayout C1MainToolBar::layout_for(CSize frame,
-                                                        UINT choice) const {
-    CRect inside(CPoint(0, 0), frame);
-    CalcInsideRect(inside, TRUE);
-    return creatures1::ui::lay_out_toolbar(items(), inside.Width(), frame.cy,
-                                           static_cast<int>(choice));
-}
-
-int C1MainToolBar::automatic_multiple(CSize frame) const {
-    return GetSafeHwnd() != nullptr ? layout_for(frame, 0).multiple : 1;
-}
-
-void C1MainToolBar::fit(CSize frame, C1SpeechBox& speech_box) {
+void C1MainToolBar::fit(CSize frame, int multiple, C1SpeechBox& speech_box) {
     if (GetSafeHwnd() == nullptr || pictures_.empty()) {
         return;
     }
+    CRect inside(CPoint(0, 0), frame);
+    CalcInsideRect(inside, TRUE);
     const creatures1::ui::ToolbarLayout layout =
-        layout_for(frame, size_choice_);
+        creatures1::ui::lay_out_toolbar(items(), inside.Width(), multiple);
     if (layout.multiple == images_multiple_ && layout == layout_) {
         return;
     }
