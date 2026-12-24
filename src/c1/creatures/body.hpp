@@ -33,6 +33,8 @@ public:
                                 std::string& text) const = 0;
 };
 
+using BodyPartFilenameStem = std::uint32_t;
+
 constexpr std::size_t kAttachmentViewCount = 10;
 constexpr std::size_t kLimbChainCount = 6;
 
@@ -113,7 +115,8 @@ struct Body : BodyPart {
                                GenomeSex sex,
                                GenomeLifeStage life_stage,
                                std::uint32_t variant,
-                               const BodyResourceHost& resources);
+                               const BodyResourceHost& resources,
+                               BodyPartFilenameStem* loaded_stem = nullptr);
 
     void serialize(objects::EntityArchive& archive) override;
 
@@ -199,8 +202,6 @@ struct BodyAppearanceSelection {
 // function owns only the body-part mapping and selector normalization.
 BodyAppearanceSelection read_body_appearance_genes(Genome& genome);
 
-using BodyPartFilenameStem = std::uint32_t;
-
 struct BodyPartResourcePath {
     BodyPartFilenameStem stem = 0;
     std::string path;
@@ -216,13 +217,15 @@ BodyPartResourcePath resolve_existing_body_part_filename_with_fallback(
     int resource_directory_index,
     const BodyResourceHost& resources);
 
+// loaded_stem, when given, receives the name of the .ATT file that was read.
 LimbAttachmentTable load_body_part_attachment_data(
     BodyPartIndex body_part_index,
     std::uint32_t genus,
     GenomeSex sex,
     GenomeLifeStage life_stage,
     std::uint32_t variant,
-    const BodyResourceHost& resources);
+    const BodyResourceHost& resources,
+    BodyPartFilenameStem* loaded_stem = nullptr);
 
 std::unique_ptr<BodyPart> create_body_part(
     objects::EntityRegistryHost* registry = nullptr);
