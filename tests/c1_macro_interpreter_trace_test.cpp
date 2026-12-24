@@ -909,7 +909,7 @@ std::uint32_t scrx_key(const char* operands) {
     NullRuntime runtime;
     RecordingScriptRemoval system;
     Macro macro;
-    macro.load_script_text(std::string("scrx ") + operands);
+    macro.load_script_text(std::string("scrx ") + operands + ",endm");
 
     c1::scripting::MacroInterpreterBindings bindings;
     bindings.runtime = &runtime;
@@ -1035,11 +1035,43 @@ void run_script_classifier_key_probe() {
     std::printf("trace_probe case=script_classifier_key ok\n");
 }
 
+// `scrx` (ExecuteInterpreter 00420a1d) returns from the interpreter without
+// taking a scheduled macro out of the scheduler, as `scrp` does, so the
+// script goes on at its next turn.
+void run_script_removal_probe() {
+    NullRuntime runtime;
+    RecordingScriptRemoval system;
+    c1::scripting::MacroInterpreterBindings bindings;
+    bindings.runtime = &runtime;
+    bindings.diagnostics = &system;
+    bindings.system = &system;
+
+    Macro macro;
+    macro.load_script_text(
+        "inst,scrx 2 10 12 1,scrx 2 10 12 2,scrx 2 10 12 9,endm");
+    c1::scripting::g_running_macros.push_back(&macro);
+    macro.execute_interpreter(bindings);
+    // One script a turn, still scheduled after each.
+    for (std::size_t turn = 1; turn <= 3; ++turn) {
+        assert(system.removed.size() == turn);
+        assert(c1::scripting::g_running_macros.size() == 1);
+        macro.execute_interpreter(bindings);
+    }
+    assert(system.removed.size() == 3);
+    assert(packed(system.removed[0]) == 0x020a0c01u);
+    assert(packed(system.removed[1]) == 0x020a0c02u);
+    assert(packed(system.removed[2]) == 0x020a0c09u);
+    // `endm` ended the script: it has left the scheduler.
+    assert(c1::scripting::g_running_macros.empty());
+    std::printf("trace_probe case=script_removal ok\n");
+}
+
 } // namespace
 
 int main() {
     run_dde_output_position_probe();
     run_script_classifier_key_probe();
+    run_script_removal_probe();
     run_drop_disappointment_save_load_probe();
     run_mate_synonym_dispatch_probe("mate,endm");
     run_mate_synonym_dispatch_probe("f**k,endm");
