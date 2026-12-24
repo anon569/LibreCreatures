@@ -1,14 +1,18 @@
-// creatures/joint_tables: row 116's corrections to the shipped norns' joints.
+// creatures/joint_tables: row 116's corrections to the joints of the shipped
+// norns and grendels.
 //
 //   c1_joint_tables_test [<game folder> [<file to write the tables to>]]
 //
 // Without an argument it needs no game files.  With a game folder it builds
-// the body of every shipped norn at every life stage from the real files, and
-// checks what the row changes and what it leaves alone.
+// the bodies of all the shipped norns and grendels at every life stage from
+// the real files.  The same drawing is used by many of them, recoloured, cut
+// differently or mirrored, so its joints must be at the same places wherever
+// it is used: that is checked for all their pictures.
 #include "common/compat.hpp"
 #include "creatures/joint_tables.hpp"
 #include "creatures/skeleton.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdint>
@@ -19,7 +23,9 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace creatures1;
@@ -34,94 +40,128 @@ void check(bool ok, const std::string& what) {
     }
 }
 
-BodyPartFilenameStem stem_of(const char* name) {
-    BodyPartFilenameStem stem = 0;
-    for (int index = 0; index < 4; ++index) {
-        stem |= static_cast<BodyPartFilenameStem>(
-                    static_cast<std::uint8_t>(name[index]))
-                << (index * 8);
+using Joints = std::vector<std::array<int, 2>>;
+
+Joints joints_of(const LimbAttachmentTable& table, std::size_t view) {
+    return {{table.anchor_a_x[view], table.anchor_a_y[view]},
+            {table.anchor_b_x[view], table.anchor_b_y[view]}};
+}
+
+Joints joints_of(const BodyAttachmentTable& table, std::size_t view) {
+    Joints joints;
+    for (std::size_t chain = 0; chain < kLimbChainCount; ++chain) {
+        joints.push_back(
+            {table.join_x[chain][view], table.join_y[chain][view]});
     }
-    return stem;
+    return joints;
 }
 
-using LimbView = std::array<int, 4>;
-
-LimbView limb_view(const LimbAttachmentTable& table, std::size_t view) {
-    return {table.anchor_a_x[view], table.anchor_a_y[view],
-            table.anchor_b_x[view], table.anchor_b_y[view]};
-}
-
-void set_limb_view(LimbAttachmentTable& table, std::size_t view,
-                   const LimbView& joints) {
-    table.anchor_a_x[view] = static_cast<std::uint8_t>(joints[0]);
-    table.anchor_a_y[view] = static_cast<std::uint8_t>(joints[1]);
-    table.anchor_b_x[view] = static_cast<std::uint8_t>(joints[2]);
-    table.anchor_b_y[view] = static_cast<std::uint8_t>(joints[3]);
+// The shipped tables are not here.  A row knows its table by a hash that runs
+// backwards too, so a made-up one passes for it when the last of its pictures
+// has the right height.
+template <typename Table>
+JointPictureSizes pictures_for(std::uint32_t row, const Table& table) {
+    constexpr std::uint32_t kPrime = 0x01000193;
+    constexpr std::uint32_t kInverse = 0x359c449b;  // of the prime
+    static_assert(kPrime * kInverse == 1);
+    JointPictureSizes pictures{};
+    std::uint32_t hash = 0x811c9dc5;
+    for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+        for (const std::array<int, 2>& joint : joints_of(table, view)) {
+            for (const int number : joint) {
+                hash = (hash ^ static_cast<std::uint32_t>(number)) * kPrime;
+            }
+        }
+    }
+    for (std::size_t number = 0; number < 2 * pictures.size() - 1; ++number) {
+        hash *= kPrime;  // the other sizes are 0
+    }
+    pictures.back().height = static_cast<int>(hash ^ (row * kInverse));
+    return pictures;
 }
 
 void check_a_limb() {
-    // H014.att, view 7: a right foot joined to the shin by its toes.
-    const LimbView shipped{0, 1, 14, 4};
-    const LimbView correct{14, 4, 0, 1};
-    JointPictureSizes pictures{};
-    pictures[7] = {24, 11};
-
-    LimbAttachmentTable table{};
-    set_limb_view(table, 6, {3, 4, 5, 6});
-    set_limb_view(table, 7, shipped);
-    correct_shipped_joints(stem_of("H014"), pictures, table);
-    check(limb_view(table, 7) == correct, "the foot hangs from its ankle");
-    check(limb_view(table, 6) == LimbView{3, 4, 5, 6},
-          "a view with no correction stays");
-    correct_shipped_joints(stem_of("H014"), pictures, table);
-    check(limb_view(table, 7) == correct, "a second pass changes nothing");
-
-    set_limb_view(table, 7, shipped);
-    correct_shipped_joints(stem_of("H018"), pictures, table);
-    check(limb_view(table, 7) == shipped, "another breed's file stays");
-
-    const LimbView other{0, 1, 14, 5};
-    set_limb_view(table, 7, other);
-    correct_shipped_joints(stem_of("H014"), pictures, table);
-    check(limb_view(table, 7) == other, "a table that was edited stays");
-
-    set_limb_view(table, 7, shipped);
-    for (const JointPictureSize size : {JointPictureSize{28, 11},
-                                        JointPictureSize{24, 12},
-                                        JointPictureSize{}}) {
-        pictures[7] = size;
-        correct_shipped_joints(stem_of("H014"), pictures, table);
-        check(limb_view(table, 7) == shipped,
-              "the table of a replaced picture stays");
+    // H414.ATT, a right foot: all joints are 1 pixel short both ways, and the
+    // toes' in the views 7 and 8 are elsewhere besides.
+    constexpr std::uint32_t kRow = 0x64b49c29;
+    LimbAttachmentTable shipped{};
+    for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+        shipped.anchor_a_x[view] = static_cast<std::uint8_t>(10 + view);
+        shipped.anchor_a_y[view] = 3;
+        shipped.anchor_b_x[view] = static_cast<std::uint8_t>(30 - view);
+        shipped.anchor_b_y[view] = 20;
     }
+    const JointPictureSizes pictures = pictures_for(kRow, shipped);
+    LimbAttachmentTable table = shipped;
+    correct_shipped_joints(pictures, table);
+    for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+        const int x = static_cast<int>(view);
+        Joints expected{{11 + x, 4}, {31 - x, 21}};
+        if (view == 7) {
+            expected[1] = {23, 21};
+        } else if (view == 8) {
+            expected[1] = {24, 22};
+        }
+        check(joints_of(table, view) == expected, "a limb's joints move");
+    }
+    const LimbAttachmentTable corrected = table;
+    correct_shipped_joints(pictures, table);
+    check(table.anchor_b_x == corrected.anchor_b_x &&
+              table.anchor_b_y == corrected.anchor_b_y,
+          "a second pass changes nothing");
+
+    LimbAttachmentTable edited = shipped;
+    edited.anchor_a_y[5] = 4;
+    correct_shipped_joints(pictures, edited);
+    check(joints_of(edited, 0) == joints_of(shipped, 0),
+          "a table that was edited stays");
+    JointPictureSizes replaced = pictures;
+    replaced[3].width = 1;
+    table = shipped;
+    correct_shipped_joints(replaced, table);
+    check(joints_of(table, 0) == joints_of(shipped, 0),
+          "the table of a replaced picture stays");
 }
 
 void check_a_body() {
-    // B024.att, view 9: one joint for both legs and one for both arms.
-    const std::array<int, 12> shipped{13, 1, 23, 22, 23, 22,
-                                      1,  22, 1, 22, 0,  9};
-    BodyAttachmentTable table{};
-    for (std::size_t chain = 0; chain < kLimbChainCount; ++chain) {
-        table.join_x[chain][9] =
-            static_cast<std::uint8_t>(shipped[chain * 2]);
-        table.join_y[chain][9] =
-            static_cast<std::uint8_t>(shipped[chain * 2 + 1]);
+    // B401.ATT: in view 2 all joints are 1 and 2 pixels short, in view 0 the
+    // hips and the shoulders are off by less than the neck.
+    constexpr std::uint32_t kRow = 0xe6adc14e;
+    BodyAttachmentTable shipped{};
+    for (auto& chain : shipped.join_x) {
+        chain.fill(20);
     }
-    JointPictureSizes pictures{};
-    pictures[9] = {28, 48};
-    const BodyAttachmentTable before = table;
-    correct_shipped_joints(stem_of("B024"), pictures, table);
-    check(table.join_x == before.join_x && table.join_y == before.join_y,
-          "a tail joint that is not the shipped one keeps the view");
-    table.join_y[5][9] = 0;
-    correct_shipped_joints(stem_of("B024"), pictures, table);
-    check(table.join_x[1][9] != table.join_x[2][9] &&
-              table.join_x[3][9] != table.join_x[4][9],
-          "legs and arms get joints of their own");
-    check(table.join_x[0][9] == 13 && table.join_y[0][9] == 1,
-          "the neck stays");
-    check(table.join_x[5][9] == 0 && table.join_y[5][9] == 0,
-          "the tail joint stays");
+    for (auto& chain : shipped.join_y) {
+        chain.fill(30);
+    }
+    BodyAttachmentTable table = shipped;
+    correct_shipped_joints(pictures_for(kRow, shipped), table);
+    check(joints_of(table, 0) == Joints{{23, 31}, {19, 31}, {19, 31},
+                                        {20, 31}, {20, 31}, {20, 30}},
+          "a body's joints move, but for the tail's");
+    check(joints_of(table, 2) == Joints{{21, 32}, {21, 32}, {21, 32},
+                                        {21, 32}, {21, 32}, {20, 30}},
+          "a whole view moves");
+}
+
+void check_old_heads() {
+    // Made-up numbers with the hashes of A030.ATT, A032.ATT and A430.ATT.
+    constexpr std::array<std::array<std::uint8_t, 5>, 3> kLast{
+        {{15, 45, 45, 47, 40}, {57, 25, 6, 216, 61}, {38, 4, 23, 135, 55}}};
+    for (const std::array<std::uint8_t, 5>& last : kLast) {
+        LimbAttachmentTable table;
+        for (auto* numbers : {&table.anchor_a_x, &table.anchor_a_y,
+                              &table.anchor_b_x, &table.anchor_b_y}) {
+            numbers->fill(7);
+        }
+        check(!is_old_head_table(table), "another head's table");
+        table.anchor_b_y[8] = last[0];
+        table.anchor_a_x[9] = last[1];
+        table.anchor_a_y[9] = last[2];
+        table.anchor_b_x[9] = last[3];
+        table.anchor_b_y[9] = last[4];
+        check(is_old_head_table(table), "an old head's table is known");
+    }
 }
 
 // The game's files in a folder, found whatever the case of their names.
@@ -171,10 +211,20 @@ int word(const std::string& bytes, std::size_t at) {
            (static_cast<std::uint8_t>(bytes[at + 1]) << 8);
 }
 
-// A built body: its parts' tables in part order, head to right forearm.
-struct Tables {
-    BodyAttachmentTable body;
-    std::array<LimbAttachmentTable, 12> limbs;
+constexpr std::size_t kPartCount = 12;
+
+struct Creature {
+    std::uint32_t genus;  // 0 norn, 1 grendel
+    GenomeSex sex;
+    int stage;
+    int breed;
+};
+
+// A built body: the sprite files of its parts, head to right hand, and the
+// joints of their ten views.
+struct BuiltBody {
+    std::array<std::string, kPartCount> sprite_paths;
+    std::array<std::array<Joints, kAttachmentViewCount>, kPartCount> joints;
 };
 
 class LifetimeHost final : public SkeletonLifetimeHost {
@@ -186,27 +236,32 @@ public:
     void release_gallery(display::Gallery&) override {}
 };
 
-Tables build(FolderHost& files, GenomeSex sex, int stage, int slot) {
+BuiltBody build(FolderHost& files, const Creature& creature) {
     LifetimeHost lifetime;
     Skeleton skeleton(&lifetime);
-    skeleton.creature_genus_selector = 0;
-    skeleton.body_part_variant_by_index.fill(static_cast<std::uint8_t>(slot));
+    skeleton.creature_genus_selector = creature.genus;
+    skeleton.body_part_variant_by_index.fill(
+        static_cast<std::uint8_t>(creature.breed));
 
     display::Gallery gallery;
     gallery.image_count = 26 + 11 * 10;
     gallery.images = std::make_unique<display::Image[]>(gallery.image_count);
     SkeletonBodyBuildServices services{files};
     services.gallery = &gallery;
-    services.sex = sex;
-    services.life_stage = static_cast<GenomeLifeStage>(stage);
+    services.sex = creature.sex;
+    services.life_stage = static_cast<GenomeLifeStage>(creature.stage);
+    BuiltBody built;
     std::uint32_t next = 0;
-    for (std::uint32_t part = 0; part < 12; ++part) {
-        const BodyPartResourcePath sprite =
+    for (std::uint32_t part = 0; part < kPartCount; ++part) {
+        built.sprite_paths[part] =
             resolve_existing_body_part_filename_with_fallback(
-                static_cast<BodyPartIndex>(part), 0, sex, services.life_stage,
-                static_cast<std::uint32_t>(slot), "SPR", 13, files);
+                static_cast<BodyPartIndex>(part), creature.genus, creature.sex,
+                services.life_stage, static_cast<std::uint32_t>(creature.breed),
+                "SPR", 13, files)
+                .path;
         std::string bytes;
-        check(files.read_text_file(sprite.path, bytes), "a sprite file reads");
+        check(files.read_text_file(built.sprite_paths[part], bytes),
+              "a sprite file reads");
         services.image_index_base[part] = static_cast<std::uint8_t>(next);
         for (std::size_t frame = 0; frame < kBodyPartSpriteFrameCounts[part];
              ++frame) {
@@ -217,22 +272,165 @@ Tables build(FolderHost& files, GenomeSex sex, int stage, int slot) {
     }
     check(skeleton.construct_body_parts(services), "the body is built");
 
-    Tables tables;
-    tables.body = skeleton.body->attachment_table;
-    const std::array<std::array<int, 3>, 5> chains{
-        {{0, -1, -1}, {2, 3, 4}, {5, 6, 7}, {8, 9, -1}, {10, 11, -1}}};
-    for (std::size_t chain = 0; chain < chains.size(); ++chain) {
-        const LimbPart* limb = skeleton.limb_chain_heads[chain];
-        for (const int part : chains[chain]) {
-            if (part >= 0) {
-                tables.limbs[static_cast<std::size_t>(part)] =
-                    limb->attachment_table;
-                limb = limb->next_in_chain;
+    for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+        built.joints[1][view] =
+            joints_of(skeleton.body->attachment_table, view);
+        built.joints[1][view].pop_back();  // the tail's
+    }
+    constexpr std::array<std::array<std::size_t, 3>, 5> kChains{
+        {{0, 0, 0}, {2, 3, 4}, {5, 6, 7}, {8, 9, 0}, {10, 11, 0}}};
+    for (std::size_t chain = 0; chain < kChains.size(); ++chain) {
+        std::size_t place = 0;
+        for (const LimbPart* limb = skeleton.limb_chain_heads[chain];
+             limb != nullptr; limb = limb->next_in_chain) {
+            for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+                built.joints[kChains[chain][place]][view] =
+                    joints_of(limb->attachment_table, view);
+            }
+            ++place;
+        }
+    }
+    return built;
+}
+
+// The outline of a picture without the empty border.  Mirror images have the
+// same outline: of the two ways round it is the one that sorts first.
+struct Outline {
+    std::string rows;
+    int left = 0;
+    int top = 0;
+    int width = 0;
+    bool mirrored = false;
+    bool symmetrical = false;
+};
+
+Outline outline_of(const std::string& sprite, std::size_t picture) {
+    const std::size_t record = 2 + picture * 8;
+    const std::size_t pixels =
+        static_cast<std::size_t>(word(sprite, record)) |
+        (static_cast<std::size_t>(word(sprite, record + 2)) << 16);
+    const int width = word(sprite, record + 4);
+    const int height = word(sprite, record + 6);
+    const auto drawn = [&](int x, int y) {
+        return sprite[pixels + static_cast<std::size_t>(y * width + x)] != 0;
+    };
+    int right = -1;
+    int bottom = -1;
+    Outline outline;
+    outline.left = width;
+    outline.top = height;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (drawn(x, y)) {
+                outline.left = std::min(outline.left, x);
+                outline.top = std::min(outline.top, y);
+                right = std::max(right, x);
+                bottom = std::max(bottom, y);
             }
         }
     }
-    return tables;
+    outline.width = right - outline.left + 1;
+    std::string mirror;
+    for (int y = outline.top; y <= bottom; ++y) {
+        for (int x = outline.left; x <= right; ++x) {
+            outline.rows += drawn(x, y) ? '#' : '.';
+            mirror += drawn(right + outline.left - x, y) ? '#' : '.';
+        }
+        outline.rows += '\n';
+        mirror += '\n';
+    }
+    outline.symmetrical = mirror == outline.rows;
+    outline.mirrored = mirror < outline.rows;
+    if (outline.mirrored) {
+        outline.rows = mirror;
+    }
+    return outline;
 }
+
+// The joints measured from the corner of the drawing's outline.
+Joints on_outline(Joints joints, const Outline& outline, bool mirrored) {
+    for (std::array<int, 2>& joint : joints) {
+        joint[0] -= outline.left;
+        joint[1] -= outline.top;
+        if (mirrored) {
+            joint[0] = outline.width - 1 - joint[0];
+        }
+    }
+    if (mirrored && joints.size() == 5) {  // left and right change places
+        std::swap(joints[1], joints[2]);
+        std::swap(joints[3], joints[4]);
+    }
+    return joints;
+}
+
+int distance(const Joints& left, const Joints& right) {
+    int largest = 0;
+    for (std::size_t joint = 0; joint < left.size(); ++joint) {
+        for (std::size_t axis = 0; axis < 2; ++axis) {
+            largest = std::max(
+                largest, std::abs(left[joint][axis] - right[joint][axis]));
+        }
+    }
+    return largest;
+}
+
+// Compares the joints of all pictures that show the same drawing.
+class SameDrawings {
+public:
+    explicit SameDrawings(const FolderHost& files) : files_(files) {}
+
+    void add(const BuiltBody& built, const Creature& creature) {
+        // The kinds of part; the left and the right limb are one.
+        constexpr std::array<int, kPartCount> kKinds{0, 1, 2, 3, 4, 2,
+                                                     3, 4, 5, 6, 5, 6};
+        for (std::size_t part = 0; part < kPartCount; ++part) {
+            const std::string& path = built.sprite_paths[part];
+            if (!seen_.insert({path, built.joints[part]}).second) {
+                continue;
+            }
+            std::string sprite;
+            files_.read_text_file(path, sprite);
+            for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+                // Row 117 shows another picture than the file's.
+                if (part == 8 && view == 9 && creature.genus == 0 &&
+                    creature.sex == GenomeSex::male && creature.stage == 0 &&
+                    creature.breed == 0) {
+                    continue;
+                }
+                const Outline outline = outline_of(sprite, view);
+                const Joints& joints = built.joints[part][view];
+                const Joints here = on_outline(joints, outline,
+                                               outline.mirrored);
+                // The Forest breed has its ankles elsewhere on the drawings
+                // it shares, on the shin and on the foot alike.
+                const auto [first, is_new] = places_.insert(
+                    {{kKinds[part], creature.breed == 5, outline.rows}, here});
+                if (is_new) {
+                    continue;
+                }
+                int apart = distance(first->second, here);
+                if (outline.symmetrical) {
+                    apart = std::min(
+                        apart, distance(first->second,
+                                        on_outline(joints, outline, true)));
+                }
+                ++compared;
+                different += apart != 0;
+                largest = std::max(largest, apart);
+            }
+        }
+    }
+
+    int compared = 0;
+    int different = 0;
+    int largest = 0;
+
+private:
+    const FolderHost& files_;
+    std::set<std::tuple<std::string,
+                        std::array<Joints, kAttachmentViewCount>>> seen_;
+    std::map<std::tuple<int, bool, std::string>, Joints> places_;
+};
 
 void check_game_folder(const char* folder, const char* output) {
     FolderHost files{folder};
@@ -240,58 +438,28 @@ void check_game_folder(const char* folder, const char* output) {
     if (output != nullptr) {
         out.open(output);
     }
-    int changed_views = 0;
-    for (const GenomeSex sex : {GenomeSex::male, GenomeSex::female}) {
-        for (int slot = 0; slot < 8; ++slot) {
+    SameDrawings drawings(files);
+    for (int kind = 0; kind < 9; ++kind) {
+        for (const GenomeSex sex : {GenomeSex::male, GenomeSex::female}) {
             for (int stage = 0; stage < 7; ++stage) {
-                const Tables built = build(files, sex, stage, slot);
-                for (std::uint32_t part = 0; part < 12; ++part) {
-                    if (part == 1) {
-                        continue;
-                    }
-                    BodyPartFilenameStem stem = 0;
-                    const LimbAttachmentTable shipped =
-                        load_body_part_attachment_data(
-                            static_cast<BodyPartIndex>(part), 0, sex,
-                            static_cast<GenomeLifeStage>(stage),
-                            static_cast<std::uint32_t>(slot), files, &stem);
-                    for (std::size_t view = 0; view < 10; ++view) {
-                        changed_views += limb_view(shipped, view) !=
-                                         limb_view(built.limbs[part], view);
-                    }
-                }
+                const bool grendel = kind == 8;
+                const Creature creature{grendel ? 1U : 0U, sex, stage,
+                                        grendel ? 0 : kind};
+                const BuiltBody built = build(files, creature);
+                drawings.add(built, creature);
                 if (LC_FIX(116) && stage >= 3 && stage < 6) {
-                    // Life stages 3 to 5 show stage 2's pictures, but the
-                    // female of slot 0 has a head table of her own for them.
-                    const LimbAttachmentTable younger =
-                        build(files, sex, 2, slot).limbs[0];
-                    const LimbAttachmentTable& head = built.limbs[0];
-                    for (std::size_t view = 0; view < 10; ++view) {
-                        check(std::abs(younger.anchor_a_x[view] -
-                                       head.anchor_a_x[view]) <= 3 &&
-                                  std::abs(younger.anchor_a_y[view] -
-                                           head.anchor_a_y[view]) <= 3,
-                              "a head picture has the same neck at any age");
-                    }
+                    Creature younger = creature;
+                    younger.stage = 2;
+                    check(build(files, younger).joints == built.joints,
+                          "the same pictures have the same joints at any age");
                 }
                 if (out.is_open()) {
-                    out << static_cast<int>(sex) << ' ' << stage << ' '
-                        << slot;
-                    for (std::uint32_t part = 0; part < 12; ++part) {
-                        for (std::size_t view = 0; view < 10; ++view) {
-                            if (part == 1) {
-                                for (std::size_t chain = 0; chain < 5;
-                                     ++chain) {
-                                    out << ' '
-                                        << int{built.body.join_x[chain][view]}
-                                        << ' '
-                                        << int{built.body.join_y[chain][view]};
-                                }
-                                continue;
-                            }
-                            for (const int joint :
-                                 limb_view(built.limbs[part], view)) {
-                                out << ' ' << joint;
+                    out << creature.genus << ' ' << static_cast<int>(sex)
+                        << ' ' << stage << ' ' << creature.breed;
+                    for (const auto& views : built.joints) {
+                        for (const Joints& joints : views) {
+                            for (const std::array<int, 2>& joint : joints) {
+                                out << ' ' << joint[0] << ' ' << joint[1];
                             }
                         }
                     }
@@ -300,9 +468,13 @@ void check_game_folder(const char* folder, const char* output) {
             }
         }
     }
-    check((changed_views != 0) == static_cast<bool>(LC_FIX(116)),
-          "the row, and only the row, changes the joints");
-    std::printf("game folder: %d views changed, PASS\n", changed_views);
+    std::printf("same drawings: %d compared, %d joined differently, by up to "
+                "%d pixels\n",
+                drawings.compared, drawings.different, drawings.largest);
+    // What is left is the makers' own: the far limb is joined a pixel or two
+    // beside the near one.
+    check(LC_FIX(116) ? drawings.largest <= 2 : drawings.largest > 30,
+          "the same drawing is joined at the same place");
 }
 
 } // namespace
@@ -310,8 +482,9 @@ void check_game_folder(const char* folder, const char* output) {
 int main(int argc, char** argv) {
     check_a_limb();
     check_a_body();
-    std::printf("shipped joints: PASS\n");
+    check_old_heads();
     if (argc > 1) {
         check_game_folder(argv[1], argc > 2 ? argv[2] : nullptr);
     }
+    std::printf("joint tables: PASS\n");
 }

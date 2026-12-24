@@ -138,13 +138,13 @@
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
 #ifndef LC_FIX_116
-#define LC_FIX_116 LC_FIX_DEFAULT  // norns' heads and limbs joined where they belong
+#define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
 #endif
 #ifndef LC_FIX_117
-#define LC_FIX_117 LC_FIX_DEFAULT  // the old Banana norn looks where it turns its head
+#define LC_FIX_117 LC_FIX_DEFAULT  // misplaced pictures of three creatures shown in the right view
 #endif
 #ifndef LC_FIX_118
-#define LC_FIX_118 LC_FIX_DEFAULT  // a norn's head stays in place when it blinks
+#define LC_FIX_118 LC_FIX_DEFAULT  // a head stays in place when the eyes shut or the face changes
 #endif
 
 // Scripts.

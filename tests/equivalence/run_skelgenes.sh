@@ -32,20 +32,21 @@ for build in fixed rows; do
     tail -1 "$out/skelgenes-$build.txt" | sed "s/^/$build: /"
 done
 # The native build matches on every case, so each difference of LC as
-# shipped comes from a switch in the code under test: row 83, which the rows
-# build fixes alone.
+# shipped comes from a switch in the code under test: rows 83, 88 and 116 to
+# 118, which the rows build fixes alone.
 grep -o '^case [0-9]*' "$out/skelgenes-fixed.txt" > "$out/skelgenes-fixed.cases"
 grep -o '^case [0-9]*' "$out/skelgenes-rows.txt" > "$out/skelgenes-rows.cases"
 if cmp -s "$out/skelgenes-fixed.cases" "$out/skelgenes-rows.cases"; then
-    echo "LC as shipped: every differing case is explained by row 83"
+    echo "LC as shipped: every differing case is explained by rows 83, 88 and 116 to 118"
 else
-    echo "LC as shipped: differing cases not explained by row 83"; status=1
+    echo "LC as shipped: differing cases not explained by rows 83, 88 and 116 to 118"; status=1
 fi
 switches=$( (for f in load_genome load_genus_identity load_appearance_genes build_creature_sprite_gallery \
-                 construct_body_parts select_normal_render_plane apply_pose_string; do
+                 construct_body_parts select_normal_render_plane apply_pose_string \
+                 recompute_body_part_layout; do
                  awk "/^[A-Za-z:0-9_]+ Skeleton::$f\\(/,/^}/" "$src/creatures/skeleton.cpp"
              done
              awk '/^[A-Za-z:0-9_]+ SpriteIndexWriter::/,/^}/' "$src/display/sprite_cache.cpp"
              cat "$src/display/palette.cpp") | grep -o 'LC_FIX([0-9]*)' | sort -u | tr '\n' ' ')
-[ "$switches" = "LC_FIX(83) " ] || { echo "unexpected switches: $switches"; status=1; }
+[ "$switches" = "LC_FIX(116) LC_FIX(117) LC_FIX(118) LC_FIX(83) LC_FIX(88) " ] || { echo "unexpected switches: $switches"; status=1; }
 exit $status

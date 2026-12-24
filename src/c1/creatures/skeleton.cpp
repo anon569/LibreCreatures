@@ -1,6 +1,6 @@
 #include "skeleton.hpp"
-#include "head_pictures.hpp"
 #include "joint_tables.hpp"
+#include "part_pictures.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
 #include "../display/sprite_cache.hpp"
@@ -484,20 +484,18 @@ bool Skeleton::construct_body_parts(
         if (limb == nullptr) {
             return std::unique_ptr<LimbPart>{};
         }
-        BodyPartFilenameStem joints_stem = 0;
         limb->attachment_table = load_body_part_attachment_data(
             part, creature_genus_selector, services.sex, services.life_stage,
-            variant, services.body_resources, &joints_stem);
+            variant, services.body_resources);
         // LibreCreatures deviation (row 116): the joints of the shipped
-        // norns, where they do not fit the pictures (joint_tables).
+        // creatures, where they do not fit the pictures (joint_tables).
         // Skeleton::LoadGenome @0043c800 looks up a part's picture and its
         // joints separately, each falling back to a younger life stage.  The
-        // joints of the old heads are named for stage 3, so from then on two
-        // breeds' adult heads were hung by the old one's neck.
+        // joints of three old heads are named for stage 3, so from then on
+        // the grown norns' heads were hung by the old ones' necks.
         if (LC_FIX(116)) {
             if (part == BodyPartIndex::head &&
-                is_shipped_old_head_table(joints_stem,
-                                          limb->attachment_table)) {
+                is_old_head_table(limb->attachment_table)) {
                 const std::uint32_t picture_stem =
                     resolve_sprite_source(
                         part, creature_genus_selector, services.sex,
@@ -510,11 +508,10 @@ bool Skeleton::construct_body_parts(
                     limb->attachment_table = load_body_part_attachment_data(
                         part, creature_genus_selector, services.sex,
                         static_cast<GenomeLifeStage>(picture_stage), variant,
-                        services.body_resources, &joints_stem);
+                        services.body_resources);
                 }
             }
             correct_shipped_joints(
-                joints_stem,
                 joint_picture_sizes(
                     *services.gallery,
                     services.image_index_base[body_part_number(part)]),
@@ -530,18 +527,16 @@ bool Skeleton::construct_body_parts(
 
     std::unique_ptr<Body> new_body =
         create_body(services.entity_registry);
-    BodyPartFilenameStem body_joints_stem = 0;
     if (new_body == nullptr ||
         !new_body->load_attachment_table(
             creature_genus_selector,
             services.sex, services.life_stage,
             body_part_variant_by_index[body_part_number(BodyPartIndex::body)],
-            services.body_resources, &body_joints_stem)) {
+            services.body_resources)) {
         return false;
     }
     if (LC_FIX(116)) {  // as the limbs' above
         correct_shipped_joints(
-            body_joints_stem,
             joint_picture_sizes(
                 *services.gallery,
                 services.image_index_base[body_part_number(
@@ -1574,14 +1569,14 @@ void Skeleton::recompute_body_part_layout() {
     }
 
     LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
-    // LibreCreatures deviation (row 117): one shipped head has its views to
-    // the left in reverse order (head_pictures), so that norn looked up when
-    // it should look down, and down when it should look up.
-    if (LC_FIX(117) && head != nullptr) {
-        head->attachment_frame_index =
-            head_picture_of_view(*head, head->attachment_frame_index);
-        head->set_image_index(static_cast<std::uint8_t>(
-            head->image_index_base() + head->attachment_frame_index));
+    // LibreCreatures deviation (row 117): three shipped sprite files hold some
+    // views in the wrong places (part_pictures), so an old norn looked up when
+    // it should look down, a baby norn's arm stuck out behind its shoulder and
+    // a grendel's hand was turned back to front.
+    if (LC_FIX(117)) {
+        show_misplaced_pictures(
+            head, limb_chain_heads[chain_index(BodyLimbChain::left_arm)],
+            limb_chain_heads[chain_index(BodyLimbChain::right_arm)]);
     }
 
     const BodyLimbChain down_leg =
@@ -1676,9 +1671,10 @@ void Skeleton::recompute_body_part_layout() {
             head->image_index_base() + head_frame_offset +
             head->attachment_frame_index));
         // LibreCreatures deviation (row 118): the ten views' joints also
-        // place the faces and the pictures with the eyes shut, but in some
-        // shipped heads those are cut differently (head_pictures), so the
-        // head jumped aside when the norn blinked, slept or felt something.
+        // place the faces and the pictures with the eyes shut, but in most
+        // shipped heads some of those are cut differently (part_pictures), so
+        // the head jumped aside when the norn blinked, slept or changed its
+        // face.
         if (LC_FIX(118)) {
             const HeadPictureShift shift = head_picture_shift(
                 *head, static_cast<std::uint8_t>(
