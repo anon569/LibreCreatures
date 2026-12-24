@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -245,6 +246,16 @@ void apply_selected_creature(CreatureSelectionCycleHost& host,
                               creatures1::creatures::CreatureSelectionEntry*
                                   creature,
                               bool return_to_creature);
+
+// `dde: putb data` (Macro::ExecuteDDECommand @ 0x0041bcb0, 0041bdd9 to
+// 0041bf01): a kit writes the creature's record, its name among it.  The name
+// becomes the word the creature answers to, and the Creatures menu and all
+// that names the selected creature show the new one.
+void write_creature_history(
+    CreatureSelectionCycleHost& host,
+    creatures1::creatures::Creature& creature,
+    std::string_view text,
+    const std::function<void()>& rebuild_selection_menu);
 
 void select_creature_by_menu_command(CreatureSelectionCycleHost& host,
                                      int menu_index);
