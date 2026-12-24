@@ -62,11 +62,12 @@ inline constexpr int kToolbarPictureHeight = 15;
 inline constexpr int kToolbarPadding = 5;
 
 // A button's picture as the toolbar's image list holds it: enlarged, in the
-// system's colours, on the button face.  Its rectangle fills the button
-// from one raised edge to the other and is `padding` lower than it, half of
+// system's colours, on the button face.  Its rectangle lies between the
+// button's raised edges and is `padding` lower than the button, half of
 // which the toolbar leaves above it.  The picture stands where the original
-// has it, three picture pixels below the button's top, and leaves one free
-// to its right and below for the white edge of a disabled button's.
+// has it, three picture pixels below the button's top.  A disabled one has
+// a white edge one picture pixel further right and down; an enabled one
+// leaves a pixel free on the right, where it moves when it is pressed.
 ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarColours& colours,
                                       const ToolbarLayout& layout,
