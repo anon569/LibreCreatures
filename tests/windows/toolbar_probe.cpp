@@ -425,6 +425,20 @@ int main() {
             capture(game, 80, "game-2-added"));
     ::DeleteObject(kit);
 
+    // A hidden toolbar follows the window's size without showing.
+    game.ShowControlBar(&game.toolbar, FALSE, FALSE);
+    game.size(640, 420);
+    for (const UINT choice : {1u, 2u, 1u}) {
+        game.choose(choice);
+        std::printf("hidden toolbar %s\n",
+                    game.toolbar.IsWindowVisible() ? "SHOWS" : "stays hidden");
+    }
+    game.ShowControlBar(&game.toolbar, TRUE, FALSE);
+    pump(100);
+    ::SetFocus(game);
+    compare("normal, shown again", plain_idle,
+            capture(game, 40, "game-1-shown"));
+
     game.DestroyWindow();
     plain.DestroyWindow();
     return 0;

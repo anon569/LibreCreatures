@@ -270,7 +270,8 @@ void C1SpeechBox::OnPaint() {
     GetClientRect(&client);
     // The system draws the box at the original size; enlarging that keeps
     // every pixel of it as large as a picture's.
-    const CSize size(client.Width() / multiple_, client.Height() / multiple_);
+    const CSize size((client.Width() + multiple_ - 1) / multiple_,
+                     (client.Height() + multiple_ - 1) / multiple_);
     const bool enabled = IsWindowEnabled() != FALSE;
     const COLORREF field =
         ::GetSysColor(enabled ? COLOR_WINDOW : COLOR_BTNFACE);
@@ -441,29 +442,27 @@ void C1MainToolBar::fit(CSize frame, C1SpeechBox& speech_box) {
     }
     const creatures1::ui::ToolbarLayout layout =
         layout_for(frame, size_choice_);
-    const bool same_pictures = layout.multiple == images_multiple_;
-    if (same_pictures && layout == layout_) {
+    if (layout.multiple == images_multiple_ && layout == layout_) {
         return;
     }
-    SetRedraw(FALSE);
-    if (same_pictures || use_pictures(layout.multiple)) {
-        layout_ = layout;
-        size_buttons();
-        const int count = GetToolBarCtrl().GetButtonCount();
-        for (int index = 0; index < count; ++index) {
-            const UINT style = GetButtonStyle(index);
-            if ((style & TBBS_SEPARATOR) != 0) {
-                // A separator's "image" is its width.
-                SetButtonInfo(index, GetItemID(index), style,
-                              index == 0 ? layout.box_width
-                                         : layout.separator_width);
-            }
-        }
-        CRect slot;
-        GetItemRect(0, &slot);
-        speech_box.place(slot, layout.multiple);
+    if (layout.multiple != images_multiple_ && !use_pictures(layout.multiple)) {
+        return;
     }
-    SetRedraw(TRUE);
+    layout_ = layout;
+    size_buttons();
+    const int count = GetToolBarCtrl().GetButtonCount();
+    for (int index = 0; index < count; ++index) {
+        const UINT style = GetButtonStyle(index);
+        if ((style & TBBS_SEPARATOR) != 0) {
+            // A separator's "image" is its width.
+            SetButtonInfo(index, GetItemID(index), style,
+                          index == 0 ? layout.box_width
+                                     : layout.separator_width);
+        }
+    }
+    CRect slot;
+    GetItemRect(0, &slot);
+    speech_box.place(slot, layout.multiple);
     Invalidate();
 }
 
