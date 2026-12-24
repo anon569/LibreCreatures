@@ -105,6 +105,9 @@ constexpr std::array<std::string_view, 10> kKitDisplayOrder = {
     "Sex.OLE",      "Overview.OLE",  "BiochemKit.OLE",     "ObjectInjector.OLE",
     "Score.OLE",    "Funeral.OLE"};
 
+// The command of the kit in slot 0; the other slots' follow.
+constexpr std::uint32_t kFirstToolCommand = 0x8086;
+
 std::size_t display_rank(std::string_view prog_id) {
     for (std::size_t rank = 0; rank < kKitDisplayOrder.size(); ++rank) {
         if (prog_id.size() == kKitDisplayOrder[rank].size() &&
@@ -154,7 +157,6 @@ void populate_embedded_kit_menu_and_toolbar(EmbeddedKitMenuApi& api) {
                                 display_rank(b.definition.prog_id);
                      });
 
-    constexpr std::uint32_t kFirstToolCommand = 0x8086;
     std::size_t position = 0;
     for (const Loaded& kit : loaded) {
         int image_index = api.add_toolbar_bitmap(kit.definition.prog_id);
@@ -190,6 +192,13 @@ bool register_embedded_kit_tool(
 
     api.write_tool_record(tool_count, registration);
     api.write_tool_count(tool_count + 1);
+    if (LC_FIX(119)) {
+        // LibreCreatures deviation (original-bugs.md row 119): the Tools menu
+        // lists the kits already, and the rebuild only adds to it.
+        for (std::uint32_t slot = 0; slot < kEmbeddedKitSlotCount; ++slot) {
+            api.remove_tool_menu_item(kFirstToolCommand + slot);
+        }
+    }
     api.rebuild_tool_menu_and_toolbar();
     api.set_tool_available(registration.registry_name, true);
     return true;
