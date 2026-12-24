@@ -307,10 +307,17 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - Above 100% display scaling, the toolbar's pictures and buttons are
   enlarged by the whole multiple nearest the display scale (doubled from
   150%, tripled from 250%), with every pixel kept sharp, and the speech
-  box (the combo where words are typed for the hand to say) and its text
-  grow with them.  CE left the toolbar at its 96 DPI size
+  box (the combo where words are typed for the hand to say), its arrow and
+  its text grow with them.  CE left the toolbar at its 96 DPI size
   while the menus and status bar grew.  View > Toolbar size (automatic,
-  normal, double) chooses the size instead; it applies from the next start.
+  normal, double) chooses the size instead.
+- In a window too narrow for the toolbar, the speech box gets shorter and
+  the buttons move closer together; CE cut the last buttons off, as a still
+  narrower window does here.  With the ten standard kits the bar fits from
+  486 pixels inside the window's frame instead of 636, and at double size
+  from 888 instead of 1260.
+- The speech box takes all of the 24 characters that the hand can say: a
+  text wider than the box scrolls in it.  CE took only what fitted.
 
 ### Kit protocol (in the game)
 
