@@ -346,9 +346,6 @@ public:
     afx_msg void OnUpdateShowRooms(CCmdUI* command_ui);
     afx_msg void OnWorldSpeed(UINT command_id);
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
-    afx_msg void OnEnterSizeMove();
-    afx_msg void OnExitSizeMove();
-    void update_eye_view_zoom();
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
@@ -600,8 +597,6 @@ private:
     CFont selector_font_;
     std::unique_ptr<C1NativeVolumeDialogHost> volume_dialog_host_;
     bool min_max_update_in_progress_ = false;
-    // A border or the title bar is being dragged.
-    bool in_size_move_ = false;
     CREATESTRUCT* pending_pre_create_struct_ = nullptr;
     BOOL pending_pre_create_result_ = FALSE;
     LPCREATESTRUCT pending_create_struct_ = nullptr;
@@ -2213,6 +2208,8 @@ public:
         std::int32_t initial_viewport_top);
 
     void redraw_full_view();
+    // Resizes the open view to the document's eye_view_zoom().
+    void resize_to_zoom();
 
     // EyeViewHost.
     std::string localized_eye_view_title() const override;
@@ -2284,6 +2281,9 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // Hands the window to SDL, or draws with GDI at 1x if that fails.
+    void start_sdl();
+
     C1WindowsDocument& document_;
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     std::unique_ptr<creatures1::platform::WindowsWorldRendererGdiHost>

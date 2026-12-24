@@ -45,7 +45,7 @@ private:
 
 // The main toolbar: CToolBar with the button-face erase the system class
 // provides on Windows, and with pictures and spacing that follow the
-// window's width.
+// window's size.
 class C1MainToolBar final : public CToolBar {
 public:
     // Takes the button pictures from a bitmap resource, side by side.

@@ -4844,15 +4844,7 @@ void C1WindowsDocument::update_eye_view_zoom() {
     const int shown = eye_view_zoom();
     eye_view_zoom_ = zoom;
     if (eye_view_ != nullptr && eye_view_zoom() != shown) {
-        // Closed and opened again at the new size: resizing the open window
-        // left it a caption's height short under Wine (Xvfb, no window
-        // manager), and a new window comes up right.
-        const HWND active = ::GetActiveWindow();
-        creatures1::application::toggle_eye_view(*this);
-        creatures1::application::toggle_eye_view(*this);
-        if (::IsWindow(active) != FALSE) {
-            ::SetActiveWindow(active);
-        }
+        eye_view_->resize_to_zoom();
     }
 }
 

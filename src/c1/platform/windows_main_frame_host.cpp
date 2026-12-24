@@ -501,8 +501,6 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_WM_QUERYNEWPALETTE()
     ON_WM_PALETTECHANGED()
     ON_WM_GETMINMAXINFO()
-    ON_WM_ENTERSIZEMOVE()
-    ON_WM_EXITSIZEMOVE()
     ON_WM_INITMENUPOPUP()
     ON_MESSAGE(0x402, &C1MainFrame::OnPipeServerCommand)
     ON_MESSAGE(0x401, &C1MainFrame::OnShutdownEmbeddedKitTool)
@@ -1719,7 +1717,7 @@ void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
 }
 
 void C1MainFrame::RecalcLayout(BOOL notify) {
-    // Not native: the toolbar follows the window's width, and its height is
+    // Not native: the toolbar follows the window's size, and its height is
     // needed for placing the other windows.
     CRect client;
     GetClientRect(&client);
@@ -1727,27 +1725,8 @@ void C1MainFrame::RecalcLayout(BOOL notify) {
         main_toolbar_.fit(client.Size(), creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
-    // The Creature's view opens anew at another size, so it waits until a
-    // border that is being dragged is let go.
-    if (!client.IsRectEmpty() && !in_size_move_) {
-        update_eye_view_zoom();
-    }
-}
-
-void C1MainFrame::OnEnterSizeMove() {
-    in_size_move_ = true;
-    CFrameWnd::OnEnterSizeMove();
-}
-
-void C1MainFrame::OnExitSizeMove() {
-    in_size_move_ = false;
-    update_eye_view_zoom();
-    CFrameWnd::OnExitSizeMove();
-}
-
-void C1MainFrame::update_eye_view_zoom() {
     auto* document = DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument());
-    if (document != nullptr) {
+    if (document != nullptr && !client.IsRectEmpty()) {
         document->update_eye_view_zoom();
     }
 }

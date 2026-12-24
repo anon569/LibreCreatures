@@ -269,8 +269,8 @@ the kit tools' range):
   under this; @2x is used only while magnified.
 - **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
   Automatic is the whole multiple the toolbar's automatic size takes, which
-  follows the size of the game's window. An open view opens anew when the
-  multiple changes, once the window's border is let go.
+  follows the size of the game's window. An open view changes its size in
+  place, and grows away from an edge of the screen it would cross.
 
 Settings `Zoom`, `MaxImageDetail` and `EyeViewZoom` sit beside the game's
 other view settings in the registry. All three need SDL; with the GDI
