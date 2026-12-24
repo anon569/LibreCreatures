@@ -1,6 +1,6 @@
 // LibreCreatures dialogs.  The pages lay their controls out in code, so they
-// share one blank template; its size is the smallest a page can be (the 1996
-// kit's pages were all this size, 255 x 191).
+// share one blank template, the size of the 1996 kit's pages (255 x 191).  The
+// window is never smaller than the pages need (BrainPage::smallest_size).
 200 DIALOG 0, 0, 255, 191
 STYLE 0x48c00044
 CAPTION "Page"

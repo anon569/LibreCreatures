@@ -306,6 +306,27 @@ void BrainPage::create_controls() {
     lobes_.create(*this, kControlLobes, [this](CDC& dc, const CRect& rect) { draw(dc, rect); });
 }
 
+namespace {
+
+constexpr int kLobeRow = 30;       // a lobe's name and description, at the least
+constexpr int kLobeTextLeft = 22;  // after its colour
+
+} // namespace
+
+CSize BrainPage::smallest_size(CWnd& shown) {
+    CClientDC dc(&shown);
+    CFont* previous_font = dc.SelectObject(shown.GetFont());
+    int text = 0;
+    for (int lobe = 0; lobe < c1kit::kStandardLobeCount; ++lobe) {
+        const CString description(c1kit::lobe_description(lobe));
+        text = (std::max)(text, static_cast<int>(dc.GetTextExtent(description).cx));
+    }
+    dc.SelectObject(previous_font);
+    return CSize(kLobeTextLeft + text + 3 * kMargin,
+                 8 + c1kit::kStandardLobeCount * kLobeRow + 3 * kMargin +
+                     button_height(measure_text_height(shown)));
+}
+
 void BrainPage::layout(int width, int height) {
     place(lobes_, kMargin, kMargin, width - 2 * kMargin, height - 3 * kMargin - button_height());
     place_close(width, height);
@@ -357,7 +378,7 @@ void BrainPage::draw(CDC& dc, const CRect& rect) {
             busiest = static_cast<int>(i);
         }
     }
-    const int row = (std::max)(30, (std::min)(46, (rect.Height() - 8) / static_cast<int>(lobes.size())));
+    const int row = (std::max)(kLobeRow, (std::min)(46, (rect.Height() - 8) / static_cast<int>(lobes.size())));
     const int label_width = 130;
     for (std::size_t i = 0; i < lobes.size(); ++i) {
         const int y = rect.top + 4 + static_cast<int>(i) * row;
@@ -365,9 +386,9 @@ void BrainPage::draw(CDC& dc, const CRect& rect) {
         const COLORREF colour = c1kitshell::lobe_colour(static_cast<int>(i));
         dc.FillSolidRect(rect.left + 6, y + 4, 10, row - 10, colour);
         dc.SetTextColor(static_cast<int>(i) == busiest ? RGB(170, 0, 0) : RGB(0, 0, 0));
-        dc.TextOut(rect.left + 22, y + 2, CString(c1kit::lobe_name(static_cast<int>(i))));
+        dc.TextOut(rect.left + kLobeTextLeft, y + 2, CString(c1kit::lobe_name(static_cast<int>(i))));
         dc.SetTextColor(RGB(100, 100, 100));
-        dc.TextOut(rect.left + 22, y + row / 2, CString(c1kit::lobe_description(static_cast<int>(i))));
+        dc.TextOut(rect.left + kLobeTextLeft, y + row / 2, CString(c1kit::lobe_description(static_cast<int>(i))));
         const CRect bar(rect.left + label_width + 200 > rect.right - 80 ? rect.left + label_width
                                                                          : rect.right - 230,
                         y + 4, rect.right - 60, y + row / 2 - 1);

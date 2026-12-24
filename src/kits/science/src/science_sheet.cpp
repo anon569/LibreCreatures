@@ -149,7 +149,10 @@ BOOL ScienceSheet::OnInitDialog() {
     if (classic_) {
         fit_tabs();
     } else {
-        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu));
+        const CSize brain = BrainPage::smallest_size(biochemistry_page_);
+        const CSize injections = InjectionsPage::smallest_size(biochemistry_page_);
+        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu),
+                        CSize((std::max)(brain.cx, injections.cx), (std::max)(brain.cy, injections.cy)));
     }    install_options(registry_, classic_ != nullptr);
     enable_ambience(kAmbience, kAmbienceVolume);
     load_preferences();
