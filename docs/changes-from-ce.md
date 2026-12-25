@@ -117,12 +117,15 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   babies and children.  Options > LibreFixes can make the margin none
   (strict) or 36 pixels (generous) instead.  (row 93)
 - The shipped norns and grendels are joined where their pictures need it.
-  In two of five pictures the game's joint tables (`Body Data/*.att`) do
-  not fit, mostly by 1 to 4 pixels, in places by more than 20.  The male
-  Banana Norn's head no longer sinks into its chest from youth on, the male
-  Purple Mountain Norn no longer falls apart seen from behind, and 20 heads
-  no longer hang by the mouth when they look up.  A few creatures take
-  longer or shorter steps with it, as their brother or sister does.
+  In three of five pictures the game's joint tables (`Body Data/*.att`) do
+  not fit, mostly by 1 or 2 pixels, in places by more than 20.  The male
+  Banana Norn's head no longer sinks into its chest from youth on, the
+  Purple Mountain Norns' trunks no longer stand too high on the legs seen
+  from behind, where the grown male even fell apart, and 20 heads no longer
+  hang by the mouth when they look up.  The walk changes with it: those that
+  limped, such as the child Horse Norns and the grown Pixie female, now take
+  two equal steps, and the children and the grown norns of all breeds get
+  about equally far with each.
   The tables are corrected in memory when a body is built, at birth and at
   each new life stage; the files are not changed, and other breeds and
   edited tables or pictures are left as they are.  See
@@ -133,7 +136,7 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   its shoulder, and the male grendel's right hand was turned back to front.
   (row 117)
 - A creature's head stays in place when it blinks, sleeps or changes its
-  face.  In 47 of the 52 shipped heads some of those pictures are cut
+  face.  In 45 of the 52 shipped heads some of those pictures are cut
   differently from the others they share their joints with: the old female
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
 - The child male Pixie Norn no longer has purple lines beside its hand and
