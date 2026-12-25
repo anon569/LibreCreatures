@@ -1,14 +1,17 @@
 // creatures/part_pictures: which picture a part shows in a view (original-
-// bugs.md row 117).
+// bugs.md row 117) and where a head's picture is put (row 118).
 //
 //   c1_part_pictures_test [<game folder>]
 //
 // Without an argument it needs no game files: the parts have only the sizes of
-// the shipped ones.  With a game folder it checks what row 117 says of the
-// shipped pictures.
+// the shipped ones.  With a game folder it looks for the place of every
+// picture with the eyes shut in the shipped heads: laid over the one with the
+// eyes open, it has the most pixels in common where row 118 puts it.  It also
+// checks what row 117 says of the shipped pictures.
 #include "common/compat.hpp"
 #include "creatures/part_pictures.hpp"
 #include "creatures/skeleton.hpp"
+#include "world/geometry.hpp"
 
 #include <algorithm>
 #include <array>
@@ -55,6 +58,13 @@ const Sizes kOldFemaleHead{
     {52, 56}, {88, 50}, {88, 50}, {88, 50}, {88, 50}, {88, 50}, {68, 52},
     {72, 58}, {60, 54}, {64, 63}, {68, 52}, {72, 58}, {60, 54}, {64, 63},
     {88, 50}, {88, 50}, {88, 50}, {88, 50}, {88, 50},
+};
+// A005.spr and A405.spr, the baby Forest norns' heads.
+const Sizes kBabyForestHead{
+    {36, 34}, {36, 35}, {36, 33}, {40, 37}, {36, 34}, {36, 35}, {36, 33},
+    {40, 37}, {40, 34}, {40, 34}, {40, 36}, {40, 33}, {40, 34}, {36, 34},
+    {36, 35}, {36, 33}, {40, 37}, {36, 34}, {36, 35}, {36, 33}, {40, 37},
+    {40, 34}, {40, 34}, {40, 36}, {40, 33}, {40, 34},
 };
 // The upper arms of the baby male Banana norn, I000.spr and K000.spr.
 const Sizes kBabyLeftArm{{12, 12}, {12, 15}, {16, 12}, {12, 13}, {16, 14},
@@ -117,22 +127,24 @@ struct Creature {
     }
     ~Creature() { skeleton.limb_chain_heads.fill(nullptr); }
 
-    void show(FacingDirection facing, int pose, bool eyes_open = true) {
+    void show(FacingDirection facing, int pose, bool eyes_open = true,
+              int face = 0) {
         skeleton.facing_direction = facing;
         for (LimbPart* limb : {&head, &left_arm, &right_arm, &hand}) {
             limb->pose_frame_index = static_cast<std::uint8_t>(pose);
         }
         skeleton.eyes_open = eyes_open;
+        skeleton.drive_threshold_state = static_cast<std::uint8_t>(face);
         skeleton.recompute_body_part_layout();
     }
     // A picture as a number in the part's own file.
     static int picture_of(const LimbPart& limb) {
         return limb.current_image_index() - limb.image_index_base();
     }
-    // Whether the head stands where a view's joints put it.
-    bool head_is_at(int view) const {
-        return head.world_x() == kBodyX - joint_x(view) &&
-               head.world_y() == kBodyY - joint_y(view);
+    // Whether the head stands this far from where a view's joints put it.
+    bool head_is_at(int view, int shift_x, int shift_y) const {
+        return head.world_x() == kBodyX - joint_x(view) - shift_x &&
+               head.world_y() == kBodyY - joint_y(view) - shift_y;
     }
 
     display::Gallery gallery;
@@ -156,7 +168,9 @@ void check_reversed_head() {
             const int view = fixed ? 7 - pose : pose + 4;
             check(norn.picture_of(norn.head) == view + shut,
                   "to the left the head is turned as to the right");
-            check(norn.head_is_at(view),
+            // Of the pictures 17 to 20 only 17 is one of row 118's.
+            const bool moved = LC_FIX(118) && view + shut == 17;
+            check(norn.head_is_at(view, moved ? 2 : 0, 0),
                   "the head is joined where its picture needs it");
         }
     }
@@ -217,6 +231,73 @@ void check_exchanged_hand() {
     check(grendel.picture_of(grendel.hand) == 5, "the hand's side views stay");
 }
 
+void check_shifted_heads() {
+    const bool fixed = LC_FIX(118);
+    // The views 0 to 7 with the eyes shut.
+    constexpr std::array<std::array<int, 2>, 8> kShut{
+        {{2, 2}, {5, 5}, {3, 2}, {10, 5}, {6, 1}, {9, 5}, {2, 2}, {1, 5}}};
+    Creature norn(kOldFemaleHead);
+    for (int view = 0; view < 8; ++view) {
+        const FacingDirection facing =
+            view < 4 ? FacingDirection::east : FacingDirection::west;
+        const std::size_t index = static_cast<std::size_t>(view);
+        norn.show(facing, view % 4);
+        check(norn.picture_of(norn.head) == view && norn.head_is_at(view, 0, 0),
+              "a head with open eyes stays");
+        const world::WorldRect bounds = norn.skeleton.sprite_bounds;
+        const int mouth_x = norn.skeleton.limb_chain_end_x[0];
+        const int mouth_y = norn.skeleton.limb_chain_end_y[0];
+        norn.show(facing, view % 4, false);
+        check(norn.picture_of(norn.head) == view + 13 &&
+                  norn.head_is_at(view, fixed ? kShut[index][0] : 0,
+                                  fixed ? kShut[index][1] : 0),
+              "a head with shut eyes stands where it does with open ones");
+        check(norn.skeleton.limb_chain_end_x[0] == mouth_x &&
+                  norn.skeleton.limb_chain_end_y[0] == mouth_y &&
+                  norn.skeleton.sprite_bounds.min_x == bounds.min_x &&
+                  norn.skeleton.sprite_bounds.max_x == bounds.max_x &&
+                  norn.skeleton.sprite_bounds.min_y == bounds.min_y &&
+                  norn.skeleton.sprite_bounds.max_y == bounds.max_y,
+              "the mouth and the creature's bounds stay");
+    }
+    norn.show(FacingDirection::south, 0, true, 1);
+    check(norn.picture_of(norn.head) == 10 &&
+              norn.head_is_at(8, fixed ? -1 : 0, fixed ? -1 : 0),
+          "the happy face stands where the neutral one does");
+    norn.show(FacingDirection::south, 0, true, 2);
+    check(norn.picture_of(norn.head) == 11 &&
+              norn.head_is_at(8, fixed ? -3 : 0, fixed ? -1 : 0),
+          "the sad face stands where the neutral one does");
+
+    // Across the world's edge.
+    norn.skeleton.down_foot_x = joint_x(3) + 4;
+    norn.show(FacingDirection::east, 3, false);
+    check(norn.head.world_x() == (fixed ? world::kWorldWidth - 6 : 4),
+          "the head's place wraps round the world");
+
+    Sizes other = kOldFemaleHead;
+    other[0].height += 1;
+    Creature another(other);
+    another.show(FacingDirection::east, 3, false);
+    check(another.picture_of(another.head) == 16 &&
+              another.head_is_at(3, 0, 0),
+          "another head stays");
+
+    // Two heads with the same sizes: the neck seen from behind is the male's
+    // at 18 and the female's at 19.
+    for (const int neck : {18, 19}) {
+        Creature baby(kBabyForestHead);
+        baby.head.attachment_table.anchor_a_x[9] =
+            static_cast<std::uint8_t>(neck);
+        const bool male = fixed && neck == 18;
+        const bool female = fixed && neck == 19;
+        baby.show(FacingDirection::west, 0, false);
+        check(baby.head_is_at(4, female ? -1 : 0, 0), "the female's view 4");
+        baby.show(FacingDirection::west, 1, false);
+        check(baby.head_is_at(5, male ? -1 : 0, 0), "the male's view 5");
+    }
+}
+
 // The files of a folder by their names in capital letters.
 using Files = std::map<std::string, std::filesystem::path>;
 
@@ -264,6 +345,18 @@ std::vector<Picture> read_pictures(const std::filesystem::path& path) {
                                               size.height))};
     }
     return pictures;
+}
+
+// The pixels that are the same when `shut` lies this far beside `open`.
+int pixels_in_common(const Picture& open, const Picture& shut, int x, int y) {
+    int count = 0;
+    for (int row = 0; row < open.size.height; ++row) {
+        for (int column = 0; column < open.size.width; ++column) {
+            const std::uint8_t pixel = open.at(column, row);
+            count += pixel != 0 && pixel == shut.at(column + x, row + y);
+        }
+    }
+    return count;
 }
 
 // The drawing without the empty border of its picture.
@@ -337,16 +430,63 @@ void check_misplaced_files(const Files& images) {
           "L100's picture from the front is the one from behind");
 }
 
+void check_shut_eyes(const Files& images) {
+    int pairs = 0;
+    int elsewhere = 0;
+    for (const auto& [name, path] : images) {
+        if (name.size() != 8 || name[0] != 'A' || name.substr(4) != ".SPR" ||
+            !std::isdigit(static_cast<unsigned char>(name[1]))) {
+            continue;
+        }
+        const std::vector<Picture> pictures = read_pictures(path);
+        check(pictures.size() >= 26, name + " has the pictures of a head");
+        Sizes sizes;
+        for (std::size_t picture = 0; picture < 26; ++picture) {
+            sizes.push_back(pictures[picture].size);
+        }
+        Creature creature(sizes);
+        creature.head.attachment_table.anchor_a_x[9] =
+            name.substr(0, 4) == "A005" ? 18 : 19;
+        for (std::uint8_t open = 0; open < 13; ++open) {
+            const std::uint8_t shut = static_cast<std::uint8_t>(open + 13);
+            const HeadPictureShift from =
+                head_picture_shift(creature.head, open);
+            const HeadPictureShift to = head_picture_shift(creature.head, shut);
+            const int here =
+                pixels_in_common(pictures[open], pictures[shut],
+                                 to.x - from.x, to.y - from.y);
+            bool best = true;
+            for (int y = -12; y <= 12 && best; ++y) {
+                for (int x = -12; x <= 12 && best; ++x) {
+                    best = pixels_in_common(pictures[open], pictures[shut], x,
+                                            y) <= here;
+                }
+            }
+            ++pairs;
+            elsewhere += !best;
+            // Three that lie between two whole pixels have more in common with
+            // the one on the other side.
+            check(best || name == "A020.SPR" || name == "A060.SPR",
+                  name + " picture " + std::to_string(shut) + " is in place");
+        }
+    }
+    check(pairs > 0 && elsewhere <= 3, "shut eyes are where the open ones are");
+    std::printf("shut eyes: %d pictures, %d between whole pixels\n", pairs,
+                elsewhere);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     check_reversed_head();
     check_arm_from_behind();
     check_exchanged_hand();
+    check_shifted_heads();
     if (argc > 1) {
         const Files images =
             files_in(std::filesystem::path(argv[1]) / "Images");
         check_misplaced_files(images);
+        check_shut_eyes(images);
     }
     std::printf("part pictures: PASS\n");
 }

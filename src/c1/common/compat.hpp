@@ -143,6 +143,9 @@
 #ifndef LC_FIX_117
 #define LC_FIX_117 LC_FIX_DEFAULT  // misplaced pictures of three creatures shown in the right view
 #endif
+#ifndef LC_FIX_118
+#define LC_FIX_118 LC_FIX_DEFAULT  // a head stays in place when the eyes shut or the face changes
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
