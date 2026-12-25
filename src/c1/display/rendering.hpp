@@ -228,6 +228,9 @@ public:
     bool advance_smooth_scroll();
     void reset_navigation();
     void set_viewport_origin(int world_x, int world_y);
+    // The saved origin of a world that is already loaded: the view-relative
+    // objects were saved where this view shows them, so they stay in place.
+    void place_loaded_viewport_origin(int world_x, int world_y);
     // CEyeView writes its viewport directly after following the selected
     // creature. That secondary view must not shift the document's renderable
     // objects as the main view does when it scrolls.
@@ -268,6 +271,8 @@ private:
     int dib_width_ = 0;
     int dib_height_ = 0;
     bool smooth_scrolling_enabled_ = false;
+    // Wrapped and clamped, with no shift of the objects and no redraw.
+    void move_viewport_edges_to(int world_x, int world_y);
     // The main renderer owns the document's screen-space renderable set and
     // therefore applies native ScrollViewport/SetViewportOrigin movement to
     // it.  CEyeView has a second renderer over the same document and must
