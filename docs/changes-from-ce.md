@@ -136,7 +136,7 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   its shoulder, and the male grendel's right hand was turned back to front.
   (row 117)
 - A creature's head stays in place when it blinks, sleeps or changes its
-  face.  In 47 of the 52 shipped heads some of those pictures are cut
+  face.  In 45 of the 52 shipped heads some of those pictures are cut
   differently from the others they share their joints with: the old female
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
 - The child male Pixie Norn no longer has purple lines beside its hand and

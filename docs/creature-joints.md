@@ -41,7 +41,7 @@ The mouth cannot be seen, but it is the place where other creatures look and
 reach (`Skeleton::get_part_center`).
 
 The shipped norns and grendels have 558 sprite files, so 5,580 pictures that
-need a line of a table. 3,380 of these lines are corrected.
+need a line of a table. 3,286 of these lines are corrected.
 
 ## 2. How the faults were found
 
@@ -89,6 +89,16 @@ So a joint is corrected when
    the ground, the length of the whole leg, so that the roundings of its six
    joints do not add up, or two equal steps (section 10).
 
+Every correction by points 3 and 4 was then checked from the other side. What
+can be seen is not where a joint is counted but how two parts hang on each
+other. Where the shipped tables hang them as well as the corrected ones did,
+the shipped value was put back. The check itself was tried on 42 pairs of limb
+pictures that were cut out of one drawing and touched up later, so that what is
+left of the common pixels still names one place. The shipped tables have that
+place in 19 of them and the corrected ones in 36. The others stand one pixel
+beside it, because the outlines, the other leg or the level soles speak against
+it.
+
 The edges decided for the arms of the grown Purple Mountain Norns from behind.
 The inner edge of the arm runs along the trunk and the thigh there for ten
 rows, and the two follow each other without a gap only with the arm 1 pixel
@@ -102,7 +112,7 @@ pixels beside the place that the other three agree on, and was moved there.
 Without the Forest breed (section 5) there are 2,323 knees, ankles and elbows
 that can be compared with the middle of their kind, the other pictures of that
 breed and age and the other breeds. The lower part hung 1.12 pixels beside it
-on average, in 233 pictures by 2 pixels or more and in 11 of them by 10 to 21.
+on average, in 232 pictures by 2 pixels or more and in 11 of them by 10 to 21.
 It is 0.63 now, in 55 pictures by 2 pixels or more, but never by 4.
 
 ## 3. What is wrong with the tables
@@ -111,7 +121,7 @@ It is 0.63 now, in 55 pictures by 2 pixels or more, but never by 4.
 
 | Cause | Tables | Distance |
 | --- | --- | --- |
-| **Measured on the drawing alone.** A picture has an empty border round its drawing. In these tables every joint is short by the empty columns on the left and the empty rows at the top: the drawing was measured cut tight, and the sprite file was cut with a border. 1,188 of the 1,301 lines agree to the pixel; in the others a joint is a pixel or two off besides. | `?001`, `?021`, `?400` (all but the head), `?401` (all but the head), `?404`, `?414`, `?424`, `?464`, `?422` (all but the head), `F421` to `L421`, `H022`, `?500`, `C100` to `L100`. In heads only views 0 to 7; in `B021` the rows are short in views 8 and 9 only. | 1 to 14 |
+| **Measured on the drawing alone.** A picture has an empty border round its drawing. In these tables every joint is short by the empty columns on the left and the empty rows at the top: the drawing was measured cut tight, and the sprite file was cut with a border. 1,185 of the 1,301 lines agree to the pixel; in the others a joint is a pixel or two off besides. | `?001`, `?021`, `?400` (all but the head), `?401` (all but the head), `?404`, `?414`, `?424`, `?464`, `?422` (all but the head), `F421` to `L421`, `H022`, `?500`, `C100` to `L100`. In heads only views 0 to 7; in `B021` the rows are short in views 8 and 9 only. | 1 to 14 |
 | **Another file's numbers.** The drawings are the other file's, but cut differently, and the table was copied with its faults. | `?003` and `?007` from `?022`, `?000` from `?400` (all but the head), `A421` and `B421` from `A021` and `B021`, `I402` and `J402` from `I002` and `J002`, `J412` from `J012`. The senile Pixies and the senile Horse female (`A061`, `A461`, `A462`) have no table at all and get `A021`, `A421` and `A422`. | 1 to 13 |
 | **The left leg is not the right leg's mirror image.** The pictures are, pixel for pixel; the right leg's table fits. | `C011`, `C421`, `D421`, `E421` | 1 to 5 |
 | **About the same distance in all views to the sides.** | `A000`, `A010`, `A032`, `A410`, `A420`, `A100`, `B100` | 1 to 4 |
@@ -142,7 +152,7 @@ table of the stage its pictures are from.
 | The upper and the lower end are exchanged, so a foot hangs from its toes or an arm from its hand. | `E411` 3, `H014` 7, `H003`, `H007` and `H022` 3 and 7, `I402`, `I420`, `K404`, `K420` and `L404` 3 and 7, `I500` 6, `E500` 0, 3, 4 and 7 |
 | The hips and the shoulders are exchanged. | `B010` 3 and 7, `B410` 4 |
 | The Purple Mountain male falls apart seen from behind: one joint is written for both hips and one for both shoulders. | `B024` 9 |
-| The trunk of the other Purple Mountain Norns stands 4 to 6 pixels too high on the legs seen from behind, and the legs 1 or 2 pixels too far apart. Trunk and thigh share up to 277 pixels there, which fit at one place only. | `B004`, `B014`, `B064`, `B404`, `B414`, `B424` and `B464` 9 |
+| The trunk of the other Purple Mountain Norns stands 4 to 7 pixels too high on the legs seen from behind, and each leg 1 to 3 pixels too far out. Trunk and thigh share up to 277 pixels there, which fit at one place only. | `B004`, `B014`, `B064`, `B404`, `B414`, `B424` and `B464` 9 |
 | The left leg is joined outside the picture. | `B011` 8 |
 | Both ends are at the top of the thigh. | `F002` 0 |
 | x and y of the ankle are exchanged. | `E021` 7 |
@@ -151,14 +161,14 @@ table of the stage its pictures are from.
 
 ### The rest
 
-Of the corrected lines 2,035 move by one pixel and 741 by two. About half of
+Of the corrected lines 1,941 move by one pixel and 740 by two. About half of
 these belong to the causes above. The others are single joints, most of them
 knees, ankles and elbows in the views to the sides: brother and sister, both
 directions, the near and the far limb show the same drawing, and each table had
 its own pixel for it. A leg has six joints from the hip to the toes, so one
 pixel at each of them can add up. In the ten poses of the creatures' genes in
 which both legs take the same views, the two soles were level in 201 of 720
-cases and up to 6 pixels apart; now they are in 566, and never more than 2
+cases and up to 6 pixels apart; now they are in 600, and never more than 2
 apart. `src/c1/creatures/joint_tables.cpp` lists every table with its cause,
 its lines' distances and every single joint.
 
@@ -184,7 +194,7 @@ views.
 | Pixie female, baby | `?401` | 5 s | 3 s | 4 Bs | 2 Bs | 2 Bs | 2 Bs | 2 Bs |
 | Pixie male, child | `?011` |  |  | 9 s | 5 Ms | 4 s | 2 s | 2 s |
 | Pixie female, child | `?411` |  |  | 2 s | 13 s | 2 s | 2 s | 2 s |
-| Pixie male, grown | `?021` | 2 B | 4 Bs | 1 Bs | 12 Bs | 5 Bs | 3 Bs | 4 Bs |
+| Pixie male, grown | `?021` | 2 B | 4 Bs | 2 Bs | 12 Bs | 5 Bs | 3 Bs | 4 Bs |
 | Pixie female, grown | `?421` | 12 Cs | 12 Cs | 2 Cs | 4 Ms | 3 Bs | 4 Bs | 5 Bs |
 | Pixie male, old | `?061` | 10 C | 10 Cs |  |  |  |  |  |
 | Pixie female, old | `?461` | 13 Cs | 13 Cs |  |  |  |  |  |
@@ -233,11 +243,17 @@ views.
   does elsewhere. The others are joined to a part that has a drawing of its own
   there. The last one that section 2 counts is `I000` 9, which shows another
   picture (section 6).
-- **Where the pixels decide against the outlines.** 57 joints stand 1.25 pixels
-  or more beside the place that the outlines give them, nearly all in the views
-  from the front and from behind. There the pixels or the colours of two parts
-  fit at one place only, or the two soles would not be level. The largest case
-  is the trunk of the Purple Mountain Norns, with 6 pixels (section 3).
+- **Where something else decides against the outlines.** 72 joints stand 1.25
+  pixels or more beside the place that the outlines give them, 53 of them in
+  the views from the front and from behind. There the pixels or the colours of
+  two parts fit at one place only, or the two soles would not be level. The
+  largest case is the trunk of the Purple Mountain Norns, with 6 pixels
+  (section 3). At the knees of the Forest children from behind the length of
+  the leg decides: their thigh is drawn two rows longer at the trunk than the
+  grown one's, so the outlines ask for a knee that lies too low. In the views
+  to the sides both parts stand beside it by nearly the same, so they hang
+  right. Only at three ankles of the grown Forest Norns they do not; equal
+  pixels decide there, too.
 - **The Forest Norns' ankles.** The grown Forest Norns have the outlines of the
   other breeds' shins and feet, but are joined elsewhere in the views to the
   sides: by up to 4 pixels across and 3 down on the shin and as much on the
@@ -256,10 +272,11 @@ views.
   most in the right arm of `?414` and `?464` from the front and from behind.
   These drawings are longer or shorter than the others. Moved to the middle,
   they would come apart.
-- **Arms from the front and from behind.** About a dozen shoulders and elbows
-  lie 0.7 to 1.2 pixels beside the place that the outlines give them, such as
-  the shoulders of `B004`, `B400` and `B404` 9. But the edges of the arm and
-  the trunk fit no better there, or the other sex speaks against it.
+- **Arms from the front and from behind.** Of the 288 shoulders and elbows, 40
+  lie 0.7 to 1.2 pixels beside the place that the outlines give them, the most
+  at the shoulders of `B004` and `B404` 9. The edges of the arm and the trunk
+  fit no better there, or the other sex speaks against it, or nothing else
+  decides.
 - **Pixels missing from a drawing.** Some drawings were cut a column or a row
   too small, and the same drawing is whole in another file: `F024` 9 lacks the
   column next to the tail, `F424` 9 the outer one. The background shows there
@@ -268,6 +285,12 @@ views.
   different hair or ears can differ by 1 pixel.
 - **The sad face.** With the skull in place it still hangs almost a pixel
   lower. That is the expression.
+- **Faces whose parts are drawn apart.** In the happy face of `A021`, the sad
+  and the angry ones of `A064`, `A414` and `A464` and the angry one of `A425`
+  the crown or the hair lies up to a pixel off the rest of the face, compared
+  with the neutral one. No single shift holds both still. They stay where they
+  were, except the angry face of `A064`, which is closer in every part one
+  pixel away.
 - **Purple pixels of a drawing.** The shin of `D011` 4 and `G011` 0 and the
   sole of `E011` 6 and `H011` 2 end in a few pixels of the purple of section 8.
   They are part of the drawing: other breeds have them in their own colours.
@@ -299,9 +322,11 @@ With the eyes open and shut a head is the same drawing, so the difference can
 be read off exactly: at one distance most of the drawing's pixels are equal, on
 average 87 percent, at any other about a fifth. This holds for 668 of the 676
 pairs; the other eight lie between two whole pixels. For the faces the skull
-was compared, not the brows or the mouth.
+was compared, not the brows or the mouth: the outline of its upper two thirds,
+the pixels above the eyes and the edge of the crown. A face is moved only where
+the middle of these lies nearer to another whole pixel than to its place.
 
-263 of the 1,352 pictures of 52 heads stand aside, 171 of them by one pixel.
+256 of the 1,352 pictures of 52 heads stand aside, 160 of them by one pixel.
 The picture is moved back by that much; the list is in
 `src/c1/creatures/part_pictures.cpp`. The largest:
 
@@ -311,7 +336,7 @@ The picture is moved back by that much; the list is in
 | `A061`, senile Pixie male | 8 when happy |
 | `A416`, `A466`, female Ron Norns | 7 when sad, 3 when angry |
 | `A016`, `A026`, `A066`, `A426`, Ron Norns | 5 or 6 when sad, 3 to 5 when angry |
-| `A006`, `A406`, baby Ron Norns | 3 and 4 when sad, 5 and 4 when angry |
+| `A006`, `A406`, baby Ron Norns | 3 and 4 when sad, 4 and 3 when angry |
 | `A020`, grown Banana male | 4 when happy, 3 when angry, 2 when sad |
 | `A420`, grown Banana female | 2 to 4 at a blink in views 3, 4, 5 and 7; 2 when sad or angry |
 | `A003`, `A007`, `A062`: Santas, senile Horse male | 3 at a blink, looking to the left (view 6) |
@@ -382,7 +407,7 @@ from childhood on, with 20 and 71 pixels to the right and 31 and 64 to the
 left: in four views her left foot hung from its toes (section 3), and her near
 thigh was joined 1 pixel too high. Now her steps are 38 and 40 pixels long.
 
-In the ordinary walk (gait 0) 50 of 100 cases get as far as before in one cycle
+In the ordinary walk (gait 0) 52 of 100 cases get as far as before in one cycle
 of the gait, within 2 pixels. The breeds now walk much alike at the same age.
 In pixels a cycle, the shortest and the longest, without the Santas, whose one
 set of pictures serves all ages:
@@ -390,7 +415,7 @@ set of pictures serves all ages:
 | | Shipped | Now |
 | --- | --- | --- |
 | Babies | 24 to 60 | 41 to 57 |
-| Children | 53 to 88 | 73 to 80 |
+| Children | 53 to 88 | 73 to 81 |
 | Grown | 79 to 94 | 86 to 96 |
 | Senile | 38 to 81 | 37 to 80 |
 
@@ -400,22 +425,23 @@ The largest changes, to the right and to the left where the two differ:
 | --- | --- | --- |
 | Baby Horse female | 47 / 24 | 43 |
 | Baby Purple Mountain Norns | 41 | 52 |
-| Baby Ron male | 49 / 38 | 50 / 48 |
+| Baby Ron male | 49 / 38 | 51 / 48 |
+| Baby Ron female | 50 / 38 | 51 / 48 |
 | Child Horse Norns | 65 | 78 |
-| Child Purple Mountain Norns | 53 | 80 |
+| Child Purple Mountain Norns | 53 | 79 |
 | Grown Pixie female | 79 | 96 / 95 |
 | Senile Banana female | 79 / 56 | 80 |
 | Senile Pixie male | 56 / 78 | 56 |
 | Senile Pixie female | 78 / 57 | 57 / 56 |
-| Senile Purple Mountain Norns | 46 / 44 | 72 / 70 |
+| Senile Purple Mountain Norns | 46 / 44 | 71 / 69 |
 | Senile Forest Norns | 43 / 74 | 71 / 68 |
-| Senile Ron male | 61 / 38 | 38 |
+| Senile Ron male | 61 / 38 | 37 / 38 |
 | Senile Ron female | 61 / 38 | 37 / 62 |
 
 Brother and sister differed by 3.4 pixels in a cycle on average and by up to
 24; now by 1.4 and, but for the senile Ron Norns, by up to 9. In 15 of 50
 creatures the way to the right differed from the way to the left by more than 2
-pixels, now in 6. The body stands up to 5 pixels higher or lower than before.
+pixels, now in 7. The body stands up to 5 pixels higher or lower than before.
 
 The senile Pixie and Ron Norns still take shorter steps than the other old
 ones, but for the Ron female to the left. Their lifted foot comes down level
