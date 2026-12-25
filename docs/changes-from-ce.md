@@ -131,17 +131,20 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   edited tables or pictures are left as they are.  See
   [creature-joints.md](creature-joints.md).  (row 116)
 - Three creatures show the picture that belongs to the view.  To the left
-  the old male Banana Norn looked up when it should look down, and down when
+  the senile male Banana Norn looked up when it should look down, and down when
   it should look up; seen from behind the baby's left arm stuck out beside
   its shoulder, and the male grendel's right hand was turned back to front.
   (row 117)
 - A creature's head stays in place when it blinks, sleeps or changes its
   face.  In 45 of the 52 shipped heads some of those pictures are cut
-  differently from the others they share their joints with: the old female
+  differently from the others they share their joints with: the senile female
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
 - The child male Pixie Norn no longer has purple lines beside its hand and
   under its heel.  They were remains of the frame the pictures were cut out
-  with; ten pictures of three norns had such marks.  (row 120)
+  with; ten pictures of three norns had such marks, and seven pictures of
+  heads had single stray pixels beside them.  The grown Horse Norns no longer
+  have white dots at the edge of the hair, nor the senile ones magenta ones: 86
+  pictures of heads kept some of the sheet they were drawn on there.  (row 120)
 - A face that is wider than the head is drawn whole.  CE cut the ears of a
   sad Ron Norn off at the side, because it draws anew only the area of the
   norn's usual pictures.  The SDL view draws whole frames and never showed
