@@ -1465,7 +1465,14 @@ void C1WindowsDocument::delete_framework_contents( creatures1::application::Docu
     if (frame != nullptr) {
         frame->bind_event_bar_document(nullptr);
     }
-    destroy_world_renderer();
+    // Native's renderer belongs to the view (SFCView's constructor
+    // @ 0x00436440) and SFCDoc::DeleteContents @ 0x00430cd0 leaves it alone:
+    // a view that stays for the next world keeps drawing with it, and
+    // Serialize places the saved origin in it.  C1WindowsView::OnDestroy
+    // destroys it with the view.
+    if (renderer_view_ == nullptr || !::IsWindow(renderer_view_->GetSafeHwnd())) {
+        destroy_world_renderer();
+    }
     // The registry drain in delete_contents has already destroyed it.
     pointer_tool_ = nullptr;
     if (world_runtime_ != nullptr) {

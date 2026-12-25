@@ -2705,7 +2705,11 @@ void WindowsMacroHost::open_world_file(std::string_view path) {
     if (path.empty()) {
         return;
     }
-    document_.OnOpenDocument(CStringA(std::string(path).c_str()));
+    // ExecuteSystemCAOSCommand @ 0x0041cd30 calls the application's
+    // CWinApp::OpenDocumentFile, as File > Open does: MFC loads the world into
+    // this window's document, names the document after it and updates the
+    // view.  A path that is open already is not loaded again.
+    AfxGetApp()->OpenDocumentFile(CStringA(std::string(path).c_str()));
 }
 
 void WindowsMacroHost::set_ground_height(std::uint32_t x_block,
