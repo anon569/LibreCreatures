@@ -41,7 +41,7 @@ The mouth cannot be seen, but it is the place where other creatures look and
 reach (`Skeleton::get_part_center`).
 
 The shipped norns and grendels have 558 sprite files, so 5,580 pictures that
-need a line of a table. 3,285 of these lines are corrected.
+need a line of a table. 3,287 of these lines are corrected.
 
 ## 2. How the faults were found
 
@@ -106,6 +106,9 @@ more at one shift, and clearly less at any other, they must hang alike. They do
 in all 29 cases in which the common pixels name the place in both. There are
 2,914 such cases in the views to the sides. The shipped tables hang 1,069 of
 them differently, by up to 21 pixels; now it is 28, by one pixel (section 5).
+Nothing hangs on the toes, so their point is compared on the foot alone. Of 925
+pairs of such feet the shipped tables have it at another place of the drawing
+in 499; now it is 8.
 
 The edges decided for the arms of the grown Purple Mountain Norns from behind.
 The inner edge of the arm runs along the trunk and the thigh there for ten
@@ -131,7 +134,7 @@ It is 0.63 now, in 55 pictures by 2 pixels or more, but never by 4.
 
 | Cause | Tables | Distance |
 | --- | --- | --- |
-| **Measured on the drawing alone.** A picture has an empty border round its drawing. In these tables every joint is short by the empty columns on the left and the empty rows at the top: the drawing was measured cut tight, and the sprite file was cut with a border. 1,184 of the 1,301 lines agree to the pixel; in the others a joint is a pixel or two off besides. | `?001`, `?021`, `?400` (all but the head), `?401` (all but the head), `?404`, `?414`, `?424`, `?464`, `?422` (all but the head), `F421` to `L421`, `H022`, `?500`, `C100` to `L100`. In heads only views 0 to 7; in `B021` the rows are short in views 8 and 9 only. | 1 to 14 |
+| **Measured on the drawing alone.** A picture has an empty border round its drawing. In these tables every joint is short by the empty columns on the left and the empty rows at the top: the drawing was measured cut tight, and the sprite file was cut with a border. 1,183 of the 1,301 lines agree to the pixel; in the others a joint is a pixel or two off besides. | `?001`, `?021`, `?400` (all but the head), `?401` (all but the head), `?404`, `?414`, `?424`, `?464`, `?422` (all but the head), `F421` to `L421`, `H022`, `?500`, `C100` to `L100`. In heads only views 0 to 7; in `B021` the rows are short in views 8 and 9 only. | 1 to 14 |
 | **Another file's numbers.** The drawings are the other file's, but cut differently, and the table was copied with its faults. | `?003` and `?007` from `?022`, `?000` from `?400` (all but the head), `A421` and `B421` from `A021` and `B021`, `I402` and `J402` from `I002` and `J002`, `J412` from `J012`. The senile Pixies and the senile Horse female (`A061`, `A461`, `A462`) have no table at all and get `A021`, `A421` and `A422`. | 1 to 13 |
 | **The left leg is not the right leg's mirror image.** The pictures are, pixel for pixel; the right leg's table fits. | `C011`, `C421`, `D421`, `E421` | 1 to 5 |
 | **About the same distance in all views to the sides.** | `A000`, `A010`, `A032`, `A410`, `A420`, `A100`, `B100` | 1 to 4 |
@@ -171,7 +174,7 @@ table of the stage its pictures are from.
 
 ### The rest
 
-Of the corrected lines 1,940 move by one pixel and 741 by two. About half of
+Of the corrected lines 1,942 move by one pixel and 741 by two. About half of
 these belong to the causes above. The others are single joints, most of them
 knees, ankles and elbows in the views to the sides: brother and sister, both
 directions, the near and the far limb show the same drawing, and each table had
@@ -268,7 +271,10 @@ views.
   are hips of the baby Horse, Forest and Ron Norns, of the child Forest Norns
   and of the grown Banana male, and the knee of the child Forest Norns. Brought
   together, they would leave the two soles less level. The knee of the grown
-  Banana female is one, too; there the common pixels keep the place.
+  Banana female is one, too; there the common pixels keep the place. The 8
+  pairs of feet belong to the baby Forest and Ron Norns: each toe lies at the
+  tip of its own drawing, as in the shipped tables, and one of the two drawings
+  is a pixel shorter there.
 - **The Forest Norns' ankles.** The grown Forest Norns have the outlines of the
   other breeds' shins and feet, but are joined elsewhere in the views to the
   sides: by up to 4 pixels across and 3 down on the shin and as much on the
@@ -454,7 +460,7 @@ The largest changes, to the right and to the left where the two differ:
 | Senile Ron female | 61 / 38 | 39 / 62 |
 
 Brother and sister differed by 3.4 pixels in a cycle on average and by up to
-24; now by 1.5 and, but for the senile Ron Norns, by up to 9. In 15 of 50
+24; now by 1.4 and, but for the senile Ron Norns, by up to 9. In 15 of 50
 creatures the way to the right differed from the way to the left by more than 2
 pixels, now in 4. The body stands up to 5 pixels higher or lower than before.
 
