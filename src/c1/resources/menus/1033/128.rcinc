@@ -82,6 +82,8 @@ BEGIN
             MENUITEM "&Automatic", 32959
             MENUITEM "&Normal", 32960
             MENUITEM "&Double", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "Detailed &icons", 32964
         END
         MENUITEM "Smooth &motion", 32952
         POPUP "World &speed"

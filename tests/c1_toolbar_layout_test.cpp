@@ -256,6 +256,107 @@ void disabled_picture() {
     assert(cell.pixels[3 * 19 + 3] == 0xfefefe);
 }
 
+void detailed_picture() {
+    ui::ToolbarPicture picture;
+    picture.width = 32;
+    picture.height = 32;
+    picture.pixels.assign(32 * 32, ui::kFacePixel);
+    picture.pixels[0] = 0x000000;
+    picture.pixels[31] = 0x808080;
+    picture.pixels[15 * 32 + 10] = 0xff0000;
+    picture.pixels[15 * 32 + 12] = 0xffffff;
+    picture.pixels[15 * 32 + 14] = 0xc0c0c0;
+    picture.pixels[31 * 32 + 31] = 0x00ff00;
+    for (const Button& button : buttons()) {
+        // It stands where the picture of 16 x 15 pixels does, with pixels
+        // half as large and one row more above and below.
+        const int k = button.layout.multiple;
+        if (k % 2 != 0) continue;
+        const int size = k / 2;
+        const int left = button.left;
+        const int top = button.top - size;
+        const auto enabled = ui::toolbar_button_picture(
+            picture, kColours, button.layout, button.padding, false);
+        const auto disabled = ui::toolbar_button_picture(
+            picture, kColours, button.layout, button.padding, true);
+        assert(enabled.width == button.layout.button_width - 5);
+        assert(disabled.width == button.layout.button_width - 4);
+        assert(enabled.height == button.layout.button_height - button.padding);
+        assert(disabled.height == enabled.height);
+        assert(left + 32 * size <= enabled.width);
+        assert(left + 33 * size <= disabled.width);
+        assert(top >= 0 && top + 33 * size <= enabled.height);
+        for (int y = 0; y < enabled.height; ++y) {
+            for (int x = 0; x < disabled.width; ++x) {
+                const int px = x < left ? -1 : (x - left) / size;
+                const int py = y < top ? -1 : (y - top) / size;
+                const auto drawn = [&](int column, int row) {
+                    return px == column && py == row;
+                };
+                // Black and white are the system's colours, and so is the
+                // face.  Grey and silver are the picture's own.
+                std::uint32_t expected = 0xf0f0f0;
+                if (drawn(0, 0)) expected = 0x010101;
+                if (drawn(31, 0)) expected = 0x808080;
+                if (drawn(10, 15)) expected = 0xff0000;
+                if (drawn(12, 15)) expected = 0xfefefe;
+                if (drawn(14, 15)) expected = 0xc0c0c0;
+                if (drawn(31, 31)) expected = 0x00ff00;
+                if (x < enabled.width) {
+                    assert(enabled.pixels[static_cast<std::size_t>(
+                               y * enabled.width + x)] == expected);
+                }
+                // Disabled, it is in shades between the shadow colour and
+                // the face, with a highlight one of its pixels further right
+                // and down.
+                expected = 0xf0f0f0;
+                if (drawn(1, 1) || drawn(32, 1) || drawn(11, 16) ||
+                    drawn(13, 16) || drawn(15, 16) || drawn(32, 32)) {
+                    expected = 0xfefefe;
+                }
+                if (drawn(0, 0)) expected = 0x909090;
+                if (drawn(31, 0)) expected = 0xc9c9c9;
+                if (drawn(10, 15)) expected = 0xb9b9b9;
+                if (drawn(12, 15)) expected = 0xfefefe;
+                if (drawn(14, 15)) expected = 0xdcdcdc;
+                if (drawn(31, 31)) expected = 0xd0d0d0;
+                assert(disabled.pixels[static_cast<std::size_t>(
+                           y * disabled.width + x)] == expected);
+            }
+        }
+    }
+}
+
+void disabled_shades() {
+    // From black to white, a brighter grey is never darker; only black has
+    // the shadow colour itself, and only white the highlight.
+    ui::ToolbarPicture picture;
+    picture.width = 32;
+    picture.height = 32;
+    for (std::uint32_t grey = 0; grey < 256; ++grey) {
+        picture.pixels.insert(picture.pixels.end(), 4, grey * 0x010101);
+    }
+    ui::ToolbarLayout layout;
+    layout.multiple = 2;
+    layout.button_width *= 2;
+    layout.button_height *= 2;
+    const auto disabled =
+        ui::toolbar_button_picture(picture, kColours, layout, 0, true);
+    std::uint32_t last = 0;
+    for (std::uint32_t grey = 0; grey < 256; ++grey) {
+        // Its button is 46 x 44 pixels, 4 less wide without its edges.
+        const std::size_t at =
+            (5 + grey / 8) * 42 + 4 + static_cast<std::size_t>(grey % 8) * 4;
+        const std::uint32_t shade = disabled.pixels[at];
+        assert(shade % 0x010101 == 0);
+        assert(shade >= last);
+        assert((shade == 0x909090) == (grey == 0));
+        assert((shade == 0xfefefe) == (grey == 255));
+        assert(grey == 255 || shade <= 0xf0f0f0);
+        last = shade;
+    }
+}
+
 void small_picture() {
     // A bitmap smaller than a button's picture is drawn as far as it goes.
     ui::ToolbarPicture picture;
@@ -276,6 +377,8 @@ int main() {
     every_width();
     enabled_picture();
     disabled_picture();
+    detailed_picture();
+    disabled_shades();
     small_picture();
     std::puts("c1_toolbar_layout_test: ok");
     return 0;

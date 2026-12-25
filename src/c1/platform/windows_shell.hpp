@@ -153,6 +153,9 @@ constexpr UINT kRoomTipFormat = 32958;
 // Not native: View > Toolbar size, automatic, normal, double.  Stored as
 // the ToolbarSize setting (0, 1, 2).
 constexpr UINT kToolbarSizeFirst = 32959;
+// View > Toolbar size > Detailed icons, on a toolbar of twice or four times
+// its size: the DetailedToolbar setting, on unless it is 0.
+constexpr UINT kDetailedToolbar = 32964;
 // The whole multiple nearest the display scale, by which an automatic
 // toolbar and an automatic Creature's view are enlarged.
 int automatic_toolbar_scale();
@@ -296,6 +299,8 @@ public:
     // if the kit has no COM registration or no matching .bmp -- the caller
     // falls back to the shared toolbar bitmap's type-code slot in that case.
     int add_kit_toolbar_bitmap(std::string_view prog_id);
+    // Not native: EmbeddedKitMenuApi::add_program_icon.
+    int add_kit_program_icon(std::string_view prog_id, int image_index);
     void GetMessageString(UINT command_id, CString& message) const override;
     // The native frame carries one COleDispatchDriver per embedded-kit slot;
     // a slot is connected when its driver holds an IDispatch.  Population is
@@ -354,6 +359,8 @@ public:
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
+    afx_msg void OnDetailedToolbar();
+    afx_msg void OnUpdateDetailedToolbar(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();
@@ -596,6 +603,9 @@ private:
     std::unique_ptr<creatures1::application::CMainFrame> frame_policy_;
     C1MainToolBar main_toolbar_;
     UINT toolbar_size_ = 0;  // the ToolbarSize setting
+    bool detailed_toolbar_ = true;  // the DetailedToolbar setting
+    // How many times its size the toolbar is shown at.
+    int toolbar_multiple() const;
     C1EventBar event_bar_;
     C1SpeechBox creature_selector_;
     CFont selector_font_;
@@ -635,6 +645,8 @@ public:
     void publish_tool_definition(std::size_t tool_index, const creatures1::application::EmbeddedKitToolDefinition& definition, std::uint8_t adjusted_type_code) override;
 
     int add_toolbar_bitmap(std::string_view /*prog_id*/) override;
+
+    int add_program_icon(std::string_view prog_id, int image_index) override;
 
     void set_toolbar_button(std::size_t position, std::uint32_t command_id, int image_index) override;
 

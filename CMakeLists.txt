@@ -239,8 +239,11 @@ add_c1_kit(BiochemKit "BiochemKit" ${KITS_ROOT}/biochem)
 install(FILES ${KITS_ROOT}/biochem/resources/images/bitmap/BiochemKit.bmp
         DESTINATION .)
 # "Ecology Kit.exe", new in LibreCreatures (no 1996 original): OLE server
-# Ecology.OLE, Tools slot 10.
+# Ecology.OLE, Tools slot 10.  The shared toolbar strip has no picture for it
+# either, so its own bitmap is installed beside it as well.
 add_c1_kit(EcologyKit "Ecology Kit" ${KITS_ROOT}/ecology)
+install(FILES "${KITS_ROOT}/ecology/resources/images/bitmap/Ecology Kit.bmp"
+        DESTINATION .)
 
 install(TARGETS c1kitlib RUNTIME DESTINATION .)
 
