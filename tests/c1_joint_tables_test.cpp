@@ -11,6 +11,7 @@
 // must lie to each other in the same way wherever they meet.
 #include "common/compat.hpp"
 #include "creatures/joint_tables.hpp"
+#include "creatures/part_pictures.hpp"
 #include "creatures/skeleton.hpp"
 
 #include <algorithm>
@@ -250,9 +251,12 @@ Outline outline_of(const std::string& sprite, std::size_t picture,
         (static_cast<std::size_t>(word(sprite, record + 2)) << 16);
     const int width = word(sprite, record + 4);
     const int height = word(sprite, record + 6);
-    const std::string pixels =
+    std::string pixels =
         sprite.substr(first, static_cast<std::size_t>(width) *
                                  static_cast<std::size_t>(height));
+    // The marks of row 120 are no part of the drawing.
+    clear_cutting_marks(reinterpret_cast<std::uint8_t*>(pixels.data()), width,
+                        height);
     const auto drawn = [&](int x, int y) {
         return pixels[static_cast<std::size_t>(y * width + x)] != 0;
     };
