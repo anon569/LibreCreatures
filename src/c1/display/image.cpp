@@ -57,6 +57,44 @@ void Image::configure(Gallery* gallery,
     lru_position_valid_ = false;
     pixel_data_.reset();
     text_overlay_.reset();
+    edge_.reset();
+}
+
+void Image::set_edge(ImageEdge edge) {
+    const int length =
+        edge.side == ImageEdge::Side::bottom ? width_ : height_;
+    const bool fits = !edge.pixels.empty() && length > 0 &&
+                      edge.pixels.size() == static_cast<std::size_t>(length);
+    if (!fits && edge_ == nullptr) {
+        return;
+    }
+    edge_ = fits ? std::make_unique<ImageEdge>(std::move(edge)) : nullptr;
+    content_serial_ = next_content_serial();
+}
+
+void Image::copy_with_edge(const std::uint8_t* pixels,
+                           std::vector<std::uint8_t>& out) const {
+    const std::size_t width = static_cast<std::size_t>(width_);
+    const std::size_t height = static_cast<std::size_t>(height_);
+    const std::size_t left = static_cast<std::size_t>(-drawn_left());
+    const std::size_t stride = static_cast<std::size_t>(drawn_width());
+    out.assign(stride * static_cast<std::size_t>(drawn_height()), 0);
+    for (std::size_t row = 0; row < height; ++row) {
+        std::copy_n(pixels + row * width, width,
+                    out.data() + row * stride + left);
+    }
+    if (edge_ == nullptr) {
+        return;
+    }
+    if (edge_->side == ImageEdge::Side::bottom) {
+        std::copy_n(edge_->pixels.data(), width, out.data() + height * stride);
+        return;
+    }
+    const std::size_t column =
+        edge_->side == ImageEdge::Side::left ? 0 : width;
+    for (std::size_t row = 0; row < height; ++row) {
+        out[row * stride + column] = edge_->pixels[row];
+    }
 }
 
 std::uint64_t Image::next_content_serial() {
@@ -279,6 +317,7 @@ void Image::serialize(ImageArchive& archive) {
         cache_flags_ &= static_cast<std::uint8_t>(
             ~static_cast<std::uint8_t>(ImageCacheFlag::pixel_data_resident));
         lru_stamp_ = 0;
+        edge_.reset();
         if (has_flag(ImageCacheFlag::owns_pixel_data_directly)) {
             pixel_data_.reset(new std::uint8_t[
                 static_cast<std::size_t>(width_) *
@@ -421,6 +460,36 @@ void blit_text_overlay_to_dib(const std::uint8_t* overlay, int width,
         static_cast<std::uint32_t>(placement.copy_width), placement.row_count);
 }
 
+void Image::blit_edge_to_dib(std::uint8_t* dib_pixels, int world_x,
+                             int world_y, const world::WorldRect& clip_rect,
+                             const world::WorldRect& view_rect) const {
+    int width = 1;
+    int height = height_;
+    switch (edge_->side) {
+        case ImageEdge::Side::left:
+            --world_x;
+            break;
+        case ImageEdge::Side::right:
+            world_x += width_;
+            break;
+        case ImageEdge::Side::bottom:
+            world_y += height_;
+            width = width_;
+            height = 1;
+            break;
+    }
+    DibBlitPlacement placement;
+    if (!place_dib_blit(width, height, world_x, world_y, clip_rect, view_rect,
+                        placement)) {
+        return;
+    }
+    blit_zero_transparent_pixels(
+        {edge_->pixels.data(), width}, placement.source_x, placement.source_y,
+        {dib_pixels, placement.destination_stride}, placement.destination_x,
+        placement.destination_y,
+        static_cast<std::uint32_t>(placement.copy_width), placement.row_count);
+}
+
 void Image::blit_to_dib(
     std::uint8_t* dib_pixels,
     int world_x,
@@ -432,6 +501,12 @@ void Image::blit_to_dib(
     SpriteFileCache& sprite_files,
     const SpriteFileSearchPaths& paths,
     BinaryResourceFileSystem& files) {
+    // The edge has a place of its own: the area to draw can hold it and
+    // nothing of the picture.
+    if (edge_ != nullptr &&
+        get_pixel_data(cache, sprite_files, paths, files) != nullptr) {
+        blit_edge_to_dib(dib_pixels, world_x, world_y, clip_rect, view_rect);
+    }
     DibBlitPlacement placement;
     if (!place_dib_blit(width_, height_, world_x, world_y, clip_rect,
                         view_rect, placement)) {
