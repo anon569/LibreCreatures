@@ -1,5 +1,6 @@
 #include "pipe_server.hpp"
 
+#include "../common/compat.hpp"
 #include "../common/lab_trace.hpp"
 
 #include <algorithm>
@@ -21,6 +22,8 @@ constexpr std::size_t kPipeReceiveBufferSize = 0x100000;
 constexpr std::size_t kFireCommandOutputBufferSize = 0x10000;
 constexpr std::uint16_t kSupportedMacroTypeCount = 5;
 constexpr char kRecordSeparator = '\x1e';
+constexpr std::uint32_t kCommandTimeoutMilliseconds = 30000;
+constexpr std::uint32_t kQuestionPollMilliseconds = 1000;
 constexpr std::uint32_t kWorkerCreatePipeAttempts = 10;
 constexpr std::uint32_t kWorkerCreatePipeRetryDelayMilliseconds = 1000;
 
@@ -347,8 +350,16 @@ std::string PipeServer::marshal_command_to_main_thread(
         return error_response("Failed to post command to main thread");
     }
 
+    // LibreCreatures deviation (original-bugs.md row 113): a command that has
+    // asked the player something, as `scrp` does before it replaces a script,
+    // is not stuck, and the time its question is open does not count.  Native
+    // gives up on it after the same 30 s, and the kit takes the script for
+    // refused while the question is still on the screen.
+    const std::uint32_t slice = LC_FIX(113) ? kQuestionPollMilliseconds
+                                            : kCommandTimeoutMilliseconds;
+    std::uint32_t waited = 0;
     for (;;) {
-        switch (host_.wait_for_pipe_command(30000)) {
+        switch (host_.wait_for_pipe_command(slice)) {
         case CommandWaitResult::completed:
             if (!context->completed.load(std::memory_order_acquire)) {
                 continue;  // a late signal from an abandoned command
@@ -357,6 +368,11 @@ std::string PipeServer::marshal_command_to_main_thread(
         case CommandWaitResult::stop_requested:
             return error_response("Server is shutting down");
         case CommandWaitResult::timed_out:
+            waited = LC_FIX(113) && host_.question_open() ? 0 : waited + slice;
+            if (waited < kCommandTimeoutMilliseconds) {
+                continue;
+            }
+            [[fallthrough]];
         case CommandWaitResult::failed:
             log_if_enabled(
                 "PipeServer: MarshalCommand timed out or failed\n");

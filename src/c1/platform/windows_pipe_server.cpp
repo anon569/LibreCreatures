@@ -325,6 +325,11 @@ scripting::CommandWaitResult WindowsPipeServerRuntime::wait_for_pipe_command(
     return scripting::CommandWaitResult::failed;
 }
 
+bool WindowsPipeServerRuntime::question_open() const {
+    // A modal dialog disables the window that owns it.
+    return main_window_available() && IsWindowEnabled(main_window_) == FALSE;
+}
+
 bool WindowsPipeServerRuntime::debug_console_exists() const {
     return GetConsoleWindow() != nullptr;
 }
