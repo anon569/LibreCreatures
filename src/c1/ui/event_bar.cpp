@@ -82,7 +82,7 @@ void EventBar::window_proc(EventBarWindowApi& window,
                                 overflow - accumulated_shrink, pane_width);
                             accumulated_shrink += pane_width;
                         }
-                    } else {
+                    } else if (pane.width > 0) {
                         pane_width = pane_width - pane.width - kSizeGripBorder;
                         if (pane_width > 0) {
                             pane_width = std::min(

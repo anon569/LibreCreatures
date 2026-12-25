@@ -213,7 +213,7 @@ public:
     void def_window_proc(std::uint32_t message, std::uintptr_t pane_count, std::intptr_t pane_right_edges) override;
 
 protected:
-    LRESULT WindowProc(UINT message, WPARAM w_param, LPARAM l_param) override;
+    LRESULT DefWindowProc(UINT message, WPARAM w_param, LPARAM l_param) override;
 
     afx_msg void OnLButtonDown(UINT flags, CPoint point);
 

@@ -23,6 +23,15 @@
 // below 2^31): the original adds them in 32 bits and caps only above 99999,
 // while LC adds them in 64 bits and also holds a negative sum at 0.
 //
+// Then the pane layout: the original's DefWindowProc override @00416b80
+// (CEventBar's vtable slot 73) against ui::EventBar::window_proc, the same
+// number of cases.  CStatusBar sends the panes' right edges there with
+// SB_SETPARTS; the override takes the room of the hidden panes away, pulls
+// the panes back inside the window and passes the message on.  The panes,
+// the window's style, client width, parent and size grip are random; the
+// message and the edges that reach the default procedure must match, and
+// the result it gives must come back.
+//
 // The code under test has no LC_FIX switch, so there is no row build.
 #include "native_image.hpp"
 
@@ -40,7 +49,9 @@ namespace ui = creatures1::ui;
 namespace {
 
 constexpr std::uint32_t kUpdateStatusPanes = 0x004168b0, kSelectedCreature = 0x00468d6c,
-                        kScore = 0x00468d78, kTickCount = 0x00467d30, kCStringAssign = 0x00450c70;
+                        kScore = 0x00468d78, kTickCount = 0x00467d30, kCStringAssign = 0x00450c70,
+                        kEventBarDefWindowProc = 0x00416b80, kCWndGetStyle = 0x0045094c,
+                        kCWndDefWindowProc = 0x00450bf0;
 constexpr std::size_t kWindow = 0x20, kDcAttribute = 0x8;
 constexpr std::size_t kBiochemistry = 0x2c1c, kDeathState = 0x2ccc, kGlycogen = 8 + 2 * 0x3b;
 constexpr std::size_t kNaturalEggs = 0x8, kPopulationTime = 0x14;
@@ -167,7 +178,70 @@ int __attribute__((thiscall)) stub_set_pane_text(void* bar, int pane, const char
     return 1;
 }
 
+// The window the pane layout asks about, the same for both sides.
+struct BarWindow {
+    std::uint32_t style;
+    std::int32_t client_right, scroll_width;
+    bool parent, zoomed;
+};
+BarWindow g_window;
+const auto kParentWindow = reinterpret_cast<void*>(0x3579);
+constexpr long kDefaultResult = 0x5a5a;
+
+// What reached the default window procedure.
+std::string passed_on(std::uint32_t message, std::uint32_t count, const std::int32_t* edges) {
+    std::string call = "default " + std::to_string(message) + " " + std::to_string(count);
+    if (edges == nullptr) return call + " null";
+    for (std::uint32_t i = 0; i < count; ++i) call += " " + std::to_string(edges[i]);
+    return call;
+}
+long __attribute__((thiscall)) stub_default_procedure(void* bar, unsigned message, std::uint32_t count,
+                                                       std::int32_t* edges) {
+    g_native_calls.push_back((bar == g_native_bar ? "" : "(other) ") + passed_on(message, count, edges));
+    return kDefaultResult;
+}
+std::uint32_t __attribute__((thiscall)) stub_get_style(void* bar) {
+    if (bar != g_native_bar) g_native_calls.push_back("style (other window)");
+    return g_window.style;
+}
+int __stdcall stub_client_rect(void* window, std::int32_t* rect) {
+    if (window != kBarWindow) g_native_calls.push_back("client rect (other window)");
+    rect[0] = rect[1] = 0;
+    rect[2] = g_window.client_right;
+    rect[3] = 20;
+    return 1;
+}
+void* __stdcall stub_get_parent(void* window) {
+    if (window != kBarWindow) g_native_calls.push_back("parent (other window)");
+    return g_window.parent ? kParentWindow : nullptr;
+}
+int __stdcall stub_is_zoomed(void* window) {
+    if (window != kParentWindow) g_native_calls.push_back("zoomed (other window)");
+    return g_window.zoomed ? 1 : 0;
+}
+int __stdcall stub_system_metrics(int metric) {
+    if (metric != 2) g_native_calls.push_back("metric (other)");  // SM_CXVSCROLL
+    return g_window.scroll_width;
+}
+
 // ---- LC's side ----
+class LayoutWindow final : public ui::EventBarWindowApi {
+public:
+    std::vector<std::string> calls;
+    ui::StatusBarPaneInfo pane_info(std::uint32_t index) const override {
+        return {g_panes[index].id, g_panes[index].style, g_panes[index].width};
+    }
+    ui::StatusBarClientRect client_rect() const override { return {g_window.client_right}; }
+    bool has_parent_window() const override { return g_window.parent; }
+    bool parent_is_zoomed() const override { return g_window.zoomed; }
+    std::uint32_t window_style() const override { return g_window.style; }
+    std::int32_t system_metric(std::int32_t) const override { return g_window.scroll_width; }
+    void def_window_proc(std::uint32_t message, std::uintptr_t count, std::intptr_t edges) override {
+        calls.push_back(passed_on(message, static_cast<std::uint32_t>(count),
+                                  reinterpret_cast<const std::int32_t*>(edges)));
+    }
+};
+
 // C1EventBarStatusAdapter: set_pane_width keeps the pane's id and style,
 // set_pane_text calls SetPaneText(index, text), which updates.
 class Status final : public ui::EventBarStatusApi {
@@ -249,6 +323,73 @@ void score_counters(Random& random, std::int32_t& eggs, std::int32_t& population
     }
 }
 
+// The pane layout: returns the number of differing cases.
+using WindowProcedure = long(__attribute__((thiscall)) *)(void*, unsigned, std::uint32_t, std::int32_t*);
+__attribute__((noipa)) long layout_cases(WindowProcedure native, long cases, Random& random) {
+    long differing = 0, hidden_cases = 0, too_long = 0, passed = 0;
+    std::memset(g_native_bar, 0, sizeof g_native_bar);
+    field<void*>(g_native_bar, kWindow) = kBarWindow;
+    for (long index = 0; index < cases; ++index) {
+        const std::uint32_t message = random.chance(20) ? 0x400 + random.below(16) : 0x404;
+        const std::uint32_t count = random.chance(3) ? 14 : random.below(kPanes + 1);
+        std::int32_t edges[kPanes] = {}, edge = 0;
+        bool hidden = false;
+        for (unsigned pane = 0; pane < kPanes; ++pane) {
+            Pane& info = g_panes[pane];
+            info.id = random.below(0x10000);
+            switch (random.below(5)) {
+            case 0: info.style = 0; break;
+            case 1: info.style = 0x08000000; break;
+            case 2: info.style = random.wide(); break;
+            default: info.style = 0x04000100; break;
+            }
+            info.width = random.chance(2) ? 0 : static_cast<std::int32_t>(random.below(300));
+            if (random.chance(50)) info.width = -static_cast<std::int32_t>(random.below(20));
+            // CStatusBar's edges: the width and some border, sometimes a
+            // stretched pane, rarely anything at all.
+            edge += info.width + static_cast<std::int32_t>(random.below(20));
+            if (random.chance(6)) edge += static_cast<std::int32_t>(random.below(500));
+            edges[pane] = random.chance(200) ? static_cast<std::int32_t>(random.below(3000)) - 500 : edge;
+            if (pane < count && info.width == 0 && (info.style & 0x04000000) != 0) hidden = true;
+        }
+        g_window.style = random.chance(4) ? random.wide() : 0x50008300;
+        g_window.client_right = random.chance(3) && count > 0
+                                    ? edges[count - 1] + static_cast<std::int32_t>(random.below(60)) - 30
+                                    : static_cast<std::int32_t>(random.below(2000));
+        g_window.scroll_width = static_cast<std::int32_t>(random.below(40));
+        g_window.parent = !random.chance(5);
+        g_window.zoomed = random.chance(4);
+        const bool no_edges = random.chance(50);
+
+        std::int32_t native_edges[kPanes], lc_edges[kPanes];
+        std::memcpy(native_edges, edges, sizeof edges);
+        std::memcpy(lc_edges, edges, sizeof edges);
+        g_native_calls.clear();
+        LayoutWindow window;
+        const long result = native(g_native_bar, message, count, no_edges ? nullptr : native_edges);
+        ui::EventBar().window_proc(window, message, count, no_edges ? nullptr : lc_edges);
+
+        if (message != 0x404 || no_edges || count < 2) ++passed;
+        else {
+            if (hidden) ++hidden_cases;
+            if (edges[count - 1] > g_window.client_right) ++too_long;
+        }
+        if (result != kDefaultResult || g_native_calls != window.calls ||
+            std::memcmp(native_edges, lc_edges, sizeof edges) != 0) {
+            if (++differing <= 10) {
+                std::printf("layout case %ld: client %d style %x parent %d zoomed %d\n  native: %s\n  lc:     %s\n",
+                            index, g_window.client_right, g_window.style, g_window.parent, g_window.zoomed,
+                            joined(g_native_calls).c_str(), joined(window.calls).c_str());
+            }
+        }
+    }
+    std::printf("covered: %ld layouts with a hidden pane, %ld longer than the window, %ld messages passed on "
+                "unchanged\n",
+                hidden_cases, too_long, passed);
+    std::printf("%ld layout cases: %ld differ\n", cases, differing);
+    return differing;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -277,6 +418,10 @@ int main(int argc, char** argv) {
         {"!#13730", reinterpret_cast<void*>(&stub_set_pane_text)},      // CStatusBar::SetPaneText
         {"!SendMessageA", reinterpret_cast<void*>(&stub_send_message)},
         {"!GetTextExtentPoint32A", reinterpret_cast<void*>(&stub_text_extent)},
+        {"!GetClientRect", reinterpret_cast<void*>(&stub_client_rect)},
+        {"!GetParent", reinterpret_cast<void*>(&stub_get_parent)},
+        {"!IsZoomed", reinterpret_cast<void*>(&stub_is_zoomed)},
+        {"!GetSystemMetrics", reinterpret_cast<void*>(&stub_system_metrics)},
     };
     for (const auto& import : imports) {
         if (!image.bind_import(import.name, import.fn)) {
@@ -284,6 +429,8 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
+    *image.at<void**>(kCWndGetStyle) = reinterpret_cast<void*>(&stub_get_style);
+    *image.at<void**>(kCWndDefWindowProc) = reinterpret_cast<void*>(&stub_default_procedure);
     using Update = void(__attribute__((thiscall)) *)(void*);
     const auto native_update = image.at<Update>(kUpdateStatusPanes);
 
@@ -344,6 +491,7 @@ int main(int argc, char** argv) {
     std::printf("covered: %ld with a creature selected (%ld dead), %ld scores at the cap, %ld clocks with a "
                 "one-digit minute, %ld with ten hours or more\n",
                 selected, dead, capped, short_minutes, long_hours);
-    std::printf("%ld cases: %ld differ -> %s\n", cases, differing, differing == 0 ? "OK" : "FAILED");
+    differing += layout_cases(image.at<WindowProcedure>(kEventBarDefWindowProc), cases, random);
+    std::printf("%ld cases of each: %ld differ -> %s\n", cases, differing, differing == 0 ? "OK" : "FAILED");
     return differing == 0 ? 0 : 1;
 }
