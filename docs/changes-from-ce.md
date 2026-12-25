@@ -141,7 +141,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
 - The child male Pixie Norn no longer has purple lines beside its hand and
   under its heel.  They were remains of the frame the pictures were cut out
-  with; ten pictures of three norns had such marks.  (row 120)
+  with; ten pictures of three norns had such marks, and seven pictures of
+  heads had single stray pixels beside them.  The grown Horse Norns no longer
+  have white dots at the edge of the hair, nor the old ones magenta ones: 86
+  pictures of heads kept some of the sheet they were drawn on there.  (row 120)
 - A face that is wider than the head is drawn whole.  CE cut the ears of a
   sad Ron Norn off at the side, because it draws anew only the area of the
   norn's usual pictures.  The SDL view draws whole frames and never showed

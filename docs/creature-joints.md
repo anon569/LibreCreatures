@@ -315,7 +315,13 @@ views.
 - **Purple pixels of a drawing.** The shin of `D011` 4 and `G011` 0 and the
   sole of `E011` 6 and `H011` 2 end in a few pixels of the purple of section 8.
   They are part of the drawing: other breeds have them in their own colours.
-  Single pixels beside `A061`, `A100`, `A500`, `I500` and `J100` are hair.
+  Single pixels beside `A100` 6 and 19, `A500` 10, 12, 23 and 25, `I500` 8 and
+  `J100` 8 are hair.
+- **Magenta in the outline of other heads.** The young Horse Norns' heads
+  `A002`, `A402` and `A412`, the baby Banana female's `A400` and the child Pixie
+  female's `A411` have magenta pixels at the edge, too. Here they are a part of
+  the outline, and most of them are there with the eyes shut or to the other
+  side as well. So they stay.
 - **The mouth of the faces.** A face and a head with shut eyes keep the mouth
   and the bounds of the view they share the line with, as in the original.
 
@@ -388,8 +394,45 @@ of its pixels are left beside the drawing, 78 in all:
 | `E004.spr` 8, the baby Purple Mountain male's left foot from the front | A line of 6 pixels at the edge of the picture |
 | `C011.spr` 9, `F011.spr` 9, `G011.spr` 9, `I011.spr` 8 and `I400.spr` 0 | 1 to 3 pixels |
 
-They are left out when a creature's own sprite file is written. A picture is
-known by its sizes and all its pixels.
+Seven pictures of heads have single pixels beside them, 13 in all:
+
+| Pictures | Pixels |
+| --- | --- |
+| `A401.spr` 14, the baby Pixie female with the eyes shut | 3 green ones at the edge of the picture |
+| `A411.spr` 18 and 20, the child Pixie female with the eyes shut | 3 purple or red ones each, above and below the head |
+| `A002.spr` 13, the baby Horse male with the eyes shut | A green one beside the ear |
+| `A061.spr` 14 and 18, the senile Pixie male with the eyes shut | One each that stands apart from the head, the end of a hair that only the grown norn has (`A021.spr`) |
+| `A500.spr` 2, the female grendel looking to the right | A dark one beside the tip of the crest |
+
+Without them a head with the eyes shut is the mirror image of the same view to
+the other side, pixel for pixel, and the grendel's has the outline of its
+picture with the eyes shut.
+
+And in 86 pictures of heads some of the sheet that they were drawn on is left at
+the edge of the drawing, 160 pixels in all:
+
+| Head | Pictures | Pixels |
+| --- | --- | --- |
+| `A022.spr`, the grown Horse male | all 26 | 54 |
+| `A062.spr`, the senile Horse male | all 26 | 52 |
+| `A422.spr`, the grown Horse female | all but 3, 7, 16 and 20 | 33 |
+| `A462.spr`, the senile Horse female | 8 to 12 and 21 to 25, the faces and the back | 17 |
+| `A000.spr`, the baby Banana male | 11 and 24, the sad face | 4 |
+
+137 of these pixels are white or magenta and stand in a notch of the outline
+that touches the outside only at a corner, where the cutting did not get. So the
+grown Horse Norns had white dots at the edge of the hair, seen from every side,
+and the old ones magenta dots. The heads of the two males are the same drawings:
+at the same 50 places the grown one's are white and the old one's magenta. In
+the old female 17 of the places where the grown one's hair has a white dot are
+drawn in a shade of her grey hair. The other 23 pixels, magenta, pink or red,
+stand at the edge of the hair and the ears, and another picture of the same
+drawing does not have them: a face with another expression or, for the females'
+ears from behind, the male's. For the four of the baby Banana male there is no
+second picture. These are known by their colour and their place alone.
+
+All these pixels are left out when a creature's own sprite file is written. A
+picture is known by its sizes and all its pixels.
 
 ## 9. What the rows do and do not do
 
