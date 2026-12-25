@@ -970,6 +970,16 @@ void C1MainFrame::set_embedded_kit_toolbar_button(
         return;
     }
     const int button_index = 0x0f + static_cast<int>(tool_index);
+    CToolBarCtrl& control = main_toolbar_.GetToolBarCtrl();
+    if (button_index == control.GetButtonCount()) {
+        // The start removed the spare buttons, so a kit that registers
+        // itself while the game runs has none yet.  SetButtonInfo would add
+        // one with whatever the stack holds for its text.
+        TBBUTTON button{};
+        button.fsState = TBSTATE_ENABLED;
+        button.iString = -1;
+        control.AddButtons(1, &button);
+    }
     main_toolbar_.SetButtonInfo(button_index, static_cast<UINT>(command_id),
                                  TBBS_BUTTON, image_index);
 }
