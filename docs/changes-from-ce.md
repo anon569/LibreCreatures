@@ -136,6 +136,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   face.  In 47 of the 52 shipped heads some of those pictures are cut
   differently from the others they share their joints with: the old female
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
+- The child male Pixie Norn no longer has purple lines beside its hand and
+  under its heel.  They were remains of the frame the pictures were cut out
+  with; ten pictures of three norns had such marks.  (row 120)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

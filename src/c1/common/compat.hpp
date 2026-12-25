@@ -146,6 +146,9 @@
 #ifndef LC_FIX_118
 #define LC_FIX_118 LC_FIX_DEFAULT  // a head stays in place when the eyes shut or the face changes
 #endif
+#ifndef LC_FIX_120
+#define LC_FIX_120 LC_FIX_DEFAULT  // stray marks beside some creatures' pictures taken out
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

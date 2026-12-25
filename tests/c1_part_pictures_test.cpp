@@ -1,5 +1,6 @@
 // creatures/part_pictures: which picture a part shows in a view (original-
-// bugs.md row 117) and where a head's picture is put (row 118).
+// bugs.md row 117), where a head's picture is put (row 118) and the stray
+// marks that are taken out of a picture (row 120).
 //
 //   c1_part_pictures_test [<game folder>]
 //
@@ -7,7 +8,7 @@
 // the shipped ones.  With a game folder it looks for the place of every
 // picture with the eyes shut in the shipped heads: laid over the one with the
 // eyes open, it has the most pixels in common where row 118 puts it.  It also
-// checks what row 117 says of the shipped pictures.
+// checks what rows 117 and 120 say of the shipped pictures.
 #include "common/compat.hpp"
 #include "creatures/part_pictures.hpp"
 #include "creatures/skeleton.hpp"
@@ -24,6 +25,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -298,6 +300,49 @@ void check_shifted_heads() {
     }
 }
 
+// A picture that is not the shipped one but has its hash, thanks to the last
+// five pixels.  All of it is drawn.
+struct MarkedPicture {
+    int width;
+    int height;
+    std::array<std::uint8_t, 5> last;
+    std::vector<std::array<int, 4>> marks;
+};
+
+void check_cutting_marks() {
+    // In place of E004.spr 8 and of D011.spr 3.
+    const std::vector<MarkedPicture> all{
+        {16, 6, {8, 116, 229, 22, 194}, {{0, 0, 1, 6}}},
+        {36, 28, {8, 66, 225, 100, 70}, {{8, 23, 9, 1}, {20, 23, 3, 1}}},
+    };
+    for (const MarkedPicture& marked : all) {
+        std::vector<std::uint8_t> pixels(
+            static_cast<std::size_t>(marked.width * marked.height), 7);
+        std::copy(marked.last.begin(), marked.last.end(),
+                  pixels.end() - static_cast<std::ptrdiff_t>(
+                                     marked.last.size()));
+        std::vector<std::uint8_t> clean = pixels;
+        for (const auto& [left, top, width, height] : marked.marks) {
+            for (int y = top; y < top + height; ++y) {
+                for (int x = left; x < left + width; ++x) {
+                    clean[static_cast<std::size_t>(y * marked.width + x)] = 0;
+                }
+            }
+        }
+        std::vector<std::uint8_t> other = pixels;
+        ++other[1];
+        const std::vector<std::uint8_t> other_before = other;
+        clear_cutting_marks(other.data(), marked.width, marked.height);
+        check(other == other_before, "a picture not listed is left alone");
+        std::vector<std::uint8_t> turned = pixels;
+        clear_cutting_marks(turned.data(), marked.height, marked.width);
+        check(turned == pixels, "the sizes count too");
+        clear_cutting_marks(pixels.data(), marked.width, marked.height);
+        check(pixels == clean, "the marks are made transparent");
+    }
+    clear_cutting_marks(nullptr, 16, 6);
+}
+
 // The files of a folder by their names in capital letters.
 using Files = std::map<std::string, std::filesystem::path>;
 
@@ -475,6 +520,43 @@ void check_shut_eyes(const Files& images) {
                 elsewhere);
 }
 
+// The marks touch no picture but the ten, and there they are in one of the
+// colours of the frame.
+void check_marked_files(const Files& images) {
+    std::set<std::string> found;
+    int cleared = 0;
+    for (const auto& [name, path] : images) {
+        if (name.size() != 8 || name[0] < 'A' || name[0] > 'L' ||
+            name.substr(4) != ".SPR" ||
+            !std::isdigit(static_cast<unsigned char>(name[1]))) {
+            continue;
+        }
+        const std::vector<Picture> pictures = read_pictures(path);
+        for (std::size_t number = 0; number < pictures.size(); ++number) {
+            const std::string& before = pictures[number].pixels;
+            std::string after = before;
+            clear_cutting_marks(reinterpret_cast<std::uint8_t*>(after.data()),
+                                pictures[number].size.width,
+                                pictures[number].size.height);
+            for (std::size_t at = 0; at < before.size(); ++at) {
+                if (after[at] == before[at]) {
+                    continue;
+                }
+                const int colour = static_cast<std::uint8_t>(before[at]);
+                check(after[at] == 0 &&
+                          (colour == 48 || colour == 144 || colour == 151),
+                      name + " loses only the frame's pixels");
+                found.insert(name.substr(0, 4) + " " + std::to_string(number));
+                ++cleared;
+            }
+        }
+    }
+    const std::set<std::string> marked{
+        "C011 9", "D011 3", "E004 8", "F011 9", "G011 7",
+        "G011 9", "I011 8", "I400 0", "J011 4", "L011 0"};
+    check(found == marked && cleared == 78, "the marks of ten pictures go");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -482,11 +564,13 @@ int main(int argc, char** argv) {
     check_arm_from_behind();
     check_exchanged_hand();
     check_shifted_heads();
+    check_cutting_marks();
     if (argc > 1) {
         const Files images =
             files_in(std::filesystem::path(argv[1]) / "Images");
         check_misplaced_files(images);
         check_shut_eyes(images);
+        check_marked_files(images);
     }
     std::printf("part pictures: PASS\n");
 }
