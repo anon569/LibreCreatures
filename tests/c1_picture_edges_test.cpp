@@ -1,22 +1,44 @@
-// A column or row of pixels that is drawn beside a picture (display/image):
-// how the two are drawn, and that nothing else knows of it.
+// The edges that are drawn beside creatures' pictures that were cut off
+// (original-bugs.md row 122): how a picture is drawn with one (display/image),
+// where it comes from (creatures/part_pictures), how a creature gets it
+// (creatures/skeleton) and what is drawn again when the creature moves.
+//
+//   c1_picture_edges_test [<game folder>]
+//
+// Without an argument it needs no game files: the pictures are made up, some
+// of them with the hash of a shipped one.  With a game folder it checks which
+// of the shipped pictures get an edge and that it goes on with the drawing.
+#include "common/compat.hpp"
+#include "creatures/genome.hpp"
+#include "creatures/part_pictures.hpp"
+#include "creatures/skeleton.hpp"
 #include "display/gallery.hpp"
 #include "display/image.hpp"
+#include "display/palette.hpp"
+#include "display/rendering.hpp"
+#include "display/sprite_cache.hpp"
 #include "world/geometry.hpp"
 #include "world/runtime.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace creatures1;
+using namespace creatures1::creatures;
 using display::ImageEdge;
 using Side = display::ImageEdge::Side;
 using Pixels = std::vector<std::uint8_t>;
@@ -67,9 +89,36 @@ std::string sprite_file(const std::vector<Drawing>& drawings) {
     return head + pixels;
 }
 
-// The game's folders in memory: Own\ is the world's, Images\ the game's.
+std::vector<Drawing> drawings_of(const std::string& file) {
+    const auto number = [&file](std::size_t at, int bytes) {
+        std::size_t value = 0;
+        while (bytes-- > 0) {
+            value = value << 8 |
+                    static_cast<std::uint8_t>(
+                        file.at(at + static_cast<std::size_t>(bytes)));
+        }
+        return value;
+    };
+    std::vector<Drawing> drawings(number(0, 2));
+    for (std::size_t index = 0; index < drawings.size(); ++index) {
+        const std::size_t record = 2 + index * 8;
+        Drawing& drawing = drawings[index];
+        drawing.width = static_cast<int>(number(record + 4, 2));
+        drawing.height = static_cast<int>(number(record + 6, 2));
+        const std::string pixels = file.substr(
+            number(record, 4), static_cast<std::size_t>(drawing.width) *
+                                   static_cast<std::size_t>(drawing.height));
+        drawing.pixels.assign(pixels.begin(), pixels.end());
+    }
+    return drawings;
+}
+
+// The game's folders in memory: Own\ is the world's, Images\ and Body\ are the
+// game's.
 class Disk final : public display::BinaryResourceFileSystem,
-                   public display::GalleryHost {
+                   public display::SpriteIndexOutputFileSystem,
+                   public display::GalleryHost,
+                   public BodyResourceHost {
 public:
     std::map<std::string, std::string> files;
 
@@ -100,6 +149,31 @@ public:
         return file == files.end() ? nullptr
                                    : std::make_unique<File>(file->second);
     }
+    std::unique_ptr<display::SpriteIndexOutputFile> open_for_create(
+        std::string_view path) override {
+        class File final : public display::SpriteIndexOutputFile {
+        public:
+            explicit File(std::string& bytes) : bytes_(bytes) {
+                bytes_.clear();
+            }
+            void write(const std::uint8_t* bytes, std::size_t count) override {
+                bytes_.resize(std::max(bytes_.size(), at_ + count));
+                std::copy_n(bytes, count,
+                            bytes_.begin() + static_cast<std::ptrdiff_t>(at_));
+                at_ += count;
+            }
+            bool seek_from_beginning() override {
+                at_ = 0;
+                return true;
+            }
+            void close() override {}
+
+        private:
+            std::string& bytes_;
+            std::size_t at_ = 0;
+        };
+        return std::make_unique<File>(files[upper_case(path)]);
+    }
     std::string sprite_metadata_path(
         std::string_view directory,
         display::SpriteFileId file_id) const override {
@@ -126,6 +200,19 @@ public:
                                             byte(offset + 7) << 8)});
         }
         return records;
+    }
+    std::string resource_directory(int index) const override {
+        return index == 13 ? "Own\\" : index == 4 ? "Images\\" : "Body\\";
+    }
+    std::string body_data_directory() const override { return "Body\\"; }
+    bool read_text_file(std::string_view path,
+                        std::string& text) const override {
+        const auto file = files.find(upper_case(path));
+        if (file == files.end()) {
+            return false;
+        }
+        text = file->second;
+        return true;
     }
 };
 
@@ -311,10 +398,850 @@ void check_kept_galleries() {
     }
 }
 
+// The hash that the table of the cut pictures goes by.
+std::uint32_t hash_of(const Drawing& drawing) {
+    std::uint32_t hash = 0x811c9dc5;
+    const auto add = [&hash](std::uint32_t value) {
+        hash = (hash ^ value) * 0x01000193;
+    };
+    add(static_cast<std::uint32_t>(drawing.width));
+    add(static_cast<std::uint32_t>(drawing.height));
+    for (const std::uint8_t pixel : drawing.pixels) {
+        add(pixel);
+    }
+    return hash;
+}
+
+void check_missing_edge() {
+    // What a picture of 3 x 2 lacks if this is the whole one.
+    const auto edge = [](const Drawing& whole, int x, int y,
+                         bool mirrored = false) {
+        const CutPicture cut{0,
+                             hash_of(whole),
+                             0,
+                             mirrored,
+                             static_cast<std::int8_t>(x),
+                             static_cast<std::int8_t>(y)};
+        return missing_edge(cut, 3, 2, whole.pixels.data(), whole.width,
+                            whole.height);
+    };
+    const Drawing left{5, 3, {0, 8, 1, 1, 1, 0, 9, 1, 0, 1, 0, 0, 0, 0, 0}};
+    check(edge(left, 2, 0) == ImageEdge{Side::left, {8, 9}}, "on the left");
+    const Drawing equal{3, 2, {1, 1, 1, 1, 1, 1}};
+    check(edge(equal, 0, 0).pixels.empty(), "nothing is missing");
+    const Drawing turned{5, 3, {0, 1, 1, 1, 8, 0, 1, 0, 1, 9, 0, 0, 0, 0, 0}};
+    check(edge(turned, 1, 0) == ImageEdge{Side::right, {8, 9}},
+          "on the right");
+    check(edge(turned, 1, 0, true) == ImageEdge{Side::left, {8, 9}},
+          "on the left of a picture that faces the other way");
+    const Drawing low{3, 4, {1, 1, 1, 1, 1, 1, 0, 7, 6, 0, 0, 0}};
+    check(edge(low, 0, 0) == ImageEdge{Side::bottom, {0, 7, 6}}, "below");
+    check(edge(low, 0, 0, true) == ImageEdge{Side::bottom, {6, 7, 0}},
+          "below, facing the other way");
+
+    // One column or row is all that a picture can lack.
+    check(edge(left, 3, 0).pixels.empty(), "two columns on the left");
+    check(edge(turned, 0, 0).pixels.empty(), "two columns on the right");
+    check(edge(low, 0, -1).pixels.empty(), "two rows below");
+    check(edge(low, 0, 1).pixels.empty(), "one row above");
+    const Drawing corner{4, 3, {0, 1, 1, 1, 0, 1, 1, 1, 9, 0, 0, 0}};
+    check(edge(corner, 1, 0).pixels.empty(), "a corner");
+    const Drawing sides{5, 2, {8, 1, 1, 1, 0, 0, 1, 1, 1, 8}};
+    check(edge(sides, 1, 0).pixels.empty(), "two sides");
+
+    // Another picture than it should be.
+    CutPicture cut{0, hash_of(left), 0, false, 2, 0};
+    Drawing other = left;
+    other.pixels[2] = 2;
+    check(missing_edge(cut, 3, 2, other.pixels.data(), 5, 3).pixels.empty(),
+          "a changed picture shows nothing");
+    check(missing_edge(cut, 3, 2, left.pixels.data(), 3, 5).pixels.empty(),
+          "nor does one of another size");
+    check(missing_edge(cut, 3, 2, nullptr, 5, 3).pixels.empty() &&
+              missing_edge(cut, 0, 0, left.pixels.data(), 5, 3).pixels.empty(),
+          "nothing to look at");
+    check(find_cut_picture(nullptr, 5, 3) == nullptr &&
+              find_cut_picture(left.pixels.data(), 0, 0) == nullptr &&
+              find_cut_picture(left.pixels.data(), 5, 3) == nullptr,
+          "a picture that is not cut off");
+}
+
+// Pictures that are cut off and the ones that show what they lack, as they are
+// in the files.  Five pixels of a row give each the hash of a shipped picture:
+// A015.spr 17 and 0, B015.spr 4 and 0, C026.spr 6 and F026.spr 2, F006.spr 6
+// and C006.spr 2.  All of them face the other way.
+const Drawing kCutHead{6, 5, {
+    0, 41, 41, 41, 41, 0,
+    41, 41, 41, 41, 41, 41,
+    41, 41, 41, 41, 41, 41,
+    41, 41, 41, 41, 41, 41,
+    41, 1, 147, 222, 52, 132}};
+const Drawing kWholeHead{10, 5, {
+    0, 0, 41, 41, 41, 41, 0, 0, 0, 0,
+    0, 41, 41, 41, 41, 41, 41, 42, 0, 0,
+    0, 41, 41, 41, 41, 41, 41, 43, 0, 0,
+    0, 41, 41, 41, 41, 41, 41, 0, 0, 0,
+    0, 3, 72, 142, 248, 208, 41, 44, 0, 0}};
+const Drawing kCutBody{6, 4, {
+    51, 51, 51, 51, 51, 51,
+    51, 51, 51, 51, 51, 51,
+    51, 51, 51, 51, 51, 51,
+    51, 9, 2, 221, 247, 73}};
+const Drawing kWholeBody{8, 4, {
+    52, 51, 51, 51, 51, 51, 51, 0,
+    53, 51, 51, 51, 51, 51, 51, 0,
+    54, 51, 51, 51, 51, 51, 51, 0,
+    0, 1, 30, 32, 36, 201, 51, 0}};
+const Drawing kCutLeftThigh{6, 4, {
+    61, 61, 61, 61, 61, 61,
+    61, 61, 61, 61, 61, 61,
+    61, 61, 61, 61, 61, 61,
+    61, 1, 13, 142, 247, 202}};
+const Drawing kWholeLeftThigh{9, 5, {
+    0, 61, 61, 61, 61, 61, 61, 0, 0,
+    0, 61, 61, 61, 61, 61, 61, 0, 0,
+    0, 61, 61, 61, 61, 61, 61, 0, 0,
+    0, 2, 60, 152, 243, 67, 61, 0, 0,
+    0, 62, 63, 0, 64, 65, 66, 0, 0}};
+const Drawing kCutRightThigh{6, 4, {
+    71, 71, 71, 71, 71, 71,
+    71, 71, 71, 71, 71, 71,
+    71, 71, 71, 71, 71, 71,
+    71, 4, 26, 121, 17, 138}};
+const Drawing kWholeRightThigh{10, 4, {
+    71, 71, 71, 71, 71, 71, 72, 0, 0, 0,
+    71, 71, 71, 71, 71, 71, 73, 0, 0, 0,
+    71, 71, 71, 71, 71, 71, 74, 0, 0, 0,
+    1, 171, 25, 59, 63, 71, 75, 0, 0, 0}};
+
+// The edges of a creature's pictures by part and number.
+using Edges = std::map<std::pair<std::size_t, std::size_t>,
+                       std::pair<Side, Pixels>>;
+
+constexpr std::uint32_t kMoniker = 0x41414131;  // 1AAA
+constexpr std::size_t kPartCount = 12;          // no tail
+constexpr std::size_t kLeftThigh = 2;
+constexpr std::size_t kRightThigh = 5;
+
+std::string part_file(std::size_t part) {
+    return "IMAGES\\" + std::string(1, static_cast<char>('A' + part)) +
+           "000.SPR";
+}
+
+// A norn whose body is built from files in memory.  When it stands to the left,
+// its head with the eyes shut, its body and both its thighs are cut off.  The
+// head reaches farthest to the left, the body to the right and the left thigh
+// down.
+struct Norn final : SkeletonLifetimeHost,
+                    SkeletonRenderPlaneHost,
+                    SkeletonWorldHost,
+                    objects::ObjectSoundPlaybackHost {
+    PictureStore store;
+    display::PaletteDtaBuffer palette{};
+    std::uint32_t palette_builds = 0;
+    std::vector<std::vector<Drawing>> parts;
+    std::vector<world::WorldRect> redrawn;
+    Skeleton skeleton;
+
+    Norn() {
+        const std::map<std::size_t, std::string> joints{
+            {0, "9 4 0 0 "},
+            {1, "1 1 2 3 2 3 1 1 3 1 0 2 "},
+            {kLeftThigh, "2 0 3 1 "},
+            {kRightThigh, "2 2 3 2 "}};
+        for (std::size_t part = 0; part < kPartCount; ++part) {
+            const int colour = static_cast<int>(100 + 10 * part);
+            const int size = part < 2 ? 7 : 3;
+            std::vector<Drawing>& pictures = parts.emplace_back();
+            for (int number = 0; number < kBodyPartSpriteFrameCounts[part];
+                 ++number) {
+                Drawing drawing{size + number % 3, size + number % 2, {}};
+                drawing.pixels.assign(
+                    static_cast<std::size_t>(drawing.width * drawing.height),
+                    static_cast<std::uint8_t>(colour + number % 10));
+                drawing.pixels.front() = 0;
+                drawing.pixels.back() = 0;
+                pictures.push_back(drawing);
+            }
+            std::string& table =
+                store.disk.files["BODY\\" +
+                                 std::string(1, static_cast<char>('A' + part)) +
+                                 "000.ATT"];
+            for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+                table += joints.count(part) != 0 ? joints.at(part) : "1 1 1 1 ";
+            }
+        }
+        parts[0][17] = kCutHead;
+        parts[0][0] = kWholeHead;
+        parts[1][4] = kCutBody;
+        parts[1][0] = kWholeBody;
+        parts[kLeftThigh][4] = kCutLeftThigh;
+        parts[kRightThigh][2] = kWholeLeftThigh;
+        parts[kRightThigh][4] = kCutRightThigh;
+        parts[kLeftThigh][2] = kWholeRightThigh;
+        for (std::size_t colour = 0; colour < palette.colours.size();
+             ++colour) {
+            const std::uint8_t shade = static_cast<std::uint8_t>(colour);
+            palette.colours[colour] = {shade, shade,
+                                       static_cast<std::uint8_t>(200 - shade)};
+        }
+        skeleton.set_movement_bounds({-1000, 0, 9000, 1200});
+        skeleton.down_foot_x = 400;
+        skeleton.down_foot_y = 300;
+    }
+    ~Norn() override { skeleton.clear_body_parts_and_gallery(*this); }
+
+    SkeletonSpriteBuildServices services() {
+        return {store.disk,   *this,        store.disk,       store.runtime,
+                store.disk,   store.disk,   store.cache,      store.open_files,
+                palette,      palette_builds, "Own\\",        "Images\\",
+                &store.runtime};
+    }
+    // Its body is built, as at a birth, a new life stage or a world's load.
+    void grow() {
+        for (std::size_t part = 0; part < kPartCount; ++part) {
+            store.disk.files[part_file(part)] = sprite_file(parts[part]);
+        }
+        Genome genome(kMoniker, GenomeSex::male, GenomeLifeStage::stage_zero);
+        // One gene, for the pigment: all the red there can be.
+        genome.payload() = {'g', 'e', 'n', 'e', 2,   6,   1,   0,
+                            0,   0,   0,   255, 'g', 'e', 'n', 'd'};
+        check(skeleton.load_genome(genome, services(), *this, *this),
+              "the body is built");
+    }
+    // Stands in its first pose.
+    void stand(FacingDirection facing, bool eyes_open) {
+        std::string pose(kPoseStringLength, '0');
+        pose[0] = static_cast<char>('0' + static_cast<int>(facing));
+        skeleton.eyes_open = eyes_open;
+        skeleton.apply_pose_string(pose, *this);
+    }
+    // The colours of its body for those of the files.
+    display::PaletteRemapTable colours() {
+        display::PaletteRemapTable table{};
+        std::uint32_t builds = 0;
+        display::build_creature_palette_remap(table, palette, 255, 128, 128,
+                                              128, 128, builds);
+        return table;
+    }
+    Pixels coloured(Pixels pixels) {
+        const display::PaletteRemapTable table = colours();
+        for (std::uint8_t& pixel : pixels) {
+            pixel = table.remapped_palette_index[pixel];
+        }
+        return pixels;
+    }
+    // Its own sprite file has these pictures, in its colours.
+    bool wrote(const std::vector<std::vector<Drawing>>& all) {
+        std::vector<Drawing> own;
+        for (const std::vector<Drawing>& pictures : all) {
+            for (const Drawing& drawing : pictures) {
+                own.push_back({drawing.width, drawing.height,
+                               coloured(drawing.pixels)});
+            }
+        }
+        std::string file = sprite_file(own);
+        if (!LC_FIX(83)) {
+            file.insert(2 + 8 * own.size(), 2, '\0');
+        }
+        return store.disk.files.at("OWN\\1AAA.SPR") == file;
+    }
+    display::Image& picture(std::size_t part, std::size_t number) {
+        return skeleton.gallery()
+            ->images[skeleton.body_part_image_index_base[part] + number];
+    }
+    Edges edges() {
+        Edges found;
+        for (std::size_t part = 0; part < kPartCount; ++part) {
+            for (std::size_t number = 0; number < parts[part].size();
+                 ++number) {
+                if (const ImageEdge* edge = picture(part, number).edge()) {
+                    found[{part, number}] = {edge->side, edge->pixels};
+                }
+            }
+        }
+        return found;
+    }
+
+    void destroy_limb(LimbPart& limb) override { delete &limb; }
+    void stop_continuous_sound(int) override {}
+    void remove_from_renderable_set(Skeleton&) override {}
+    void unregister_from_object_registry(Skeleton&) override {}
+    void release_gallery(display::Gallery& gallery) override {
+        store.runtime.release_gallery(gallery);
+    }
+    std::uint32_t next_random_value() override { return 0; }
+    std::size_t creature_count() const override { return 0; }
+    objects::Object* creature_at(std::size_t) const override {
+        return nullptr;
+    }
+    void move_by(Skeleton& moved, int delta_x, int delta_y) override {
+        moved.translate_by(delta_x, delta_y);
+    }
+    void queue_dirty_world_rect(const world::WorldRect& area) override {
+        redrawn.push_back(area);
+    }
+    world::ViewportBounds sound_viewport() const override { return {}; }
+    bool sounds_muted() const override { return true; }
+    sound::SoundManager& sound_manager() override { std::abort(); }
+    bool debug_console_available() const override { return false; }
+    void log_sound_event(LogEvent, sound::SoundId, int) override {}
+};
+
+void check_built_body() {
+    const bool fixed = LC_FIX(122);
+    Norn norn;
+    norn.grow();
+    const auto coloured = [&norn](const Pixels& pixels) {
+        return norn.coloured(pixels);
+    };
+    check(coloured({0}) == Pixels{0} && coloured({42}) != Pixels{42},
+          "the norn has its own colours");
+
+    Edges expected;
+    if (fixed) {
+        expected[{0, 17}] = {Side::left, coloured({0, 42, 43, 0, 44})};
+        expected[{1, 4}] = {Side::right, coloured({52, 53, 54, 0})};
+        expected[{kLeftThigh, 4}] = {Side::bottom,
+                                     coloured({66, 65, 64, 0, 63, 62})};
+        expected[{kRightThigh, 4}] = {Side::left, coloured({72, 73, 74, 75})};
+    }
+    check(norn.edges() == expected, "the four pictures get their edges");
+    check(norn.store.runtime.gallery_count() == 1,
+          "the galleries of the files are let go");
+
+    check(norn.wrote(norn.parts), "its file has nothing of the edges");
+
+    // A gallery that another creature or object still holds is used again,
+    // and what it had before goes.
+    display::Gallery& held = *norn.skeleton.gallery();
+    ++held.reference_count;
+    norn.parts[kRightThigh][2].pixels[1] = 60;
+    norn.grow();
+    check(norn.skeleton.gallery() == &held, "the same gallery");
+    expected.erase({kLeftThigh, 4});
+    check(norn.edges() == expected, "a changed picture shows no edge");
+    norn.store.runtime.release_gallery(held);
+
+    norn.parts[kLeftThigh][4].pixels[0] = 60;
+    norn.parts[kRightThigh][2] = kWholeLeftThigh;
+    norn.parts[1][4].pixels[0] = 50;
+    norn.parts[0][0] = norn.parts[0][1];
+    norn.grow();
+    expected.erase({1, 4});
+    expected.erase({0, 17});
+    check(norn.edges() == expected, "nor does a changed one get any");
+
+    // Something else can hold a part's file with more pictures than the part
+    // has, or with fewer.  The body is not built then.
+    norn.skeleton.clear_body_parts_and_gallery(norn);
+    norn.parts[kLeftThigh][4] = kCutLeftThigh;
+    norn.store.disk.files[part_file(kLeftThigh)] =
+        sprite_file(norn.parts[kLeftThigh]);
+    norn.parts[kPartCount - 1].resize(40, kCutLeftThigh);
+    norn.store.disk.files[part_file(kPartCount - 1)] =
+        sprite_file(norn.parts[kPartCount - 1]);
+    norn.parts[kPartCount - 1].resize(10);
+    Genome genome(kMoniker, GenomeSex::male, GenomeLifeStage::stage_zero);
+    for (const auto& [part, count] :
+         {std::pair{kPartCount - 1, 40}, std::pair{kRightThigh, 1}}) {
+        display::Gallery* const other = display::acquire_gallery(
+            static_cast<display::SpriteFileId>('A' + part) | 0x30303000, 0,
+            static_cast<std::uint32_t>(count), false, "Images\\", "Images\\",
+            norn.store.disk, norn.store.runtime);
+        check(!norn.skeleton.load_genome(genome, norn.services(), norn, norn),
+              "a part with another number of pictures ends the build");
+        norn.store.runtime.release_gallery(*other);
+    }
+
+    // A body part that has no file ends the build, as in row 84, whether or
+    // not the other limb needs it.
+    for (const std::size_t missing : {kRightThigh, kLeftThigh}) {
+        for (std::size_t part = 0; part < kPartCount; ++part) {
+            norn.store.disk.files[part_file(part)] =
+                sprite_file(norn.parts[part]);
+        }
+        norn.store.disk.files.erase(part_file(missing));
+        check(!norn.skeleton.load_genome(genome, norn.services(), norn, norn) &&
+                  norn.store.runtime.gallery_count() == 0,
+              "a body without one of its parts is not built");
+    }
+}
+
+// A limb has its edge from the same limb on the other side.
+void check_other_limbs() {
+    constexpr std::array<std::pair<std::size_t, std::size_t>, 5> kPairs{
+        {{2, 5}, {3, 6}, {4, 7}, {8, 10}, {9, 11}}};
+    for (const auto& [left, right] : kPairs) {
+        for (const auto& [limb, other] :
+             {std::pair{left, right}, std::pair{right, left}}) {
+            Norn norn;
+            for (const std::size_t part : {kLeftThigh, kRightThigh}) {
+                for (const std::size_t number : {2, 4}) {
+                    norn.parts[part][number] = norn.parts[part][0];
+                }
+            }
+            norn.parts[0][0] = norn.parts[0][1];
+            norn.parts[1][0] = norn.parts[1][1];
+            norn.parts[limb][4] = kCutLeftThigh;
+            norn.parts[limb][2] = kWholeLeftThigh;
+            norn.grow();
+            check(norn.edges().empty(), "its own file does not count");
+            const auto has_edge = [&norn, limb = limb] {
+                norn.grow();
+                const Edges edges = norn.edges();
+                return edges.size() == (LC_FIX(122) ? 1 : 0) &&
+                       edges.count({limb, 4}) == edges.size();
+            };
+            std::vector<Drawing> pictures = norn.parts[other];
+            pictures[2] = kWholeLeftThigh;
+            norn.store.disk.files["OWN" + part_file(other).substr(6)] =
+                sprite_file(pictures);
+            check(has_edge(), "the other limb's file does, here the world's");
+            norn.store.disk.files.erase("OWN" + part_file(other).substr(6));
+            norn.parts[other] = pictures;
+            check(has_edge(), "or else the game's");
+        }
+    }
+}
+
+world::WorldRect area_of(const BodyPart& part, bool with_edge) {
+    const display::Image& image =
+        part.gallery()->images[part.current_image_index()];
+    const int left = part.world_x() + (with_edge ? image.drawn_left() : 0);
+    return {left, part.world_y(),
+            left + (with_edge ? image.drawn_width() : image.width()),
+            part.world_y() +
+                (with_edge ? image.drawn_height() : image.height())};
+}
+
+bool same(const world::WorldRect& one, const world::WorldRect& other) {
+    return one.min_x == other.min_x && one.min_y == other.min_y &&
+           one.max_x == other.max_x && one.max_y == other.max_y;
+}
+
+// The game goes by the pictures as they are.  Only the area that is drawn has
+// the edges in it.
+void check_drawn_area() {
+    // At 11 the head begins at 0, and its edge is over the world's edge.
+    for (const int place : {400, 11, 4}) {
+        Norn norn;
+        norn.grow();
+        norn.skeleton.down_foot_x = place;
+        norn.stand(FacingDirection::west, false);
+        world::WorldRect drawn = norn.skeleton.sprite_bounds;
+        const auto take_in = [&drawn](world::WorldRect area) {
+            // Parts on either side of the world's edge belong together.
+            const int apart = area.min_x - drawn.min_x;
+            const int round = apart > world::kWorldWidth / 2
+                                  ? -world::kWorldWidth
+                              : apart < -world::kWorldWidth / 2
+                                  ? world::kWorldWidth
+                                  : 0;
+            area.min_x += round;
+            area.max_x += round;
+            drawn = {std::min(drawn.min_x, area.min_x),
+                     std::min(drawn.min_y, area.min_y),
+                     std::max(drawn.max_x, area.max_x),
+                     std::max(drawn.max_y, area.max_y)};
+        };
+        take_in(area_of(*norn.skeleton.body, true));
+        std::size_t parts = 1;
+        for (const LimbPart* limb : norn.skeleton.limb_chain_heads) {
+            for (; limb != nullptr; limb = limb->next_in_chain, ++parts) {
+                take_in(area_of(*limb, true));
+            }
+        }
+        check(parts == kPartCount, "all parts are there");
+        if (drawn.min_x < 0) {
+            drawn.min_x += world::kWorldWidth;
+            drawn.max_x += world::kWorldWidth;
+        }
+        check(same(norn.skeleton.drawn_bounds(), drawn),
+              "the edges are in the area that is drawn");
+
+        const auto state = [&norn] {
+            const Skeleton& skeleton = norn.skeleton;
+            const world::WorldRect& bounds = skeleton.sprite_bounds;
+            std::vector<int> values{
+                bounds.min_x,           bounds.min_y,
+                bounds.max_x,           bounds.max_y,
+                skeleton.down_foot_x,   skeleton.down_foot_y,
+                skeleton.sound_source_x(), skeleton.sound_source_y(),
+                skeleton.current_visual_width()};
+            values.insert(values.end(), skeleton.limb_chain_end_x.begin(),
+                          skeleton.limb_chain_end_x.end());
+            for (const int part : {0, 1}) {
+                int x = 0;
+                int y = 0;
+                skeleton.get_part_center(&x, &y, part);
+                values.insert(values.end(), {x, y});
+            }
+            return values;
+        };
+        const std::vector<int> with_edges = state();
+        for (std::uint32_t image = 0;
+             image < norn.skeleton.gallery()->image_count; ++image) {
+            norn.skeleton.gallery()->images[image].set_edge({});
+        }
+        check(same(norn.skeleton.drawn_bounds(), drawn) != LC_FIX(122),
+              "without the edges it is smaller");
+        norn.stand(FacingDirection::west, false);
+        check(state() == with_edges, "nothing the game goes by has changed");
+    }
+}
+
+// The world's view with a background of tiles.
+class Screen final : public display::WorldRendererHost {
+public:
+    static constexpr int kWidth = 240;
+    static constexpr int kHeight = 160;
+
+    Screen(Norn& norn, int left, int top)
+        : norn_(norn), renderer(*this, nullptr, left, top, kWidth, kHeight,
+                                nullptr, false, 0, false) {
+        Drawing tile{144, 150, Pixels(144 * 150)};
+        for (std::size_t at = 0; at < tile.pixels.size(); ++at) {
+            tile.pixels[at] = static_cast<std::uint8_t>(1 + at % 7);
+        }
+        norn.store.disk.files["IMAGES\\BACK.SPR"] = sprite_file({tile});
+        tiles_.sprite_file_id = 0x4b434142;
+        tiles_.image_count = 58 * 8;
+        tiles_.images = std::make_unique<display::Image[]>(tiles_.image_count);
+        for (std::uint32_t index = 0; index < tiles_.image_count; ++index) {
+            tiles_.images[index].configure(&tiles_, 144, 150, 10);
+        }
+        renderer.resize_back_buffer_for_viewport(nullptr, kWidth, kHeight);
+        renderer.redraw_full_view(nullptr);
+    }
+    void draw_again(const world::WorldRect& area) {
+        renderer.queue_dirty_world_rect(area.min_x, area.min_y, area.max_x,
+                                        area.max_y);
+    }
+
+    display::Gallery* background_gallery() const override {
+        return const_cast<display::Gallery*>(&tiles_);
+    }
+    std::size_t entity_count() const override {
+        return norn_.store.runtime.entity_count();
+    }
+    const objects::Entity* entity_at(std::size_t index) const override {
+        return norn_.store.runtime.entity_at(index);
+    }
+    void blit_image_to_dib(display::Image& image, std::uint8_t* out, int x,
+                           int y, const world::WorldRect& clip,
+                           const world::WorldRect& view, bool opaque) override {
+        norn_.store.draw(image, out, x, y, clip, view, opaque);
+    }
+    void* create_memory_dc() override { return this; }
+    void* create_indexed_dib(void*, int width, int height,
+                             std::uint8_t*& out) override {
+        pixels.assign(static_cast<std::size_t>(width * height), 0);
+        out = pixels.data();
+        return this;
+    }
+    void* select_bitmap(void*, void*) override { return this; }
+    void present_dirty_world_rect(void*, const world::WorldRect& area,
+                                  const world::WorldRect&) override {
+        renderer.present_world_rect(nullptr, area);
+    }
+    void report_invalid_render_registry_index() const override {
+        check(false, "an entity is missing");
+    }
+    void report_invalid_sprite_image(const objects::Entity&) const override {
+        check(false, "a picture is missing");
+    }
+
+    void* game_palette() const override { return nullptr; }
+    std::uint32_t realize_palette(void*, void*) override { return 0; }
+    void invalidate_window(void*) override {}
+    bool owner_is_minimized(void*) const override { return false; }
+    display::Gallery* acquire_overlay_gallery(std::uint32_t) override {
+        return nullptr;
+    }
+    void delete_object(void*) override {}
+    void delete_dc(void*) override {}
+    void bit_blt(void*, int, int, int, int, void*, int, int,
+                 std::uint32_t) override {}
+    void draw_dirty_world_outline(void*, const world::WorldRect&,
+                                  const world::WorldRect&) override {}
+    std::array<display::RendererPaletteEntry, 0x100> read_palette_entries(
+        void*) const override {
+        return {};
+    }
+    void set_dib_colour_table(
+        void*,
+        const std::array<display::RendererDibColour, 0x100>&) override {}
+    void fill_client_background_black(void*) override {}
+    void present_current_view(void*, const world::WorldRect&) override {}
+    void move_renderable_objects(int, int) override {}
+    void update_view_anchored_objects() override {}
+    Creature* selected_creature() const override { return nullptr; }
+    bool selected_creature_is_edit_object() const override { return false; }
+    bool selected_creature_is_bounded() const override { return false; }
+    bool selected_creature_down_foot(int&, int&) const override {
+        return false;
+    }
+    world::WorldRect navigation_bounds() const override { return {}; }
+    bool contains_point(const world::WorldRect&, int, int) const override {
+        return false;
+    }
+
+private:
+    Norn& norn_;
+    display::Gallery tiles_;
+
+public:
+    Pixels pixels;
+    display::WorldRenderer renderer;  // last: it makes its pixels at once
+};
+
+// Only the pixels of the edges change in the picture of the whole creature,
+// and an area that has nothing but an edge in it is drawn, too.
+void check_whole_creature() {
+    for (const int place : {400, 4, world::kWorldWidth - 4}) {
+        Norn norn;
+        norn.grow();
+        Skeleton& skeleton = norn.skeleton;
+        skeleton.down_foot_x = place;
+        norn.stand(FacingDirection::west, false);
+        const int view_left =
+            place == 400 ? 300 : world::kWorldWidth - Screen::kWidth / 2;
+        constexpr int kViewTop = 200;
+        Screen screen(norn, view_left, kViewTop);
+        const Pixels with_edges = screen.pixels;
+        std::set<std::size_t> edge_pixels;
+        const std::array<const BodyPart*, 4> cut{
+            skeleton.limb_chain_heads[0], skeleton.body.get(),
+            skeleton.limb_chain_heads[1], skeleton.limb_chain_heads[2]};
+        for (const BodyPart* part : cut) {
+            const ImageEdge* const edge =
+                part->gallery()->images[part->current_image_index()].edge();
+            check((edge != nullptr) == LC_FIX(122),
+                  "the four pictures with edges are shown");
+            if (edge == nullptr) {
+                continue;
+            }
+            const world::WorldRect picture = area_of(*part, false);
+            world::WorldRect area = area_of(*part, true);
+            if (edge->side == Side::left) {
+                area.max_x = picture.min_x;
+            } else if (edge->side == Side::right) {
+                area.min_x = picture.max_x;
+            } else {
+                area.min_y = picture.max_y;
+            }
+            for (int y = area.min_y; y < area.max_y; ++y) {
+                for (int x = area.min_x; x < area.max_x; ++x) {
+                    const int column = (x - view_left + world::kWorldWidth) %
+                                       world::kWorldWidth;
+                    const std::size_t at = static_cast<std::size_t>(
+                        (y - kViewTop) * Screen::kWidth + column);
+                    edge_pixels.insert(at);
+                    screen.pixels[at] = 255;
+                }
+            }
+            screen.draw_again(area);
+            check(screen.pixels == with_edges,
+                  "an area with only an edge in it is drawn");
+        }
+        for (std::uint32_t image = 0; image < skeleton.gallery()->image_count;
+             ++image) {
+            skeleton.gallery()->images[image].set_edge({});
+        }
+        const Pixels without = Screen(norn, view_left, kViewTop).pixels;
+        int changed = 0;
+        for (std::size_t at = 0; at < without.size(); ++at) {
+            if (without[at] != with_edges[at]) {
+                ++changed;
+                check(edge_pixels.count(at) != 0,
+                      "only pixels of the edges change");
+            }
+        }
+        check((changed > 0) == LC_FIX(122), "the edges can be seen");
+    }
+}
+
+// A walk over the world's edge, with blinks and turns.  Only the area that the
+// creature gives is drawn again, and the view is as if all of it were.
+void check_walk() {
+    Norn norn;
+    norn.grow();
+    Skeleton& skeleton = norn.skeleton;
+    constexpr int kViewLeft = world::kWorldWidth - Screen::kWidth / 2;
+    constexpr int kViewTop = 200;
+    skeleton.down_foot_x = 90;
+    norn.stand(FacingDirection::west, false);
+    Screen screen(norn, kViewLeft, kViewTop);
+    const auto is_whole = [&] {
+        for (const world::WorldRect& area : norn.redrawn) {
+            screen.draw_again(area);
+        }
+        norn.redrawn.clear();
+        return screen.pixels == Screen(norn, kViewLeft, kViewTop).pixels;
+    };
+    int over_the_edge = 0;
+    for (int step = 0; step < 60; ++step) {
+        const int before = skeleton.down_foot_x;
+        skeleton.update_and_invalidate_bounds(step % 3 == 0 ? -1 : -4, 0, norn);
+        check(is_whole(), "nothing stays behind after a step");
+        over_the_edge += skeleton.down_foot_x > before;
+        if (step % 5 == 0) {
+            skeleton.eyes_open = !skeleton.eyes_open;
+        }
+        if (step % 7 == 0) {
+            skeleton.facing_direction =
+                skeleton.facing_direction == FacingDirection::west
+                    ? FacingDirection::south
+                    : FacingDirection::west;
+        }
+        skeleton.set_down_foot_position_and_invalidate_bounds(
+            skeleton.down_foot_x, skeleton.down_foot_y, norn, norn);
+        check(is_whole(), "nothing stays behind when the pictures change");
+    }
+    check(over_the_edge == 1, "the walk goes over the world's edge");
+}
+
+// The pixel of a drawing, or none beside it.
+std::uint8_t pixel_at(const Drawing& drawing, int x, int y) {
+    return x < 0 || y < 0 || x >= drawing.width || y >= drawing.height
+               ? std::uint8_t{0}
+               : drawing.pixels[static_cast<std::size_t>(y * drawing.width +
+                                                         x)];
+}
+
+// Where the upper left corner of a drawing lies on another one when the two
+// have the most pixels in common.  Fails if there are two such places.
+std::pair<int, int> best_place(const Drawing& drawing, const Drawing& other) {
+    std::pair<int, int> place;
+    int most = -1;
+    int places = 0;
+    for (int top = -8; top <= 8; ++top) {
+        for (int left = -8; left <= 8; ++left) {
+            int count = 0;
+            for (int y = 0; y < drawing.height; ++y) {
+                for (int x = 0; x < drawing.width; ++x) {
+                    const std::uint8_t pixel = pixel_at(drawing, x, y);
+                    count += pixel != 0 &&
+                             pixel == pixel_at(other, x + left, y + top);
+                }
+            }
+            places = count > most ? 1 : places + (count == most);
+            if (count > most) {
+                most = count;
+                place = {left, top};
+            }
+        }
+    }
+    check(places == 1, "one place is the best");
+    return place;
+}
+
+// The norns' and grendels' files by the names without the extension.
+using Files = std::map<std::string, std::vector<Drawing>>;
+
+Files read_files(const std::filesystem::path& folder) {
+    Files files;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        const std::string name = upper_case(entry.path().filename().string());
+        if (name.size() == 8 && name[0] >= 'A' && name[0] <= 'L' &&
+            std::isdigit(static_cast<unsigned char>(name[1])) &&
+            name.substr(4) == ".SPR") {
+            std::ifstream in(entry.path(), std::ios::binary);
+            files[name.substr(0, 4)] = drawings_of(
+                std::string(std::istreambuf_iterator<char>(in), {}));
+        }
+    }
+    return files;
+}
+
+// Which of the shipped pictures get an edge.  The picture that shows it lies
+// over the cut one where the two have the most pixels in common, and every
+// pixel of the edge goes on with the drawing.
+void check_shipped_pictures(const Files& files) {
+    int pictures = 0;
+    int pixels = 0;
+    std::map<Side, int> sides;
+    std::set<const CutPicture*> used;
+    for (const auto& [name, drawings] : files) {
+        std::string other = name;
+        if (name[0] >= 'C') {
+            other[0] = "FGHCDEKLIJ"[name[0] - 'C'];
+        }
+        for (std::size_t number = 0; number < drawings.size(); ++number) {
+            const Drawing& drawing = drawings[number];
+            const CutPicture* const cut = find_cut_picture(
+                drawing.pixels.data(), drawing.width, drawing.height);
+            if (cut == nullptr) {
+                continue;
+            }
+            const std::string what = name + " picture " +
+                                     std::to_string(number);
+            Drawing whole = files.at(other).at(cut->number);
+            check(find_cut_picture(whole.pixels.data(), whole.width,
+                                   whole.height) == nullptr,
+                  what + " has its edge from a whole one");
+            const ImageEdge edge =
+                missing_edge(*cut, drawing.width, drawing.height,
+                             whole.pixels.data(), whole.width, whole.height);
+            check(!edge.pixels.empty(), what + " gets an edge");
+            ++pictures;
+            ++sides[edge.side];
+            used.insert(cut);
+
+            for (int along = 0; along < static_cast<int>(edge.pixels.size());
+                 ++along) {
+                if (edge.pixels[static_cast<std::size_t>(along)] == 0) {
+                    continue;
+                }
+                ++pixels;
+                bool goes_on = false;
+                for (int by = along - 1; by <= along + 1; ++by) {
+                    goes_on = goes_on ||
+                              (edge.side == Side::left
+                                   ? pixel_at(drawing, 0, by)
+                               : edge.side == Side::right
+                                   ? pixel_at(drawing, drawing.width - 1, by)
+                                   : pixel_at(drawing, by,
+                                              drawing.height - 1)) != 0;
+                }
+                check(goes_on, what + "'s edge goes on with its drawing");
+            }
+
+            if (cut->mirrored) {
+                for (int y = 0; y < whole.height; ++y) {
+                    const auto row = whole.pixels.begin() + y * whole.width;
+                    std::reverse(row, row + whole.width);
+                }
+            }
+            check(best_place(drawing, whole) ==
+                      std::pair<int, int>(cut->x, cut->y),
+                  what + " fits the whole one best where it lies");
+        }
+    }
+    check(pictures == 76 && used.size() == 69 && pixels == 435 &&
+              sides[Side::left] == 69 && sides[Side::right] == 2 &&
+              sides[Side::bottom] == 5,
+          "76 pictures get 435 pixels");
+    std::printf("shipped pictures: %d get an edge, %d pixels\n", pictures,
+                pixels);
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     check_picture_with_edge();
     check_kept_galleries();
+    check_missing_edge();
+    check_built_body();
+    check_other_limbs();
+    check_drawn_area();
+    check_whole_creature();
+    check_walk();
+    if (argc > 1) {
+        const Files files =
+            read_files(std::filesystem::path(argv[1]) / "Images");
+        check_shipped_pictures(files);
+    }
     std::printf("picture edges: PASS\n");
 }

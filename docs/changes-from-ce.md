@@ -149,6 +149,13 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   sad Ron Norn off at the side, because it draws anew only the area of the
   norn's usual pictures.  The SDL view draws whole frames and never showed
   this; the GDI renderer did.  (row 121)
+- Seventy-six pictures of norns are drawn whole.  They lack the last column
+  or row of the drawing, so in some views the heads, bodies and limbs of the
+  Ron Norns and the heads and bodies of the Forest Norns ended in a straight
+  line.  The missing pixels come from the picture of the same view to the other
+  side or, for a head, the one with the eyes open or shut.  They are only
+  drawn: the pictures' sizes, the creature's file and the saved world stay
+  CE's.  (row 122)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
