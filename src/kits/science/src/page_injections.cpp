@@ -79,6 +79,23 @@ void InjectionsPage::create_controls() {
     update_dose_label();
 }
 
+namespace {
+
+constexpr int kSmallestListWidth = 150;
+constexpr int kSyringeFrame = 24;  // around the picture
+constexpr int kDoseWidth = 170;    // the column on the right, at its narrowest
+
+} // namespace
+
+CSize InjectionsPage::smallest_size(const CWnd& shown) {
+    const int text = measure_text_height(shown);
+    const CSize picture = c1kitshell::Syringe::picture_size();
+    return CSize(kSmallestListWidth + static_cast<int>(picture.cx) + kSyringeFrame + kDoseWidth +
+                     4 * kMargin,
+                 kMargin + static_cast<int>(picture.cy) + kSyringeFrame + 2 * kMargin +
+                     button_height(text));
+}
+
 // The medicines on the left; the syringe beside them; the dose, Inject and
 // the reading on the right; Close at the bottom right.
 void InjectionsPage::layout(int width, int height) {
@@ -88,16 +105,18 @@ void InjectionsPage::layout(int width, int height) {
     const CSize picture_size = c1kitshell::Syringe::picture_size();
     const int picture_width = static_cast<int>(picture_size.cx);
     const int picture_height = static_cast<int>(picture_size.cy);
-    const int list_width = (std::max)(150, (std::min)(240, width / 3));
+    const int beside_list = picture_width + kSyringeFrame + kDoseWidth + 4 * margin;
+    const int list_width = (std::max)(
+        kSmallestListWidth, (std::min)({240, width / 3, width - beside_list}));
     place(medicine_label_, margin, margin, list_width, text_height());
     place(medicines_, margin, margin + text_height() + 4, list_width,
           (std::max)(60, bottom - (margin + text_height() + 4)));
     const int syringe_left = 2 * margin + list_width;
-    const int syringe_width = picture_width + 24;
+    const int syringe_width = picture_width + kSyringeFrame;
     place(syringe_view_, syringe_left, margin, syringe_width,
-          (std::max)(60, (std::min)(picture_height + 24, bottom - margin)));
+          (std::max)(60, (std::min)(picture_height + kSyringeFrame, bottom - margin)));
     const int right = syringe_left + syringe_width + margin;
-    const int right_width = (std::max)(170, width - right - margin);
+    const int right_width = (std::max)(kDoseWidth, width - right - margin);
     int y = margin;
     place(dose_label_, right, y, right_width, text_height());
     y += text_height() + 2;

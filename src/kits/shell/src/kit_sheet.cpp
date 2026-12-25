@@ -5,6 +5,7 @@
 #include "c1kit/conversation.hpp"
 #include "c1kitshell/kit_art.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 namespace c1kitshell {
@@ -189,7 +190,7 @@ void KitSheet::show_normal_title() {
     SetWindowText(load_string(caption_string_));
 }
 
-void KitSheet::enable_resizing(CSize default_page_dlu) {
+void KitSheet::enable_resizing(CSize default_page_dlu, CSize smallest_page) {
     CTabCtrl* tab = GetTabControl();
     CPropertyPage* page = GetActivePage();
     if (tab == nullptr || page == nullptr || page->GetSafeHwnd() == nullptr) {
@@ -197,7 +198,6 @@ void KitSheet::enable_resizing(CSize default_page_dlu) {
     }
     CRect window;
     GetWindowRect(&window);
-    min_track_ = window.Size();
 
     CRect client;
     GetClientRect(&client);
@@ -215,15 +215,19 @@ void KitSheet::enable_resizing(CSize default_page_dlu) {
     tab_margins_ = CRect(inset, top, inset, inset);
     resizable_ = true;
 
-    CRect current;
-    page->GetWindowRect(&current);
+    // The pages' margins are not quite the template's, so what the window
+    // needs around a page is measured with the page laid out.
+    CRect smallest;
+    page->GetWindowRect(&smallest);
+    layout_pages();
+    CRect laid_out;
+    page->GetWindowRect(&laid_out);
+    const CSize around = window.Size() - laid_out.Size();
+    min_track_ = around + CSize((std::max)(smallest.Width(), static_cast<int>(smallest_page.cx)),
+                                (std::max)(smallest.Height(), static_cast<int>(smallest_page.cy)));
     CRect wanted(0, 0, default_page_dlu.cx, default_page_dlu.cy);
     page->MapDialogRect(&wanted);
-    const int grow_x = wanted.Width() > current.Width()
-                           ? wanted.Width() - current.Width() : 0;
-    const int grow_y = wanted.Height() > current.Height()
-                           ? wanted.Height() - current.Height() : 0;
-    set_window_size(CSize(window.Width() + grow_x, window.Height() + grow_y));
+    set_window_size(around + wanted.Size());  // no smaller than min_track_
 }
 
 void KitSheet::set_window_size(CSize size) {

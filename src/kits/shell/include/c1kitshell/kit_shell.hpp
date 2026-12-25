@@ -150,11 +150,12 @@ protected:
     // templates' size).  Create the window with WS_THICKFRAME, then call
     // enable_resizing from OnInitDialog: the window grows so the page area is
     // at least `default_page_dlu` dialog units, and it can be shrunk no
-    // further than its template size.  The tab control and the active page
-    // then follow the window.
-    void enable_resizing(CSize default_page_dlu);
+    // further than the page's template size, or `smallest_page` (in pixels)
+    // where that is larger.  The tab control and the active page then follow
+    // the window.
+    void enable_resizing(CSize default_page_dlu, CSize smallest_page = CSize(0, 0));
     bool resizing_enabled() const { return resizable_; }
-    // Sets the outer window size, no smaller than the template size.
+    // Sets the outer window size, no smaller than the smallest.
     void set_window_size(CSize size);
     // Places the tab control and the active page in the client area.  Runs
     // on every size change and after every page switch; call it after
