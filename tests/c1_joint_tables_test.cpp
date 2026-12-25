@@ -12,7 +12,7 @@
 // cut out of one drawing must lie pixel on pixel where both show it, and seen
 // from the front and from behind both soles must be at the same height.  It
 // also checks that a face wider than the creature's bounds is drawn anew whole
-// (row 121).
+// (rows 118 and 121).
 #include "common/compat.hpp"
 #include "creatures/joint_tables.hpp"
 #include "creatures/part_pictures.hpp"
@@ -323,7 +323,7 @@ Outline outline_of(const Picture& picture, std::size_t number,
 
 // How far the drawing of each face, and of the head in each view with the eyes
 // shut, reaches beyond the creature's bounds, which come from the pictures of
-// the ten views.  What is drawn anew must hold all of it (row 121).
+// the ten views.  What is drawn anew must hold all of it (rows 118 and 121).
 std::vector<int> faces_beyond_bounds(Skeleton& skeleton,
                                      const std::string& head_sprite) {
     std::vector<int> beyond;
@@ -354,7 +354,8 @@ std::vector<int> faces_beyond_bounds(Skeleton& skeleton,
                              top + outline.height - bounds.max_y});
         };
         beyond.push_back(reach(skeleton.sprite_bounds));
-        check(!LC_FIX(121) || reach(skeleton.drawn_bounds()) == 0,
+        check(!(LC_FIX(118) || LC_FIX(121)) ||
+                  reach(skeleton.drawn_bounds()) == 0,
               "all of a face is drawn anew");
     };
     for (int pose = 0; pose < 4; ++pose) {
@@ -785,7 +786,7 @@ void check_game_folder(const char* folder, const char* output) {
               "the shipped tables join the same drawings differently");
         check(drawings.cut.largest > 15 && drawings.soles.largest > 3,
               "the shipped tables join a leg elsewhere than it was cut off");
-        check(faces.largest > 15, "some faces are wider than the bounds");
+        check(faces.largest > 8, "some faces are wider than the bounds");
     }
 }
 

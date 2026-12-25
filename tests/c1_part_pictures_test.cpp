@@ -1,7 +1,7 @@
 // creatures/part_pictures: which picture a part shows in a view (original-
 // bugs.md row 117), where a head's picture is put (row 118) and the stray
 // marks that are taken out of a picture (row 120).  And the area a creature
-// draws again when its face is wider than its head (row 121).
+// draws again when its face is wider than its head (rows 118 and 121).
 //
 //   c1_part_pictures_test [<game folder>]
 //
@@ -321,7 +321,7 @@ public:
 
 // The happy face is 100 pixels wide, all else of the head 40.
 void check_wide_face() {
-    const bool fixed = LC_FIX(121);
+    const bool fixed = LC_FIX(118) || LC_FIX(121);
     Sizes sizes(26, {40, 40});
     sizes[10] = {100, 40};
     const int bounds_right = 40;  // from the creature's place on
@@ -574,15 +574,15 @@ void check_shut_eyes(const Files& images) {
             }
             ++pairs;
             elsewhere += !best;
-            // Three that lie between two whole pixels have more in common with
-            // the one on the other side.
+            // Three of the eight that lie between two whole pixels have more
+            // in common with the one on the other side.
             check(best || name == "A020.SPR" || name == "A060.SPR",
                   name + " picture " + std::to_string(shut) + " is in place");
         }
     }
     check(pairs > 0 && elsewhere <= 3, "shut eyes are where the open ones are");
-    std::printf("shut eyes: %d pictures, %d between whole pixels\n", pairs,
-                elsewhere);
+    std::printf("shut eyes: %d pictures, %d fit better at the next pixel\n",
+                pairs, elsewhere);
 }
 
 // The marks touch no picture but the ten, and there they are in one of the
