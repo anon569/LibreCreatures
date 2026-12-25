@@ -255,6 +255,9 @@ public:
     bool advance_frame_camera(double elapsed_ms);
     void reset_navigation();
     void set_viewport_origin(int world_x, int world_y);
+    // The saved origin of a world that is already loaded: the view-relative
+    // objects were saved where this view shows them, so they stay in place.
+    void place_loaded_viewport_origin(int world_x, int world_y);
     // CEyeView writes its viewport directly after following the selected
     // creature. That secondary view must not shift the document's renderable
     // objects as the main view does when it scrolls.
@@ -318,6 +321,8 @@ private:
     double camera_carry_x_ = 0.0;
     double camera_carry_y_ = 0.0;
     void set_camera_target(int delta_x, int delta_y, bool is_request);
+    // Wrapped and clamped, with no shift of the objects and no redraw.
+    void move_viewport_edges_to(int world_x, int world_y);
     void clear_camera_target();
     // The main renderer owns the document's screen-space renderable set and
     // therefore applies native ScrollViewport/SetViewportOrigin movement to

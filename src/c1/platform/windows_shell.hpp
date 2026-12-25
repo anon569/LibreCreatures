@@ -1673,6 +1673,7 @@ public:
     void move_renderable_objects(int /*delta_x*/, int /*delta_y*/) override;
 
     void update_view_anchored_objects() override;
+    void anchor_pointer_tool_to_view();
 
     bool selected_creature_is_edit_object() const override;
 
