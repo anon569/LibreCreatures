@@ -1,6 +1,7 @@
 // creatures/part_pictures: which picture a part shows in a view (original-
 // bugs.md row 117), where a head's picture is put (row 118) and the stray
-// marks that are taken out of a picture (row 120).
+// marks that are taken out of a picture (row 120).  And the area a creature
+// draws again when its face is wider than its head (row 121).
 //
 //   c1_part_pictures_test [<game folder>]
 //
@@ -300,6 +301,70 @@ void check_shifted_heads() {
     }
 }
 
+class RedrawHost final : public SkeletonWorldHost,
+                         public objects::ObjectSoundPlaybackHost {
+public:
+    void move_by(Skeleton& skeleton, int delta_x, int delta_y) override {
+        skeleton.translate_by(delta_x, delta_y);
+    }
+    void queue_dirty_world_rect(const world::WorldRect& area) override {
+        drawn.push_back(area);
+    }
+    world::ViewportBounds sound_viewport() const override { return {}; }
+    bool sounds_muted() const override { return true; }
+    sound::SoundManager& sound_manager() override { std::abort(); }
+    bool debug_console_available() const override { return false; }
+    void log_sound_event(LogEvent, sound::SoundId, int) override {}
+
+    std::vector<world::WorldRect> drawn;
+};
+
+// The happy face is 100 pixels wide, all else of the head 40.
+void check_wide_face() {
+    const bool fixed = LC_FIX(121);
+    Sizes sizes(26, {40, 40});
+    sizes[10] = {100, 40};
+    const int bounds_right = 40;  // from the creature's place on
+    const int face_right = fixed ? 100 - joint_x(8) : bounds_right;
+    Creature norn(sizes);
+    norn.skeleton.set_movement_bounds({0, 0, 8000, 1200});
+    norn.show(FacingDirection::south, 0);
+    RedrawHost host;
+    const auto right_edge = [&](int face, int x) {
+        norn.skeleton.drive_threshold_state = static_cast<std::uint8_t>(face);
+        host.drawn.clear();
+        norn.skeleton.set_down_foot_position_and_invalidate_bounds(
+            x, kBodyY, host, host);
+        check(host.drawn.size() == 2, "where it was and where it is");
+        return std::array<int, 2>{host.drawn[0].max_x, host.drawn[1].max_x};
+    };
+    using Edges = std::array<int, 2>;
+    const int x = kBodyX;
+    check(right_edge(0, x) == Edges{x + bounds_right, x + bounds_right},
+          "the head is inside the bounds");
+    check(right_edge(1, x) == Edges{x + bounds_right, x + face_right},
+          "the wide face is drawn whole");
+    check(norn.skeleton.sprite_bounds.max_x == x + bounds_right,
+          "the bounds stay those of the view");
+    check(right_edge(1, x + 500) == Edges{x + face_right,
+                                          x + 500 + face_right},
+          "and gone from where it was");
+    check(right_edge(0, x + 500) == Edges{x + 500 + face_right,
+                                          x + 500 + bounds_right},
+          "nothing of it stays when the face changes");
+
+    // A step draws both places in one piece.
+    norn.show(FacingDirection::south, 0, true, 1);
+    const int left = norn.skeleton.sprite_bounds.min_x;
+    for (const int step : {-5, 5}) {
+        host.drawn.clear();
+        norn.skeleton.update_and_invalidate_bounds(step, 0, host);
+        check(host.drawn.size() == 1 && host.drawn[0].min_x == left - 5 &&
+                  host.drawn[0].max_x == x + 500 + face_right,
+              "a step to the side");
+    }
+}
+
 // A picture that is not the shipped one but has its hash, thanks to the last
 // five pixels.  All of it is drawn.
 struct MarkedPicture {
@@ -564,6 +629,7 @@ int main(int argc, char** argv) {
     check_arm_from_behind();
     check_exchanged_hand();
     check_shifted_heads();
+    check_wide_face();
     check_cutting_marks();
     if (argc > 1) {
         const Files images =

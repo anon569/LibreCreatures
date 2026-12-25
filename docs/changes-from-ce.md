@@ -139,6 +139,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The child male Pixie Norn no longer has purple lines beside its hand and
   under its heel.  They were remains of the frame the pictures were cut out
   with; ten pictures of three norns had such marks.  (row 120)
+- A face that is wider than the head is drawn whole.  CE cut the ears of a
+  sad Ron Norn off at the side, because it draws anew only the area of the
+  norn's usual pictures.  The SDL view draws whole frames and never showed
+  this; the GDI renderer did.  (row 121)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

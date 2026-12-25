@@ -173,6 +173,11 @@ void test_things_aboard() {
     }
 }
 
+WorldRect head_bounds(const creatures::LimbPart& head) {
+    return {head.world_x(), head.world_y(), head.world_x() + kThingWidth,
+            head.world_y() + kTallHeight};
+}
+
 void test_creature_aboard() {
     Scene scene(1000);
     creatures::Skeleton norn;
@@ -180,6 +185,29 @@ void test_creature_aboard() {
     norn.set_bounds_reference_object(&scene.vehicle);
     scene.host.registry.push_back(&norn);
     assert(scene.redraws(norn) == LC_FIX(110));
+}
+
+// The norn shows a face that is wider than its bounds (row 121).
+void test_wide_face_aboard() {
+    Scene scene(1000);
+    creatures::Skeleton norn;
+    creatures::LimbPart head;
+    head.set_gallery(&scene.gallery);
+    head.set_image_index(kTall);
+    head.set_world_x(1050);
+    head.set_world_y(kFloor - kTallHeight);
+    norn.limb_chain_heads[0] = &head;
+    norn.sprite_bounds = {1020, kFloor - kTallHeight, 1060, kFloor};
+    norn.set_bounds_reference_object(&scene.vehicle);
+    scene.host.registry.push_back(&norn);
+
+    const WorldRect old_face = head_bounds(head);
+    scene.vehicle.tick(scene.host);
+    const WorldRect new_face = head_bounds(head);
+    assert(new_face.min_x == old_face.min_x + kStep);
+    assert((scene.host.draws(old_face) && scene.host.draws(new_face)) ==
+           (LC_FIX(110) && LC_FIX(121)));
+    norn.limb_chain_heads.fill(nullptr);
 }
 
 void test_high_part() {
@@ -223,6 +251,7 @@ void test_nothing_else() {
 int main() {
     test_things_aboard();
     test_creature_aboard();
+    test_wide_face_aboard();
     test_high_part();
     test_nothing_else();
     std::cout << "vehicle redraw: PASS\n";
