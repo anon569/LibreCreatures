@@ -165,6 +165,51 @@ JointPictureSizes joint_picture_sizes(const display::Gallery& gallery,
     return sizes;
 }
 
+// By part number, the same limb on the other side of the body.  The head, the
+// body and the tail have none and stand for themselves.
+constexpr std::array<std::uint8_t, 14> kOtherLimbs{
+    0, 1, 5, 6, 7, 2, 3, 4, 10, 11, 8, 9, 12, 13};
+
+struct GalleryRelease {
+    SkeletonLifetimeHost& host;
+    void operator()(display::Gallery* gallery) const {
+        host.release_gallery(*gallery);
+    }
+};
+
+// One picture of a body part's file, as it is there.
+struct PartPicture {
+    int width = 0;
+    int height = 0;
+    std::vector<std::uint8_t> pixels;
+};
+
+PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
+                              std::uint32_t number,
+                              const display::SpriteFileSearchPaths& paths,
+                              const SkeletonSpriteBuildServices& services) {
+    const std::unique_ptr<display::Gallery, GalleryRelease> gallery(
+        display::acquire_gallery(file, 0, count, false,
+                                 paths.secondary_image_directory,
+                                 paths.primary_image_directory,
+                                 services.gallery_host,
+                                 services.gallery_registry),
+        GalleryRelease{services.gallery_lifetime_host});
+    if (gallery == nullptr || number >= gallery->image_count) {
+        return {};
+    }
+    display::Image& image = gallery->images[number];
+    const std::uint8_t* const pixels =
+        image.get_pixel_data(services.pixel_cache, services.sprite_files,
+                             paths, services.binary_files);
+    if (pixels == nullptr) {
+        return {};
+    }
+    return {image.width(), image.height(),
+            {pixels, pixels + static_cast<std::size_t>(image.width()) *
+                                  static_cast<std::size_t>(image.height())}};
+}
+
 // These two tables are the executable's 0045ac50/0045ac30 data referenced by
 // Skeleton::ApplyPoseString.  They describe the six limb chains in pose-string
 // order; they are not compiler-generated decompiler temporaries.
@@ -667,6 +712,50 @@ bool Skeleton::construct_body_parts(
     return true;
 }
 
+std::vector<display::ImageEdge> Skeleton::read_missing_edges(
+    BodyPartIndex part, display::Gallery& pictures,
+    const display::SpriteFileSearchPaths& paths, const Genome& genome,
+    const SkeletonSpriteBuildServices& services) const {
+    const std::uint32_t number = body_part_number(part);
+    const std::uint32_t other_limb = kOtherLimbs[number];
+    // A gallery that is already in use for the file can have another count.
+    std::vector<display::ImageEdge> edges(std::min<std::size_t>(
+        pictures.image_count, kBodyPartSpriteFrameCounts[number]));
+    for (std::size_t index = 0; index < edges.size(); ++index) {
+        display::Image& image = pictures.images[index];
+        const CutPicture* const cut = find_cut_picture(
+            image.get_pixel_data(services.pixel_cache, services.sprite_files,
+                                 paths, services.binary_files),
+            image.width(), image.height());
+        if (cut == nullptr) {
+            continue;
+        }
+        display::SpriteFileId whole_file = pictures.sprite_file_id;
+        display::SpriteFileSearchPaths whole_paths = paths;
+        if (other_limb != number) {
+            // If the other limb has no file, or one that cannot be read, the
+            // body is not built, now or when its turn comes.
+            const SpriteSourceResolution source = resolve_sprite_source(
+                static_cast<BodyPartIndex>(other_limb), creature_genus_selector,
+                genome.sex(), genome.life_stage(),
+                body_part_variant_by_index[other_limb], genome_source_filename,
+                services.body_resources);
+            if (source.resource.stem == 0) {
+                break;
+            }
+            whole_file = source.resource.stem;
+            whole_paths = {source.directory, source.directory};
+        }
+        const PartPicture whole = read_part_picture(
+            whole_file, kBodyPartSpriteFrameCounts[other_limb], cut->number,
+            whole_paths, services);
+        edges[index] = missing_edge(*cut, image.width(), image.height(),
+                                    whole.pixels.data(), whole.width,
+                                    whole.height);
+    }
+    return edges;
+}
+
 bool Skeleton::build_creature_sprite_gallery(
     Genome& genome, const SkeletonSpriteBuildServices& services) {
     if (this->gallery() != nullptr || genome_source_filename == 0) {
@@ -717,6 +806,7 @@ bool Skeleton::build_creature_sprite_gallery(
         return false;
     }
     display::DerivedGallery derived;
+    std::vector<display::ImageEdge> edges(expected_frame_count);
 
     for (std::size_t part_number = 0; part_number < part_count;
          ++part_number) {
@@ -753,6 +843,15 @@ bool Skeleton::build_creature_sprite_gallery(
                 source_paths.secondary_image_directory,
                 source_paths.primary_image_directory, services.gallery_host,
                 services.gallery_registry);
+            // LibreCreatures deviation (row 122): what the cut pictures lack
+            // is read here, as the writer below recolours the pictures in
+            // place.
+            if (LC_FIX(122) && source_gallery != nullptr) {
+                std::vector<display::ImageEdge> missing = read_missing_edges(
+                    part, *source_gallery, source_paths, genome, services);
+                std::move(missing.begin(), missing.end(),
+                          edges.begin() + image_index_base[part_number]);
+            }
             // LibreCreatures deviation (row 88): the head's angry frames, 12
             // and 25, are shown only with row 88.  One stock head file
             // (A020.spr) paints their background in opaque black, so it is
@@ -812,6 +911,17 @@ bool Skeleton::build_creature_sprite_gallery(
 
     body_part_image_index_base = image_index_base;
     set_gallery(final_gallery);
+    // LibreCreatures deviation (row 122): the edges are drawn beside the
+    // pictures, in the creature's colours.  The creature's file and the
+    // pictures' sizes, which its world keeps, stay native's.
+    for (std::uint32_t index = 0;
+         index < std::min(final_gallery->image_count, expected_frame_count);
+         ++index) {
+        for (std::uint8_t& pixel : edges[index].pixels) {
+            pixel = palette_remap.remapped_palette_index[pixel];
+        }
+        final_gallery->images[index].set_edge(std::move(edges[index]));
+    }
     if (services.image_tiers != nullptr) {
         derived.colour = creature_colour_transform(controls);
         services.image_tiers->set_derived_gallery(genome_source_filename,
@@ -1410,6 +1520,29 @@ world::WorldRect Skeleton::drawn_bounds() const {
             {head->world_x(), head->world_y(),
              head->world_x() + image_width(*head),
              head->world_y() + image_height(*head)});
+    }
+    // LibreCreatures deviation (row 122): and with the edges that are drawn
+    // beside the pictures.
+    const auto take_edge_in = [&bounds](const BodyPart& part) {
+        const display::Image* const image = current_image(part);
+        if (image == nullptr || image->edge() == nullptr) {
+            return;
+        }
+        const int left = wrap_world_x_once(part.world_x() + image->drawn_left());
+        const world::WorldRect without_edge = bounds;
+        world::union_wrapped_world_rects(
+            bounds, without_edge,
+            {left, part.world_y(), left + image->drawn_width(),
+             part.world_y() + image->drawn_height()});
+    };
+    if (body != nullptr) {
+        take_edge_in(*body);
+    }
+    for (const LimbPart* const chain_head : limb_chain_heads) {
+        for (const LimbPart* limb = chain_head; limb != nullptr;
+             limb = limb->next_in_chain) {
+            take_edge_in(*limb);
+        }
     }
     return bounds;
 }

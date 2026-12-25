@@ -15,6 +15,19 @@ std::uint32_t add_to_hash(std::uint32_t hash, std::uint32_t value) {
     return (hash ^ value) * 0x01000193;
 }
 
+// The 32-bit FNV-1a hash of the width, the height and the pixels of a picture.
+std::uint32_t picture_hash(const std::uint8_t* pixels, int width, int height) {
+    std::uint32_t hash = add_to_hash(
+        add_to_hash(kHashStart, static_cast<std::uint32_t>(width)),
+        static_cast<std::uint32_t>(height));
+    const std::size_t count =
+        static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    for (std::size_t at = 0; at < count; ++at) {
+        hash = add_to_hash(hash, pixels[at]);
+    }
+    return hash;
+}
+
 // The 32-bit FNV-1a hash of the width and height of the first `count` pictures
 // of a part.
 std::uint32_t sizes_hash(const BodyPart& part, std::size_t count) {
@@ -194,8 +207,7 @@ constexpr ShiftedPicture kShiftedPictures[] = {
     {kA500, 13, 1, 0}, {kA500, 25, -1, 0},
 };
 
-// The marks of row 120 by the 32-bit FNV-1a hash of the width, the height and
-// the pixels of the picture.
+// The marks of row 120 by the hash of the picture.
 struct StrayMark {
     std::uint32_t picture;
     std::uint8_t x;
@@ -269,6 +281,78 @@ constexpr std::uint32_t kSheetPictures[] = {
     0xf3d99798, 0xabebf732, 0x296cd488,
 };
 
+// The pictures of row 122.
+constexpr CutPicture kCutPictures[] = {
+    {0x0d2f5408, 0xf9ab0171, 21, false, 1, 0},  // A005.spr 8
+    {0xb7277dfa, 0xb0de7bee, 11, false, 1, 0},  // A005.spr 24
+    {0xc657c9f9, 0xe8969c86, 24, false, 1, 0},  // A006.spr 11
+    {0xa80c2842, 0x4a524433, 25, false, 1, 1},  // A006.spr 12
+    {0x6cca5a49, 0xb1030e87, 0, true, 3, 0},  // A015.spr 17
+    {0xa0b0516a, 0xfb4c36c1, 8, false, 1, 0},  // A015.spr 21
+    {0x3cca293e, 0xbdaed8fc, 12, false, 1, 0},  // A015.spr 25
+    {0xc5a81ac1, 0x5650d7e8, 1, true, 4, 0},  // A016.spr 5
+    {0xf07b2b78, 0x740ac76c, 2, true, 3, 0},  // A016.spr 6
+    {0xd27db2a2, 0xdd8ae98f, 10, false, 1, 0},  // A016.spr 23
+    {0x5d3779ed, 0x58da5b1a, 0, true, 4, 0},  // A025.spr 4
+    {0x90db9d4a, 0xec76e862, 24, false, 1, 0},  // A025.spr 11
+    {0x1146785b, 0x99b8071b, 3, true, 1, 0},  // A026.spr 7
+    {0xafcf0a2f, 0x26c0bc72, 2, true, 2, 0},  // A026.spr 19
+    {0xa226ed99, 0xc25c8491, 8, false, 1, 0},  // A065.spr 21
+    {0x8c02b17c, 0xabe09ae3, 12, false, 1, 0},  // A065.spr 25
+    {0x147f7cf4, 0x7045717f, 1, true, 4, 0},  // A066.spr 5
+    {0x27d6867d, 0x0fa7c4d3, 11, false, 1, 0},  // A405.spr 24
+    {0x6814d3e1, 0xea261d06, 12, false, 1, 0},  // A405.spr 25
+    {0xccacd2e9, 0x3b5d9db0, 7, true, 3, 0},  // A415.spr 3
+    {0xca823d65, 0x32d19bef, 24, false, 1, 0},  // A415.spr 11
+    {0xa31884be, 0x889566b8, 2, true, 3, 0},  // A415.spr 19
+    {0xcbcb8339, 0x545cc64c, 1, true, 3, 0},  // A416.spr 5
+    {0x2c333ebf, 0x897a0ce6, 21, false, 1, 0},  // A416.spr 8
+    {0xab9f8b31, 0xbcb0015a, 23, false, 1, 0},  // A416.spr 10
+    {0x5c0c2a03, 0xac8f9bbf, 11, false, 1, 0},  // A416.spr 24
+    {0x97b1a894, 0x952a2fa3, 1, true, 4, 0},  // A425.spr 5
+    {0x9180e7af, 0x0d6cf033, 2, true, 4, 0},  // A425.spr 6
+    {0xcc63d76b, 0x0d6cf033, 2, true, 4, 0},  // A425.spr 19
+    {0x88be2e75, 0xe49c43dc, 2, true, 2, 0},  // A426.spr 19
+    {0x51cb5247, 0xc8ffc4aa, 24, false, 1, 0},  // A465.spr 11
+    {0x59394582, 0x76041fd7, 1, true, 3, 0},  // A466.spr 5
+    {0x01283077, 0xddb248ba, 21, false, 1, 0},  // A466.spr 8
+    {0x3d0e7ec3, 0xbbf73ab2, 23, false, 1, 0},  // A466.spr 10
+    {0xfb6b9210, 0x5649e406, 11, false, 1, 0},  // A466.spr 24
+    {0x85c973a0, 0x72ce8e95, 0, true, 1, 0},  // B015.spr and B065.spr 4
+    {0xa8ed0c09, 0xdb834d7a, 0, true, 1, 0},  // B016.spr and B066.spr 4
+    {0xf0ebdc07, 0x333aa3d5, 3, true, 4, 0},  // B024.spr 7
+    {0x4e7075cf, 0xdd36649d, 6, true, 4, 0},  // B026.spr 2
+    {0xa3037398, 0xe6ccf6a5, 0, true, 1, 0},  // B026.spr 4
+    {0x48a1e8d6, 0xa052b454, 1, true, 4, 0},  // B026.spr 5
+    {0xb13c84ed, 0x9353973a, 6, true, 4, 0},  // B426.spr 2
+    {0x51f96709, 0x484c5f7f, 0, true, 1, 0},  // B426.spr 4
+    {0x818c4730, 0xac7b3576, 1, true, 4, 0},  // B426.spr 5
+    {0xe1ed1427, 0x6609c59a, 0, true, 2, 0},  // B465.spr 4
+    {0x658e2bcc, 0x435f65d1, 1, true, 2, 0},  // B465.spr 5
+    {0xeb311231, 0x88dd1f5d, 2, true, 3, 0},  // B465.spr 6
+    {0x5fd942cd, 0xff846966, 2, true, 2, 0},  // C026.spr 6
+    {0xc1fefc9d, 0x1023549b, 3, true, 2, 0},  // C026.spr 7
+    {0xc2b4a47d, 0x78dd29a3, 7, true, 0, 0},  // C416.spr and C466.spr 3
+    {0x573bf5ac, 0x4e44711d, 2, true, 2, 0},  // C426.spr 6
+    {0xd56c2419, 0x7d429eed, 3, true, 2, 0},  // C426.spr 7
+    {0x794f57e2, 0x1f0b6e49, 3, true, 2, 0},  // D026.spr 7
+    {0xa575b001, 0x25080afc, 3, true, 2, 0},  // D426.spr 7
+    {0xaeec6b58, 0x5d4d75f3, 2, true, 4, 0},  // F006.spr 6
+    {0x4b1bbf87, 0xf7f1c4a0, 0, true, 2, 0},  // F416.spr and F466.spr 4
+    {0xbc601818, 0x792ccdd0, 4, true, 3, 0},  // F426.spr 0
+    {0x73630133, 0xa9fdf720, 1, true, 3, 0},  // F426.spr 5
+    {0xc9b9cffb, 0x97bb3ed9, 3, true, 3, 0},  // G026.spr 7
+    {0x3e8ed619, 0xa67377dd, 6, true, 2, 0},  // H004.spr 2
+    {0xf9db9734, 0xb00f0624, 3, true, 2, 0},  // I026.spr 7
+    {0x8b7be617, 0x78d41eda, 5, true, 2, 0},  // I416.spr and I466.spr 1
+    {0x12b4bbcd, 0xa4597a07, 3, true, 2, 0},  // I426.spr 7
+    {0x678bd6ee, 0x1eb85765, 5, true, 3, 0},  // J416.spr and J466.spr 1
+    {0xe16b0135, 0xdd752b19, 5, true, 1, 0},  // K016.spr and K066.spr 1
+    {0xa15bb345, 0x2cb4deab, 5, true, 1, -1},  // L006.spr 1
+    {0x08b75ae1, 0x38252429, 3, true, 4, 0},  // L026.spr 7
+    {0xa395d8e2, 0x70da87d8, 3, true, 4, 0},  // L426.spr 7
+};
+
 } // namespace
 
 void show_misplaced_pictures(LimbPart* head, LimbPart* left_arm,
@@ -322,13 +406,7 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
         return;
     }
     const std::size_t row = static_cast<std::size_t>(width);
-    std::uint32_t hash = add_to_hash(
-        add_to_hash(kHashStart, static_cast<std::uint32_t>(width)),
-        static_cast<std::uint32_t>(height));
-    const std::size_t count = row * static_cast<std::size_t>(height);
-    for (std::size_t at = 0; at < count; ++at) {
-        hash = add_to_hash(hash, pixels[at]);
-    }
+    const std::uint32_t hash = picture_hash(pixels, width, height);
     for (const StrayMark& mark : kStrayMarks) {
         if (mark.picture != hash) {
             continue;
@@ -341,12 +419,73 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
     if (std::find(std::begin(kSheetPictures), std::end(kSheetPictures),
                   hash) != std::end(kSheetPictures)) {
         std::replace_if(
-            pixels, pixels + count,
+            pixels, pixels + row * static_cast<std::size_t>(height),
             [](std::uint8_t pixel) {
                 return pixel == kSheetWhite || pixel == kSheetMagenta;
             },
             std::uint8_t{0});
     }
+}
+
+const CutPicture* find_cut_picture(const std::uint8_t* pixels, int width,
+                                   int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return nullptr;
+    }
+    const std::uint32_t hash = picture_hash(pixels, width, height);
+    for (const CutPicture& cut : kCutPictures) {
+        if (cut.picture == hash) {
+            return &cut;
+        }
+    }
+    return nullptr;
+}
+
+display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
+                                const std::uint8_t* whole, int whole_width,
+                                int whole_height) {
+    using Side = display::ImageEdge::Side;
+    if (whole == nullptr || width <= 0 || height <= 0 || whole_width <= 0 ||
+        whole_height <= 0 ||
+        picture_hash(whole, whole_width, whole_height) != cut.whole) {
+        return {};
+    }
+    display::ImageEdge edge;
+    for (int row = 0; row < whole_height; ++row) {
+        for (int column = 0; column < whole_width; ++column) {
+            const std::uint8_t pixel =
+                whole[row * whole_width +
+                      (cut.mirrored ? whole_width - 1 - column : column)];
+            const int x = column - cut.x;
+            const int y = row - cut.y;
+            const bool in_width = x >= 0 && x < width;
+            const bool in_height = y >= 0 && y < height;
+            if (pixel == 0 || (in_width && in_height)) {
+                continue;
+            }
+            // Whatever it draws beyond the cut picture has to lie in the one
+            // column or row beside it.
+            Side side = Side::bottom;
+            if (in_height && x == -1) {
+                side = Side::left;
+            } else if (in_height && x == width) {
+                side = Side::right;
+            } else if (!in_width || y != height) {
+                return {};
+            }
+            if (edge.pixels.empty()) {
+                edge.side = side;
+                edge.pixels.resize(static_cast<std::size_t>(
+                    side == Side::bottom ? width : height));
+            } else if (edge.side != side) {
+                return {};
+            }
+            edge.pixels[static_cast<std::size_t>(side == Side::bottom ? x
+                                                                      : y)] =
+                pixel;
+        }
+    }
+    return edge;
 }
 
 } // namespace creatures1::creatures
