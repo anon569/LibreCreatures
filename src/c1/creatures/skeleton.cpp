@@ -1670,6 +1670,18 @@ void Skeleton::recompute_body_part_layout() {
         head->set_image_index(static_cast<std::uint8_t>(
             head->image_index_base() + head_frame_offset +
             head->attachment_frame_index));
+        // LibreCreatures deviation (row 118): the ten views' joints also
+        // place the faces and the pictures with the eyes shut, but in most
+        // shipped heads some of those are cut differently (part_pictures), so
+        // the head jumped aside when the norn blinked, slept or changed its
+        // face.
+        if (LC_FIX(118)) {
+            const HeadPictureShift shift = head_picture_shift(
+                *head, static_cast<std::uint8_t>(
+                           head_frame_offset + head->attachment_frame_index));
+            head->set_world_x(wrap_world_x_once(head->world_x() - shift.x));
+            head->set_world_y(head->world_y() - shift.y);
+        }
     }
 }
 
