@@ -137,6 +137,21 @@
 #ifndef LC_FIX_93
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
+#ifndef LC_FIX_116
+#define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
+#endif
+#ifndef LC_FIX_117
+#define LC_FIX_117 LC_FIX_DEFAULT  // misplaced pictures of three creatures shown in the right view
+#endif
+#ifndef LC_FIX_118
+#define LC_FIX_118 LC_FIX_DEFAULT  // a head stays in place when the eyes shut or the face changes
+#endif
+#ifndef LC_FIX_120
+#define LC_FIX_120 LC_FIX_DEFAULT  // stray marks beside some creatures' pictures taken out
+#endif
+#ifndef LC_FIX_121
+#define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

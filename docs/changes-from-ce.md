@@ -116,6 +116,33 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   stock world only the hootch on top of the pianola is out of reach for
   babies and children.  Options > LibreFixes can make the margin none
   (strict) or 36 pixels (generous) instead.  (row 93)
+- The shipped norns and grendels are joined where their pictures need it.
+  In two of five pictures the game's joint tables (`Body Data/*.att`) do
+  not fit, mostly by 1 to 4 pixels, in places by more than 20.  The male
+  Banana Norn's head no longer sinks into its chest from youth on, the male
+  Purple Mountain Norn no longer falls apart seen from behind, and 20 heads
+  no longer hang by the mouth when they look up.  A few creatures take
+  longer or shorter steps with it, as their brother or sister does.
+  The tables are corrected in memory when a body is built, at birth and at
+  each new life stage; the files are not changed, and other breeds and
+  edited tables or pictures are left as they are.  See
+  [creature-joints.md](creature-joints.md).  (row 116)
+- Three creatures show the picture that belongs to the view.  To the left
+  the old male Banana Norn looked up when it should look down, and down when
+  it should look up; seen from behind the baby's left arm stuck out beside
+  its shoulder, and the male grendel's right hand was turned back to front.
+  (row 117)
+- A creature's head stays in place when it blinks, sleeps or changes its
+  face.  In 47 of the 52 shipped heads some of those pictures are cut
+  differently from the others they share their joints with: the old female
+  Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
+- The child male Pixie Norn no longer has purple lines beside its hand and
+  under its heel.  They were remains of the frame the pictures were cut out
+  with; ten pictures of three norns had such marks.  (row 120)
+- A face that is wider than the head is drawn whole.  CE cut the ears of a
+  sad Ron Norn off at the side, because it draws anew only the area of the
+  norn's usual pictures.  The SDL view draws whole frames and never showed
+  this; the GDI renderer did.  (row 121)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

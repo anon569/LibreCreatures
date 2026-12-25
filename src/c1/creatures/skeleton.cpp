@@ -1,4 +1,6 @@
 #include "skeleton.hpp"
+#include "joint_tables.hpp"
+#include "part_pictures.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
 #include "../display/sprite_cache.hpp"
@@ -148,6 +150,19 @@ SpriteSourceResolution resolve_sprite_source(
     }
     return {std::move(resolved),
             resources.resource_directory(directory_index)};
+}
+
+JointPictureSizes joint_picture_sizes(const display::Gallery& gallery,
+                                      std::uint32_t first_image) {
+    JointPictureSizes sizes{};
+    for (std::size_t view = 0; view < sizes.size(); ++view) {
+        const std::size_t image = first_image + view;
+        if (gallery.images != nullptr && image < gallery.image_count) {
+            sizes[view] = {gallery.images[image].width(),
+                           gallery.images[image].height()};
+        }
+    }
+    return sizes;
 }
 
 // These two tables are the executable's 0045ac50/0045ac30 data referenced by
@@ -472,6 +487,36 @@ bool Skeleton::construct_body_parts(
         limb->attachment_table = load_body_part_attachment_data(
             part, creature_genus_selector, services.sex, services.life_stage,
             variant, services.body_resources);
+        // LibreCreatures deviation (row 116): the joints of the shipped
+        // creatures, where they do not fit the pictures (joint_tables).
+        // Skeleton::LoadGenome @0043c800 looks up a part's picture and its
+        // joints separately, each falling back to a younger life stage.  The
+        // joints of three old heads are named for stage 3, so from then on
+        // the grown norns' heads were hung by the old ones' necks.
+        if (LC_FIX(116)) {
+            if (part == BodyPartIndex::head &&
+                is_old_head_table(limb->attachment_table)) {
+                const std::uint32_t picture_stem =
+                    resolve_sprite_source(
+                        part, creature_genus_selector, services.sex,
+                        services.life_stage, variant, genome_source_filename,
+                        services.body_resources)
+                        .resource.stem;
+                const std::uint32_t picture_stage =
+                    ((picture_stem >> 16) & 0xffU) - '0';
+                if (picture_stage < 3) {
+                    limb->attachment_table = load_body_part_attachment_data(
+                        part, creature_genus_selector, services.sex,
+                        static_cast<GenomeLifeStage>(picture_stage), variant,
+                        services.body_resources);
+                }
+            }
+            correct_shipped_joints(
+                joint_picture_sizes(
+                    *services.gallery,
+                    services.image_index_base[body_part_number(part)]),
+                limb->attachment_table);
+        }
         limb->next_in_chain = next;
         limb->configure_render_state(
             services.gallery,
@@ -489,6 +534,14 @@ bool Skeleton::construct_body_parts(
             body_part_variant_by_index[body_part_number(BodyPartIndex::body)],
             services.body_resources)) {
         return false;
+    }
+    if (LC_FIX(116)) {  // as the limbs' above
+        correct_shipped_joints(
+            joint_picture_sizes(
+                *services.gallery,
+                services.image_index_base[body_part_number(
+                    BodyPartIndex::body)]),
+            new_body->attachment_table);
     }
     new_body->configure_render_state(
         services.gallery,
@@ -708,12 +761,16 @@ bool Skeleton::build_creature_sprite_gallery(
             static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
             const bool repair_angry_frames =
                 LC_FIX(88) && part == BodyPartIndex::head;
+            // LibreCreatures deviation (row 120): some shipped pictures show
+            // marks of the frame they were cut out with (part_pictures); the
+            // creature's own sprite file is written without them.
             append_succeeded =
                 source_gallery != nullptr && writer.append_gallery_frames(
                     *source_gallery, palette_remap, services.pixel_cache,
                     services.sprite_files, source_paths,
                     services.binary_files,
-                    repair_angry_frames ? &kAngryHeadFrames : nullptr);
+                    repair_angry_frames ? &kAngryHeadFrames : nullptr,
+                    LC_FIX(120) ? &clear_cutting_marks : nullptr);
         } catch (const std::exception&) {
             if (source_gallery != nullptr) {
                 services.gallery_lifetime_host.release_gallery(*source_gallery);
@@ -1296,12 +1353,12 @@ void Skeleton::set_down_foot_position_and_recompute_layout(
 void Skeleton::set_down_foot_position_and_invalidate_bounds(
     int x, int y, SkeletonWorldHost& world_host,
     objects::ObjectSoundPlaybackHost& sound_host) {
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = drawn_bounds();
     down_foot_x = x;
     down_foot_y = y;
     update_anchor_and_bounds(sound_host);
     world_host.queue_dirty_world_rect(previous_sprite_bounds);
-    world_host.queue_dirty_world_rect(sprite_bounds);
+    world_host.queue_dirty_world_rect(drawn_bounds());
 }
 
 int Skeleton::sprite_bounds_width() const {
@@ -1335,6 +1392,25 @@ void Skeleton::get_part_center(int* out_x, int* out_y,
 bool Skeleton::get_bounds(world::WorldRect* out_bounds) const {
     *out_bounds = sprite_bounds;
     return true;
+}
+
+world::WorldRect Skeleton::drawn_bounds() const {
+    // LibreCreatures deviation (row 121): with the head's picture as it is
+    // shown.  RecomputeBodyPartLayout @0043b5a0 works sprite_bounds out from
+    // the pictures of the ten views, before it puts the face in the head's
+    // place, and some shipped faces are wider than the head they belong to.
+    // What lies outside was not drawn, or stayed when the creature moved.
+    world::WorldRect bounds = sprite_bounds;
+    const LimbPart* const head =
+        limb_chain_heads[chain_index(BodyLimbChain::head)];
+    if (LC_FIX(121) && head != nullptr) {
+        world::union_wrapped_world_rects(
+            bounds, sprite_bounds,
+            {head->world_x(), head->world_y(),
+             head->world_x() + image_width(*head),
+             head->world_y() + image_height(*head)});
+    }
+    return bounds;
 }
 
 int Skeleton::render_plane() const {
@@ -1375,6 +1451,7 @@ void Skeleton::move_by(int delta_x, int delta_y) {
 }
 
 void Skeleton::translate_by(int delta_x, int delta_y) {
+    const world::WorldRect bounds_before = drawn_bounds();
     auto translate_part = [delta_x, delta_y](BodyPart& part) {
         part.set_world_x(wrap_world_x_once(part.world_x() + delta_x));
         part.set_world_y(part.world_y() + delta_y);
@@ -1406,7 +1483,7 @@ void Skeleton::translate_by(int delta_x, int delta_y) {
         end_y += delta_y;
     }
 
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = bounds_before;
     const int old_min_x = sprite_bounds.min_x;
     const int old_width = sprite_bounds.max_x - old_min_x;
     sprite_bounds.min_x = wrap_world_x_once(old_min_x + delta_x);
@@ -1418,11 +1495,11 @@ void Skeleton::translate_by(int delta_x, int delta_y) {
 void Skeleton::update_and_invalidate_bounds(int delta_x,
                                             int delta_y,
                                             SkeletonWorldHost& world_host) {
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = drawn_bounds();
     world_host.move_by(*this, delta_x, delta_y);
 
     world::WorldRect dirty_bounds{};
-    world::union_wrapped_world_rects(dirty_bounds, sprite_bounds,
+    world::union_wrapped_world_rects(dirty_bounds, drawn_bounds(),
                                      previous_sprite_bounds);
     world_host.queue_dirty_world_rect(dirty_bounds);
 }
@@ -1444,6 +1521,17 @@ void Skeleton::recompute_body_part_layout() {
             limb->set_image_index(static_cast<std::uint8_t>(
                 limb->image_index_base() + limb->attachment_frame_index));
         }
+    }
+
+    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
+    // LibreCreatures deviation (row 117): three shipped sprite files hold some
+    // views in the wrong places (part_pictures), so an old norn looked up when
+    // it should look down, a baby norn's arm stuck out behind its shoulder and
+    // a grendel's hand was turned back to front.
+    if (LC_FIX(117)) {
+        show_misplaced_pictures(
+            head, limb_chain_heads[chain_index(BodyLimbChain::left_arm)],
+            limb_chain_heads[chain_index(BodyLimbChain::right_arm)]);
     }
 
     const BodyLimbChain down_leg =
@@ -1515,7 +1603,6 @@ void Skeleton::recompute_body_part_layout() {
 
     // Native 0043b8ca..0043b8d9 selects the expression-only offset when
     // eyes are open (CMOVNZ); only closed eyes use the additional 13 frames.
-    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
     if (head != nullptr) {
         std::uint8_t head_frame_offset = 0;
         if (drive_threshold_state != 0 &&
@@ -1538,6 +1625,18 @@ void Skeleton::recompute_body_part_layout() {
         head->set_image_index(static_cast<std::uint8_t>(
             head->image_index_base() + head_frame_offset +
             head->attachment_frame_index));
+        // LibreCreatures deviation (row 118): the ten views' joints also
+        // place the faces and the pictures with the eyes shut, but in most
+        // shipped heads some of those are cut differently (part_pictures), so
+        // the head jumped aside when the norn blinked, slept or changed its
+        // face.
+        if (LC_FIX(118)) {
+            const HeadPictureShift shift = head_picture_shift(
+                *head, static_cast<std::uint8_t>(
+                           head_frame_offset + head->attachment_frame_index));
+            head->set_world_x(wrap_world_x_once(head->world_x() - shift.x));
+            head->set_world_y(head->world_y() - shift.y);
+        }
     }
 }
 

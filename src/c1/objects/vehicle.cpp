@@ -306,8 +306,7 @@ void Vehicle::tick(VehicleTickHost& host) {
                 continue;
             }
         }
-        world::WorldRect old_bounds{};
-        candidate->get_bounds(&old_bounds);
+        const world::WorldRect old_bounds = candidate->drawn_bounds();
         candidate->move_by(delta_x, delta_y);
         // LibreCreatures deviation.  Native moves the passengers and the
         // vehicle's parts, then draws anew only part 0's old and new place,
@@ -315,9 +314,8 @@ void Vehicle::tick(VehicleTickHost& host) {
         // @0042aad0).  What reaches farther stayed on the screen where the
         // ride began, and did not show where it was.
         if (LC_FIX(110)) {  // original-bugs.md row 110
-            world::WorldRect new_bounds{};
-            candidate->get_bounds(&new_bounds);
-            queue_moved_bounds(*this, old_bounds, new_bounds, host);
+            queue_moved_bounds(*this, old_bounds, candidate->drawn_bounds(),
+                               host);
         }
         if (index >= host.object_count()) {
             host.report_invalid_index();

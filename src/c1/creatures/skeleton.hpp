@@ -270,6 +270,9 @@ public:
     // slot 26 of the Creature vtable, so a creature's bounds are its sprite
     // bounds; the base class returns an always-empty rectangle.
     bool get_bounds(world::WorldRect* out_bounds) const override;
+    // LibreCreatures deviation (row 121): sprite_bounds with the head's
+    // picture as it is shown.  A face can be wider than the head.
+    world::WorldRect drawn_bounds() const override;
     // Creature::GetPartCentre @0x004096b0, slot 29.  Part 1 is the body
     // image's centre; every other part index is the head chain's end.  With
     // no override the Object no-op ran, so a creature's centre read as
