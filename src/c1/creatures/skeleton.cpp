@@ -1400,10 +1400,11 @@ world::WorldRect Skeleton::drawn_bounds() const {
     // the pictures of the ten views, before it puts the face in the head's
     // place, and some shipped faces are wider than the head they belong to.
     // What lies outside was not drawn, or stayed when the creature moved.
+    // Row 118 moves the picture, so it needs this, too.
     world::WorldRect bounds = sprite_bounds;
     const LimbPart* const head =
         limb_chain_heads[chain_index(BodyLimbChain::head)];
-    if (LC_FIX(121) && head != nullptr) {
+    if ((LC_FIX(118) || LC_FIX(121)) && head != nullptr) {
         world::union_wrapped_world_rects(
             bounds, sprite_bounds,
             {head->world_x(), head->world_y(),
