@@ -8,8 +8,11 @@
 // the real files.  The same drawing is used by many of them, recoloured, cut
 // differently or mirrored.  So its joints must be at the same places wherever
 // it is used, and two drawings that are joined, such as a shin and a foot,
-// must lie to each other in the same way wherever they meet.  It also checks
-// that a face wider than the creature's bounds is drawn anew whole (row 121).
+// must lie to each other in the same way wherever they meet.  Parts that were
+// cut out of one drawing must lie pixel on pixel where both show it, and seen
+// from the front and from behind both soles must be at the same height.  It
+// also checks that a face wider than the creature's bounds is drawn anew whole
+// (row 121).
 #include "common/compat.hpp"
 #include "creatures/joint_tables.hpp"
 #include "creatures/part_pictures.hpp"
@@ -85,7 +88,8 @@ JointPictureSizes pictures_for(std::uint32_t row, const Table& table) {
 
 void check_a_limb() {
     // H414.ATT, a right foot: all joints are 1 pixel short both ways, and the
-    // ankle in view 3 and the toes in the views 7 and 8 are elsewhere besides.
+    // ankle in the views 2 and 3 and the toes in the views 4, 7 and 8 are
+    // elsewhere besides.
     constexpr std::uint32_t kRow = 0x64b49c29;
     LimbAttachmentTable shipped{};
     for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
@@ -100,8 +104,12 @@ void check_a_limb() {
     for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
         const int x = static_cast<int>(view);
         Joints expected{{11 + x, 4}, {31 - x, 21}};
-        if (view == 3) {
+        if (view == 2) {
             expected[0] = {14, 3};
+        } else if (view == 3) {
+            expected[0] = {16, 3};
+        } else if (view == 4) {
+            expected[1] = {27, 22};
         } else if (view == 7) {
             expected[1] = {23, 21};
         } else if (view == 8) {
@@ -129,9 +137,10 @@ void check_a_limb() {
 }
 
 void check_a_body() {
-    // B401.ATT: in view 2 all joints are 1 and 2 pixels short, in view 0 the
-    // hips and the shoulders are off by less than the neck.
-    constexpr std::uint32_t kRow = 0xe6adc14e;
+    // B424.ATT: in view 2 all joints are 1 pixel short both ways, in view 9 the
+    // neck is too, the shoulders are to the side only, but the hips are 5 pixels
+    // too low.
+    constexpr std::uint32_t kRow = 0x464301e0;
     BodyAttachmentTable shipped{};
     for (auto& chain : shipped.join_x) {
         chain.fill(20);
@@ -141,12 +150,12 @@ void check_a_body() {
     }
     BodyAttachmentTable table = shipped;
     correct_shipped_joints(pictures_for(kRow, shipped), table);
-    check(joints_of(table, 0) == Joints{{23, 31}, {19, 31}, {19, 31},
-                                        {20, 31}, {20, 31}, {20, 30}},
-          "a body's joints move, but for the tail's");
-    check(joints_of(table, 2) == Joints{{21, 32}, {21, 32}, {21, 32},
-                                        {21, 32}, {21, 32}, {20, 30}},
-          "a whole view moves");
+    check(joints_of(table, 2) == Joints{{21, 31}, {21, 31}, {21, 31},
+                                        {21, 31}, {21, 31}, {20, 30}},
+          "a whole view moves, but for the tail");
+    check(joints_of(table, 9) == Joints{{21, 31}, {23, 25}, {19, 25},
+                                        {22, 30}, {21, 30}, {20, 30}},
+          "a body's joints move");
 }
 
 void check_old_heads() {
@@ -233,6 +242,33 @@ struct BuiltBody {
     std::vector<int> faces;
 };
 
+// A picture of a sprite file.  The marks of row 120 are no part of the drawing.
+struct Picture {
+    char pixel(int x, int y) const {
+        return pixels[static_cast<std::size_t>(y * width + x)];
+    }
+
+    int width = 0;
+    int height = 0;
+    std::string pixels;
+};
+
+Picture picture_of(const std::string& sprite, std::size_t number) {
+    const std::size_t record = 2 + number * 8;
+    const std::size_t first =
+        static_cast<std::size_t>(word(sprite, record)) |
+        (static_cast<std::size_t>(word(sprite, record + 2)) << 16);
+    Picture picture;
+    picture.width = word(sprite, record + 4);
+    picture.height = word(sprite, record + 6);
+    picture.pixels =
+        sprite.substr(first, static_cast<std::size_t>(picture.width) *
+                                 static_cast<std::size_t>(picture.height));
+    clear_cutting_marks(reinterpret_cast<std::uint8_t*>(picture.pixels.data()),
+                        picture.width, picture.height);
+    return picture;
+}
+
 // The outline of a picture without the empty border.  Mirror images have the
 // same outline: of the two ways round it is the one that sorts first, or when
 // they are the same, the one the part has when it looks to the right or, for a
@@ -242,34 +278,20 @@ struct Outline {
     int left = 0;
     int top = 0;
     int width = 0;
+    int height = 0;
     bool mirrored = false;
 };
 
-Outline outline_of(const std::string& sprite, std::size_t picture,
+Outline outline_of(const Picture& picture, std::size_t number,
                    bool right_limb) {
-    const std::size_t record = 2 + picture * 8;
-    const std::size_t first =
-        static_cast<std::size_t>(word(sprite, record)) |
-        (static_cast<std::size_t>(word(sprite, record + 2)) << 16);
-    const int width = word(sprite, record + 4);
-    const int height = word(sprite, record + 6);
-    std::string pixels =
-        sprite.substr(first, static_cast<std::size_t>(width) *
-                                 static_cast<std::size_t>(height));
-    // The marks of row 120 are no part of the drawing.
-    clear_cutting_marks(reinterpret_cast<std::uint8_t*>(pixels.data()), width,
-                        height);
-    const auto drawn = [&](int x, int y) {
-        return pixels[static_cast<std::size_t>(y * width + x)] != 0;
-    };
     int right = -1;
     int bottom = -1;
     Outline outline;
-    outline.left = width;
-    outline.top = height;
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            if (drawn(x, y)) {
+    outline.left = picture.width;
+    outline.top = picture.height;
+    for (int y = 0; y < picture.height; ++y) {
+        for (int x = 0; x < picture.width; ++x) {
+            if (picture.pixel(x, y) != 0) {
                 outline.left = std::min(outline.left, x);
                 outline.top = std::min(outline.top, y);
                 right = std::max(right, x);
@@ -278,11 +300,13 @@ Outline outline_of(const std::string& sprite, std::size_t picture,
         }
     }
     outline.width = right - outline.left + 1;
+    outline.height = bottom - outline.top + 1;
     std::string mirror;
     for (int y = outline.top; y <= bottom; ++y) {
         for (int x = outline.left; x <= right; ++x) {
-            outline.rows += drawn(x, y) ? '#' : '.';
-            mirror += drawn(right + outline.left - x, y) ? '#' : '.';
+            outline.rows += picture.pixel(x, y) != 0 ? '#' : '.';
+            mirror +=
+                picture.pixel(right + outline.left - x, y) != 0 ? '#' : '.';
         }
         outline.rows += '\n';
         mirror += '\n';
@@ -291,8 +315,8 @@ Outline outline_of(const std::string& sprite, std::size_t picture,
     if (outline.mirrored) {
         outline.rows = mirror;
     } else if (mirror == outline.rows) {
-        outline.mirrored = picture >= 8 ? (picture == 8) == right_limb
-                                        : picture >= 4;
+        outline.mirrored = number >= 8 ? (number == 8) == right_limb
+                                       : number >= 4;
     }
     return outline;
 }
@@ -318,19 +342,16 @@ std::vector<int> faces_beyond_bounds(Skeleton& skeleton,
         skeleton.drive_threshold_state = static_cast<std::uint8_t>(face);
         skeleton.recompute_body_part_layout();
         const LimbPart& head = *skeleton.limb_chain_heads[0];
-        const Outline outline = outline_of(
-            head_sprite,
-            static_cast<std::size_t>(head.current_image_index() -
-                                     head.image_index_base()),
-            false);
+        const auto number = static_cast<std::size_t>(
+            head.current_image_index() - head.image_index_base());
+        const Outline outline =
+            outline_of(picture_of(head_sprite, number), number, false);
         const int left = head.world_x() + outline.left;
         const int top = head.world_y() + outline.top;
-        const int height = static_cast<int>(outline.rows.size()) /
-                           (outline.width + 1);
         const auto reach = [&](const world::WorldRect& bounds) {
             return std::max({0, bounds.min_x - left, bounds.min_y - top,
                              left + outline.width - bounds.max_x,
-                             top + height - bounds.max_y});
+                             top + outline.height - bounds.max_y});
         };
         beyond.push_back(reach(skeleton.sprite_bounds));
         check(!LC_FIX(121) || reach(skeleton.drawn_bounds()) == 0,
@@ -467,35 +488,53 @@ public:
     explicit SameDrawings(const FolderHost& files) : files_(files) {}
 
     void add(const BuiltBody& built, const Creature& creature) {
-        std::array<const Outlines*, kPartCount> outlines;
+        std::array<const Views*, kPartCount> views;
         for (std::size_t part = 0; part < kPartCount; ++part) {
-            outlines[part] = &outlines_of(built.sprite_paths[part],
-                                          is_right_limb(part));
+            views[part] =
+                &views_of(built.sprite_paths[part], is_right_limb(part));
         }
         for (std::size_t part = 0; part < kPartCount; ++part) {
             if (seen_parts_.insert({built.sprite_paths[part],
                                     built.joints[part]}).second) {
-                add_joints(built, creature, part, *outlines[part]);
+                add_joints(built, creature, part, views[part]->outlines);
             }
         }
-        constexpr std::array<std::array<std::size_t, 2>, 6> kJoined{
-            {{2, 3}, {3, 4}, {5, 6}, {6, 7}, {8, 9}, {10, 11}}};
-        for (const auto& [upper, lower] : kJoined) {
-            if (seen_pairs_.insert({built.sprite_paths[upper],
-                                    built.sprite_paths[lower]}).second) {
-                add_joined(built, creature, upper, lower, *outlines[upper],
-                           *outlines[lower]);
+        // The upper part, the lower one and the upper one's joint.
+        constexpr std::array<std::array<std::size_t, 3>, 10> kJoined{
+            {{2, 3, 1}, {3, 4, 1}, {5, 6, 1}, {6, 7, 1}, {8, 9, 1},
+             {10, 11, 1}, {1, 2, 1}, {1, 5, 2}, {1, 8, 3}, {1, 10, 4}}};
+        for (const auto& [upper, lower, joint] : kJoined) {
+            if (!seen_pairs_.insert({built.sprite_paths[upper],
+                                     built.sprite_paths[lower]}).second) {
+                continue;
             }
+            if (upper != 1) {
+                add_joined(built, creature, upper, lower,
+                           views[upper]->outlines, views[lower]->outlines);
+            }
+            add_cut(built, upper, lower, joint, views[upper]->pictures,
+                    views[lower]->pictures);
         }
+        add_soles(built, views);
     }
 
     // The joints of one drawing.
     Comparison joints;
     // How two drawings that are joined lie to each other.
     Comparison joined;
+    // How two parts that were cut out of one drawing lie to each other.
+    Comparison cut;
+    // The height of the two soles, seen from the front and from behind.
+    Comparison soles;
 
 private:
     using Outlines = std::array<Outline, kAttachmentViewCount>;
+    using Pictures = std::array<Picture, kAttachmentViewCount>;
+
+    struct Views {
+        Pictures pictures;
+        Outlines outlines;
+    };
 
     // The kinds of part; the left and the right limb are one.
     static constexpr std::array<int, kPartCount> kKinds{0, 1, 2, 3, 4, 2,
@@ -519,13 +558,16 @@ private:
                creature.breed == 0;
     }
 
-    const Outlines& outlines_of(const std::string& path, bool right_limb) {
-        const auto [entry, is_new] = outlines_.try_emplace(path);
+    const Views& views_of(const std::string& path, bool right_limb) {
+        const auto [entry, is_new] = views_.try_emplace(path);
         if (is_new) {
             std::string sprite;
             files_.read_text_file(path, sprite);
             for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
-                entry->second[view] = outline_of(sprite, view, right_limb);
+                Picture& picture = entry->second.pictures[view];
+                picture = picture_of(sprite, view);
+                entry->second.outlines[view] =
+                    outline_of(picture, view, right_limb);
             }
         }
         return entry->second;
@@ -585,11 +627,91 @@ private:
         }
     }
 
+    // Some parts were cut out of one drawing, and both have its pixels round
+    // the cut.  They belong where they agree in nine pixels of ten, if they
+    // agree in less than seven everywhere else.
+    void add_cut(const BuiltBody& built, std::size_t upper, std::size_t lower,
+                 std::size_t joint, const Pictures& uppers,
+                 const Pictures& lowers) {
+        constexpr int kReach = 24;
+        for (std::size_t view = 0; view < kAttachmentViewCount; ++view) {
+            const std::array<int, 2>& end = built.joints[upper][view][joint];
+            const std::array<int, 2>& start = built.joints[lower][view][0];
+            double best = 0;
+            double second = 0;
+            int apart = 0;
+            for (int down = -kReach; down <= kReach; ++down) {
+                for (int right = -kReach; right <= kReach; ++right) {
+                    const double agreement = agreement_of(
+                        uppers[view], lowers[view], end[0] - start[0] + right,
+                        end[1] - start[1] + down);
+                    if (agreement > best) {
+                        second = best;
+                        best = agreement;
+                        apart = std::max(std::abs(right), std::abs(down));
+                    } else {
+                        second = std::max(second, agreement);
+                    }
+                }
+            }
+            if (best >= 0.9 && second < 0.7) {
+                cut.add(apart);
+            }
+        }
+    }
+
+    // How many of the pixels that both pictures draw have the same colour when
+    // the lower part's corner lies at x, y of the upper part's picture.
+    static double agreement_of(const Picture& upper, const Picture& lower,
+                               int x, int y) {
+        int both = 0;
+        int same = 0;
+        for (int row = std::max(y, 0);
+             row < std::min(upper.height, y + lower.height); ++row) {
+            for (int column = std::max(x, 0);
+                 column < std::min(upper.width, x + lower.width); ++column) {
+                const char above = upper.pixel(column, row);
+                const char below = lower.pixel(column - x, row - y);
+                if (above != 0 && below != 0) {
+                    ++both;
+                    same += above == below;
+                }
+            }
+        }
+        return both < 30 ? 0 : static_cast<double>(same) / both;
+    }
+
+    void add_soles(const BuiltBody& built,
+                   const std::array<const Views*, kPartCount>& views) {
+        if (!seen_legs_.insert({built.sprite_paths[1], built.sprite_paths[2],
+                                built.sprite_paths[5]}).second) {
+            return;
+        }
+        for (std::size_t view = 8; view < kAttachmentViewCount; ++view) {
+            std::array<int, 2> soles_at{};
+            for (std::size_t leg = 0; leg < 2; ++leg) {
+                const std::size_t thigh = leg == 0 ? 2 : 5;
+                int y = built.joints[1][view][1 + leg][1];
+                for (std::size_t part = thigh; part < thigh + 3; ++part) {
+                    const Joints& joints_here = built.joints[part][view];
+                    y -= joints_here[0][1];
+                    if (part < thigh + 2) {
+                        y += joints_here[1][1];
+                    }
+                }
+                const Outline& foot = views[thigh + 2]->outlines[view];
+                soles_at[leg] = y + foot.top + foot.height;
+            }
+            soles.add(std::abs(soles_at[0] - soles_at[1]));
+        }
+    }
+
     const FolderHost& files_;
-    std::map<std::string, Outlines> outlines_;
+    std::map<std::string, Views> views_;
     std::set<std::tuple<std::string,
                         std::array<Joints, kAttachmentViewCount>>> seen_parts_;
     std::set<std::array<std::string, 2>> seen_pairs_;
+    std::set<std::array<std::string, 3>> seen_legs_;
     std::map<std::tuple<int, bool, std::string>, Joints> places_;
     std::map<std::tuple<int, int, bool, bool, std::string, std::string>,
              std::array<int, 2>> joined_places_;
@@ -645,17 +767,24 @@ void check_game_folder(const char* folder, const char* output) {
     };
     report("joints of the same drawing", drawings.joints);
     report("the same two drawings joined", drawings.joined);
+    report("two parts cut out of one drawing", drawings.cut);
+    report("the two soles", drawings.soles);
     report("faces against the bounds", faces);
     if (LC_FIX(116)) {
-        // What is left is the makers' own: the far limb is joined a pixel or
-        // two beside the near one.
-        check(drawings.joints.largest <= 2,
+        // What is left is counted beside on both of the joined parts, so that
+        // nothing moves, or the part that is joined there is another drawing.
+        check(drawings.joints.different < 20 && drawings.joints.largest <= 2,
               "the same drawing is joined at the same place");
         check(drawings.joined.largest == 0,
               "the same two drawings lie to each other in the same way");
+        check(drawings.cut.largest == 0,
+              "two parts cut out of one drawing lie pixel on pixel");
+        check(drawings.soles.largest == 0, "both soles are level");
     } else {
         check(drawings.joints.largest > 30 && drawings.joined.largest > 15,
               "the shipped tables join the same drawings differently");
+        check(drawings.cut.largest > 15 && drawings.soles.largest > 3,
+              "the shipped tables join a leg elsewhere than it was cut off");
         check(faces.largest > 15, "some faces are wider than the bounds");
     }
 }
