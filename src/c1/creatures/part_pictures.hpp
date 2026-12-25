@@ -34,10 +34,10 @@ struct HeadPictureShift {
 HeadPictureShift head_picture_shift(const LimbPart& head,
                                     std::uint8_t picture);
 
-// Row 120: 17 pictures have stray pixels beside the drawing, remains of the
-// frame they were cut out with or, beside some heads, single pixels.  Makes
-// them transparent.  The pictures are known by their pixels, as they are in
-// the .spr file.
+// Row 120: 103 pictures have stray pixels beside the drawing or at its edge:
+// remains of the frame they were cut out with, of the sheet they were drawn on
+// or, on some heads, single pixels.  Makes them transparent.  The pictures are
+// known by their pixels, as they are in the .spr file.
 void clear_stray_marks(std::uint8_t* pixels, int width, int height);
 
 } // namespace creatures1::creatures
