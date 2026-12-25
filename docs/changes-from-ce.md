@@ -234,6 +234,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   so the player's norn stays selected and its kits stay open.  (row 30)
 - Clicking an object on the event bar scrolls to it even with Smooth
   Scrolling on.  (row 68)
+- The status bar shows a change of the life force, the score or the world
+  clock at the next world step.  CE updates the three every hundredth step.
 - A middle-button drag of the view ends when the middle button is no
   longer held, even if its release went to another window (a menu opened
   from the keyboard during the drag); it no longer follows the mouse with

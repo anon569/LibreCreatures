@@ -1023,7 +1023,13 @@ void C1WindowsDocument::refresh_event_bar_object_display_panes() {
 }
 
 void C1WindowsDocument::update_event_bar_status_panes() {
-    refresh_event_bar_object_display_panes();
+    // Native sets only the life force, score and clock panes here
+    // (UpdateStatusPanes @004168b0).  This sets the event panes first, as
+    // after every world update, so the control gets the changes in one order.
+    C1MainFrame* frame = active_main_frame();
+    if (frame != nullptr) {
+        frame->update_event_bar_status(*this);
+    }
 }
 
 void C1WindowsDocument::update_main_window_title_for_selected_creature() {
