@@ -2713,6 +2713,8 @@ public:
 private:
     creatures1::ui::WorldViewSettings view_settings_{};
     creatures1::ui::SfcViewState view_state_{};
+    bool view_initialized_ = false;
+    void initialize_view_once();
     HWND room_tip_ = nullptr;
     bool room_tip_shown_ = false;
 
