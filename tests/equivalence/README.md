@@ -594,6 +594,16 @@ cases, 320,000 operations, 22,459 steps.
   only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
   in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
+Run of 2026-12-25 (rows 109, 117, 118 and 121 added): 20,000 cases, 320,000
+operations, 24,961 steps.
+- LC native: 0 differing cases.
+- LC as shipped: 10,458 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109, 117, 118 and 121 fixed. A build with only row
+  121 fixed differs in 1,573 cases, all in the previous bounds or the dirty
+  rectangles. Rows 117 and 118 are in the code under test but do not act
+  here: they know the shipped pictures by their sizes, and the sizes are
+  random.
+
 ## Message maps: what each window handles
 
     tests/equivalence/message_maps.py <CE 10.3 Creatures.exe> [<repository root>]
@@ -635,6 +645,39 @@ The sweep of 2026-10-18 searched the exe for every constant table in
 
 Three earlier copy defects were found by the function tests (the goal
 interaction scores and the motion pose table, see above).
+
+## Body sprite files at a world's load: `Skeleton::ValidateBodySprites` @00408080 (CE 10.3)
+
+When a world opens, the original goes through its creatures and makes each
+one's own sprite file again from the genome.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_body_sprites.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The function looks like a check that keeps a file which fits the gallery in
+the save: it compares the number of frames and the first frame's size. But it
+reads that size as words into two dwords it never clears, and compares the
+dwords. In the game they hold palette colours that `InitializeGamePalette`
+@00430b10 left on the stack just before, so the comparison always fails.
+Measured in a run of CE 10.3 on a world of 25 creatures: 0x00808080 and
+0x00a4a0a0 at the first creature, upper halves 0x0080 and 0x00a4 at the
+others; all 25 files were written again at every load, also those the load
+before had written.
+
+The original's creature is a byte block with its gallery and genome name.
+CFile works on a sprite file in memory. `CGenome::CGenome` and
+`Skeleton::LoadGenome` are stand-ins that record that the file is made again.
+Each case is a gallery of 0 to 20 frames and a file: the gallery's own, one
+with another size for one frame or another number of frames, or an unrelated
+one. The stack below the call holds the two measured values. Both sides must
+decide the same. A missing file (row 16) is not generated; the original
+leaves by a C++ exception.
+
+First run (2026-12-24): 200,000 cases.
+- LC native and as shipped: 0 differing cases.
+- With the stack cleared, so that the comparison works, the original keeps
+  101,773 files, and 58,647 of them have another offset or size for a frame
+  than the gallery. LC kept those files before L88 was fixed.
 
 ## Vehicles, lifts and call buttons (CE 10.3)
 
@@ -1624,6 +1667,15 @@ control sets.
 - LC native: 0 differing cases.
 - LC as shipped: 492 differing cases, the same cases as the build with
   only row 83 fixed. (The 8 refused cases stop before row 83 shows.)
+
+Run of 2026-12-25 (rows 88, 116 to 118 and 120 added): 14 genomes, 500
+cases, 2,095 loads (9 refused by both sides), 25,032 body parts, 301 MB of
+sprite file.
+- LC native: 0 differing cases.
+- LC as shipped: 491 differing cases, the same cases as the build with only
+  rows 83, 88, 116 to 118 and 120 fixed. (The 9 refused cases stop before
+  row 83 shows.) A build with only rows 116 to 118 and 120 fixed differs in
+  the same 491 cases.
 
 ## Breeding: `CGenome::RecombineGenomeStreams` @00418a20 (CE 10.3)
 

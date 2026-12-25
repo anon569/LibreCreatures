@@ -6,8 +6,8 @@
 
 namespace creatures1::creatures {
 
-// LibreCreatures deviations (original-bugs.md rows 117 and 118): how some of
-// the shipped norns' and grendels' pictures are stored.
+// LibreCreatures deviations (original-bugs.md rows 117, 118 and 120): how some
+// of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -33,5 +33,10 @@ struct HeadPictureShift {
 // head jumps by this much unless the picture is moved back.
 HeadPictureShift head_picture_shift(const LimbPart& head,
                                     std::uint8_t picture);
+
+// Row 120: ten pictures of three norns have marks beside the drawing, remains
+// of the frame they were cut out with.  Makes them transparent.  The pictures
+// are known by their pixels, as they are in the .spr file.
+void clear_cutting_marks(std::uint8_t* pixels, int width, int height);
 
 } // namespace creatures1::creatures

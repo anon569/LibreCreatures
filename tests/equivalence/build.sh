@@ -198,7 +198,7 @@ for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
-        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_22=1 -DLC_FIX_88=1 -DLC_FIX_93=1 -DLC_FIX_109=1 -DLC_FIX_117=1 -DLC_FIX_118=1" ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_22=1 -DLC_FIX_88=1 -DLC_FIX_93=1 -DLC_FIX_109=1 -DLC_FIX_117=1 -DLC_FIX_118=1 -DLC_FIX_121=1" ;;
     esac
     exe="$out/skeleton_equivalence_$mode.exe"
     $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/skeleton_equivalence.cpp" \
@@ -206,6 +206,16 @@ for mode in fixed native rows; do
     python3 "$here/trap_stubs.py" "$out/skeleton_$mode.link" "$out/skeleton_traps_$mode.cpp"
     $cxx $flags $define -o "$exe" "$here/skeleton_equivalence.cpp" "$here/native_image.cpp" \
         "$out/skeleton_traps_$mode.cpp" $skeleton
+done
+# The body sprite files made again at a world's load: the skeleton closure.
+for mode in fixed native; do
+    [ "$mode" = native ] && define=-DLC_NATIVE_MODE || define=
+    exe="$out/body_sprites_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/body_sprites_equivalence.cpp" \
+        "$here/native_image.cpp" $skeleton > "$out/body_sprites_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/body_sprites_$mode.link" "$out/body_sprites_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/body_sprites_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/body_sprites_traps_$mode.cpp" $skeleton
 done
 # Vehicles, lifts and call buttons: the skeleton closure with the objects.
 vehicle="$src/objects/vehicle.cpp $src/objects/lift.cpp $src/objects/call_button.cpp \
@@ -339,7 +349,7 @@ for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
-        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_83=1 -DLC_FIX_88=1 -DLC_FIX_116=1 -DLC_FIX_117=1 -DLC_FIX_118=1" ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_83=1 -DLC_FIX_88=1 -DLC_FIX_116=1 -DLC_FIX_117=1 -DLC_FIX_118=1 -DLC_FIX_120=1" ;;
     esac
     exe="$out/skelgenes_equivalence_$mode.exe"
     $cxx $flags -msse2 -mfpmath=sse $define -Wl,--wrap=rand -Wl,--wrap=srand -Wl,--no-demangle \

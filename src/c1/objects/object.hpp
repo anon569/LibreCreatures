@@ -320,6 +320,9 @@ public:
     virtual bool image_sequence_is_empty(int part_index) const;
     virtual void move_by(int delta_x, int delta_y);
     virtual bool get_bounds(world::WorldRect* out_bounds) const;
+    // LibreCreatures extension: the area to draw again when the object moves,
+    // which is wider than its bounds for some creatures (row 121).
+    virtual world::WorldRect drawn_bounds() const;
     virtual void get_part_center(int* out_x, int* out_y,
                                  std::int32_t part_index) const;
     virtual int render_plane() const;

@@ -39,6 +39,10 @@ additions and deliberate changes.
 [Bugs in the original game](original-bugs.md) lists the defects of
 Creatures 1 and its kits that LibreCreatures fixes, with the evidence.
 
+[The shipped creatures' joints and pictures](creature-joints.md) tells what is
+wrong with the joint tables and sprite files of the norns and grendels, how
+that was found, and what LibreCreatures corrects.
+
 [Comparison with the original game](verification.md) lists the tests that
 compare LibreCreatures with the original executable, and their results.
 

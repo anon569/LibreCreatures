@@ -162,6 +162,12 @@ bool Object::get_bounds(world::WorldRect* out_bounds) const {
     return true;
 }
 
+world::WorldRect Object::drawn_bounds() const {
+    world::WorldRect bounds{};
+    get_bounds(&bounds);
+    return bounds;
+}
+
 void Object::get_part_center(int* out_x, int* out_y,
                             std::int32_t part_index) const {
     (void)out_x;

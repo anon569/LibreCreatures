@@ -1,16 +1,13 @@
-// clear_opaque_black_background and has_opaque_background
-// (src/c1/display/sprite_cache.cpp): row 88's repair of a head frame whose
-// background is opaque black (index 245) instead of transparent (index 0),
-// and the check that finds such a background in a creature's own sprite
-// file, where the pigment remap has given it another index.
+// clear_opaque_black_background (src/c1/display/sprite_cache.cpp): row 88's
+// repair of a head frame whose background is opaque black (index 245) instead
+// of transparent (index 0).
 //
 //   c1_sprite_background_repair_test [<game folder>]
 //
 // Without an argument it needs no game files.  With a game folder it reads
 // every head file (Images/a*.spr) and checks that the repair changes only
-// A020.spr frames 12 and 25, that after it their transparent share is near
-// that of the file's sad frame, and that the check finds a background in
-// frames 12 and 25 of A020.spr only, before the repair and not after it.
+// A020.spr frames 12 and 25, and that after it their transparent share is
+// near that of the file's sad frame.
 #include "display/sprite_cache.hpp"
 
 #include <cassert>
@@ -25,7 +22,6 @@
 #include <vector>
 
 using creatures1::display::clear_opaque_black_background;
-using creatures1::display::has_opaque_background;
 using creatures1::display::kOpaqueBlackPaletteIndex;
 
 namespace {
@@ -74,15 +70,10 @@ void synthetic() {
     assert(!clear_opaque_black_background(clean.data(), w, h));
     assert(clean == before);
 
-    // The check finds the box in any colour (the remap moves 245), and not
-    // in the clean frame or the repaired one.
-    std::vector<std::uint8_t> remapped = boxed_frame();
-    for (std::uint8_t& p : remapped) if (p == B) p = 243;
-    assert(has_opaque_background(remapped.data(), w, h));
-    assert(!clear_opaque_black_background(remapped.data(), w, h));
-    assert(!has_opaque_background(clean.data(), w, h));
-    assert(!has_opaque_background(px.data(), w, h));
-    assert(!has_opaque_background(nullptr, w, h));
+    // A box in another colour is not the fault, and stays.
+    std::vector<std::uint8_t> other = boxed_frame();
+    for (std::uint8_t& p : other) if (p == B) p = 243;
+    assert(!clear_opaque_black_background(other.data(), w, h));
 
     // Nothing to do on an empty or absent frame.
     assert(!clear_opaque_black_background(nullptr, w, h));
@@ -119,7 +110,7 @@ int transparent_percent(const Frame& f) {
 }
 
 void game_folder(const std::filesystem::path& root) {
-    int files = 0, changed = 0, found = 0;
+    int files = 0, changed = 0;
     bool a020 = false;
     for (const auto& entry : std::filesystem::directory_iterator(root / "Images")) {
         std::string name = entry.path().filename().string();
@@ -129,13 +120,6 @@ void game_folder(const std::filesystem::path& root) {
             continue;
         ++files;
         std::vector<Frame> frames = read_spr(entry.path());
-        for (std::size_t i : {std::size_t{12}, std::size_t{25}}) {
-            if (i < frames.size() && has_opaque_background(frames[i].pixels.data(), frames[i].width, frames[i].height)) {
-                std::cout << "  background found: " << name << " frame " << i << '\n';
-                assert(name == "a020.spr");
-                ++found;
-            }
-        }
         for (std::size_t i = 0; i < frames.size(); ++i) {
             Frame& f = frames[i];
             if (!clear_opaque_black_background(f.pixels.data(), f.width, f.height)) continue;
@@ -146,11 +130,10 @@ void game_folder(const std::filesystem::path& root) {
             // Frame 11 (sad) has the same size and about 69% transparent.
             assert(transparent_percent(f) >= transparent_percent(frames[11]) - 5);
             a020 = true;
-            assert(!has_opaque_background(f.pixels.data(), f.width, f.height));
         }
     }
     std::cout << "head files: " << files << ", frames repaired: " << changed << '\n';
-    if (a020) assert(changed == 2 && found == 2);
+    if (a020) assert(changed == 2);
     std::cout << "game folder: PASS\n";
 }
 

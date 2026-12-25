@@ -79,12 +79,6 @@ constexpr std::uint8_t kOpaqueBlackPaletteIndex = 245;
 // open and closed) in index 245.  The original never shows those frames.
 bool clear_opaque_black_background(std::uint8_t* pixels, int width, int height);
 
-// True when one colour joined (side by side) to a transparent pixel or to the
-// frame edge covers at least a quarter of the frame: a frame drawn on an
-// opaque background.  For a creature's own sprite file, where the pigment
-// remap has turned index 245 into some other dark index.
-bool has_opaque_background(const std::uint8_t* pixels, int width, int height);
-
 // Owns the C1 operation that creates a temporary creature SPR index, appends
 // remapped frame pixels, then seeks back to rewrite the final frame count and
 // index table.  File handles and the Windows/MFC implementation remain in the
@@ -105,7 +99,8 @@ public:
     // this class remains the owner of SPR record order and byte layout.
     // The images listed in background_repair_frames have their opaque black
     // background cleared (clear_opaque_black_background) before the palette
-    // remap.
+    // remap.  clean_picture, if given, is called with the pixels of every
+    // image before the remap and may change them.
     bool append_gallery_frames(
         Gallery& gallery,
         const PaletteRemapTable& palette,
@@ -113,7 +108,9 @@ public:
         SpriteFileCache& sprite_files,
         const SpriteFileSearchPaths& paths,
         BinaryResourceFileSystem& files,
-        const std::vector<std::uint32_t>* background_repair_frames = nullptr);
+        const std::vector<std::uint32_t>* background_repair_frames = nullptr,
+        void (*clean_picture)(std::uint8_t* pixels, int width,
+                              int height) = nullptr);
 
     bool finish();
 
