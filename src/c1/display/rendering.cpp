@@ -1114,22 +1114,33 @@ void WorldRenderer::reset_navigation() {
     // added -- do not assume this field is safe to leave stale then.
 }
 
-void WorldRenderer::set_viewport_origin(int world_x, int world_y) {
+void WorldRenderer::move_viewport_edges_to(int world_x, int world_y) {
     // A placed origin (camt, cmra, a load) ends any eased move.
     clear_camera_target();
-    const int previous_left = viewport_left_;
-    const int previous_top = viewport_top_;
+    const int width = viewport_right_ - viewport_left_;
     const int height = viewport_bottom_ - viewport_top_;
     viewport_left_ = wrap_world_x(world_x);
     viewport_top_ = clamp_vertical_origin(std::max(world_y, 0), height);
-    viewport_right_ = viewport_left_ +
-        (viewport_right_ - previous_left);
+    viewport_right_ = viewport_left_ + width;
     viewport_bottom_ = viewport_top_ + height;
+}
+
+void WorldRenderer::set_viewport_origin(int world_x, int world_y) {
+    const int previous_left = viewport_left_;
+    const int previous_top = viewport_top_;
+    move_viewport_edges_to(world_x, world_y);
     if (apply_world_scroll_side_effects_) {
         host_.move_renderable_objects(viewport_left_ - previous_left,
                                       viewport_top_ - previous_top);
         host_.update_view_anchored_objects();
     }
+    host_.present_current_view(
+        owner_window_,
+        {viewport_left_, viewport_top_, viewport_right_, viewport_bottom_});
+}
+
+void WorldRenderer::place_loaded_viewport_origin(int world_x, int world_y) {
+    move_viewport_edges_to(world_x, world_y);
     host_.present_current_view(
         owner_window_,
         {viewport_left_, viewport_top_, viewport_right_, viewport_bottom_});

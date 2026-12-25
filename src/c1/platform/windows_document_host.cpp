@@ -6207,6 +6207,22 @@ void C1WindowsDocument::update_view_anchored_objects() {
 }
 
 
+void C1WindowsDocument::anchor_pointer_tool_to_view() {
+    creatures1::objects::Object* pointer =
+        world_runtime_ == nullptr ? nullptr : pointer_tool();
+    if (pointer == nullptr) {
+        return;
+    }
+    // UpdateViewAnchoredObjects @ 00413950 with an empty renderable set.
+    const creatures1::objects::ViewAnchorInput view{
+        mouse_client_x(), mouse_client_y(), renderer_viewport_left(),
+        renderer_viewport_top()};
+    ObjectViewAnchor anchor(*pointer, *this);
+    creatures1::objects::update_view_anchored_objects(&view, {}, &anchor,
+                                                      nullptr);
+}
+
+
 bool C1WindowsDocument::selected_creature_is_edit_object() const {
     const creatures1::creatures::Creature* creature = selected_creature();
     if (creature == nullptr || edit_object_ == nullptr) {
@@ -6347,8 +6363,14 @@ void C1WindowsDocument::ensure_renderer(CWnd& view, bool smooth_scrolling_enable
         creatures1::common::lab_trace(creatures1::common::LabTrace::camera,
                                       "place pending origin to=%d,%d",
                                       origin_x, origin_y);
-        // Placed, not scrolled to (see place_renderer_origin).
-        renderer_->set_viewport_origin(origin_x, origin_y);
+        // Placed, not scrolled to (see place_renderer_origin).  Native calls
+        // SetViewportOrigin @ 00413810 in the middle of SFCDoc::Serialize
+        // (call @ 0043186e), before the load puts the view-relative objects back
+        // into the renderable set, so only the pointer tool moves.  Here the
+        // whole world is loaded by now and the set is complete: shifting it
+        // moved whatever was not yet put down by the saved origin.
+        renderer_->place_loaded_viewport_origin(origin_x, origin_y);
+        anchor_pointer_tool_to_view();
     }
 }
 
