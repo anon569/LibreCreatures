@@ -1,5 +1,6 @@
 #include "skeleton.hpp"
 #include "joint_tables.hpp"
+#include "part_pictures.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
 #include "../display/sprite_cache.hpp"
@@ -1567,6 +1568,17 @@ void Skeleton::recompute_body_part_layout() {
         }
     }
 
+    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
+    // LibreCreatures deviation (row 117): three shipped sprite files hold some
+    // views in the wrong places (part_pictures), so an old norn looked up when
+    // it should look down, a baby norn's arm stuck out behind its shoulder and
+    // a grendel's hand was turned back to front.
+    if (LC_FIX(117)) {
+        show_misplaced_pictures(
+            head, limb_chain_heads[chain_index(BodyLimbChain::left_arm)],
+            limb_chain_heads[chain_index(BodyLimbChain::right_arm)]);
+    }
+
     const BodyLimbChain down_leg =
         down_foot == DownFoot::left ? BodyLimbChain::left_leg
                                     : BodyLimbChain::right_leg;
@@ -1636,7 +1648,6 @@ void Skeleton::recompute_body_part_layout() {
 
     // Native 0043b8ca..0043b8d9 selects the expression-only offset when
     // eyes are open (CMOVNZ); only closed eyes use the additional 13 frames.
-    LimbPart* head = limb_chain_heads[chain_index(BodyLimbChain::head)];
     if (head != nullptr) {
         std::uint8_t head_frame_offset = 0;
         if (drive_threshold_state != 0 &&
