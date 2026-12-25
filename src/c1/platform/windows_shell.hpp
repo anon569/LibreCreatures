@@ -2477,6 +2477,8 @@ public:
 private:
     creatures1::ui::WorldViewSettings view_settings_{};
     creatures1::ui::SfcViewState view_state_{};
+    bool view_initialized_ = false;
+    void initialize_view_once();
 
 public:
     // The pointer-tool runtime host reads and clears the pending input
