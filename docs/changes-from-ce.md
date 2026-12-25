@@ -127,6 +127,11 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   each new life stage; the files are not changed, and other breeds and
   edited tables or pictures are left as they are.  See
   [creature-joints.md](creature-joints.md).  (row 116)
+- Three creatures show the picture that belongs to the view.  To the left
+  the old male Banana Norn looked up when it should look down, and down when
+  it should look up; seen from behind the baby's left arm stuck out beside
+  its shoulder, and the male grendel's right hand was turned back to front.
+  (row 117)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

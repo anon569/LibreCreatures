@@ -107,6 +107,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {115, "a file dropped on the window is not opened", "The hand and the interface", FixTier::locked},
     {119, "the Tools menu lists each kit once", "The hand and the interface", FixTier::locked},
     {116, "creatures' heads and limbs joined where they belong", "Creatures", FixTier::default_on},
+    {117, "misplaced pictures of three creatures shown in the right view", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
