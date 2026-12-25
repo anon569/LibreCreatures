@@ -152,6 +152,9 @@
 #ifndef LC_FIX_121
 #define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
 #endif
+#ifndef LC_FIX_122
+#define LC_FIX_122 LC_FIX_DEFAULT  // cut-off edges of some creatures' pictures put back
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

@@ -107,6 +107,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {118, "a head stays in place when the eyes shut or the face changes", "Creatures", FixTier::default_on},
     {120, "stray marks beside some creatures' pictures taken out", "Creatures", FixTier::default_on},
     {121, "a face wider than the head is drawn whole", "Creatures", FixTier::default_on},
+    {122, "cut-off edges of some creatures' pictures put back", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
