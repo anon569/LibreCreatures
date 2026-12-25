@@ -140,6 +140,9 @@
 #ifndef LC_FIX_116
 #define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
 #endif
+#ifndef LC_FIX_117
+#define LC_FIX_117 LC_FIX_DEFAULT  // misplaced pictures of three creatures shown in the right view
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
