@@ -71,6 +71,7 @@
 #include "windows_gdi_host.hpp"
 #include "windows_registry_host.hpp"
 #include "windows_main_frame_host.hpp"
+#include "windows_main_toolbar.hpp"
 #include "windows_menus_host.hpp"
 #include "mfc_document_archives.hpp"
 #include "mfc_creature_archives.hpp"
@@ -139,8 +140,8 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
-// Creature's view size > Automatic: double when the display is scaled to
-// 150% or more, normal below.
+// Creature's view size > Automatic: enlarged by the whole multiple nearest
+// the display scale, as an automatic toolbar is.
 constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
@@ -150,9 +151,11 @@ constexpr UINT kWorldSpeedFirst = 32953;
 constexpr UINT kShowRooms = 32957;
 constexpr UINT kRoomTipFormat = 32958;
 // Not native: View > Toolbar size, automatic, normal, double.  Stored as
-// the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
-// change shows from the next start.
+// the ToolbarSize setting (0, 1, 2).
 constexpr UINT kToolbarSizeFirst = 32959;
+// The whole multiple nearest the display scale, by which an automatic
+// toolbar and an automatic Creature's view are enlarged.
+int automatic_toolbar_scale();
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -174,14 +177,6 @@ class C1TipDialogWindow;
 // without constructing it leaves MFC's current-app pointer null and crashes
 // in AfxWinMain before any C1 policy can run.
 
-
-// The main toolbar: CToolBar with the button-face erase the system class
-// provides on Windows.
-class C1MainToolBar final : public CToolBar {
-protected:
-    afx_msg BOOL OnEraseBkgnd(CDC* dc);
-    DECLARE_MESSAGE_MAP()
-};
 
 class C1EventBar final : public CStatusBar,
                          public creatures1::ui::EventBarWindowApi {
@@ -382,6 +377,7 @@ public:
 
     void activate_frame_native(int show_command);
     void ActivateFrame(int show_command) override;
+    void RecalcLayout(BOOL notify = TRUE) override;
     // Not native: the "Maximised" value saved beside WindowPosn.
     bool saved_window_maximised() const;
 
@@ -599,8 +595,9 @@ private:
 
     std::unique_ptr<creatures1::application::CMainFrame> frame_policy_;
     C1MainToolBar main_toolbar_;
+    UINT toolbar_size_ = 0;  // the ToolbarSize setting
     C1EventBar event_bar_;
-    CComboBox creature_selector_;
+    C1SpeechBox creature_selector_;
     CFont selector_font_;
     std::unique_ptr<C1NativeVolumeDialogHost> volume_dialog_host_;
     bool min_max_update_in_progress_ = false;
@@ -2218,6 +2215,8 @@ public:
         std::int32_t initial_viewport_top);
 
     void redraw_full_view();
+    // Resizes the open view to the document's eye_view_zoom().
+    void resize_to_zoom();
 
     // EyeViewHost.
     std::string localized_eye_view_title() const override;
@@ -2289,6 +2288,9 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // Hands the window to SDL, or draws with GDI at 1x if that fails.
+    void start_sdl();
+
     C1WindowsDocument& document_;
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     std::unique_ptr<creatures1::platform::WindowsWorldRendererGdiHost>

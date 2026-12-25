@@ -1,6 +1,6 @@
 STRINGTABLE
 BEGIN
-    32960 "Die Klickleiste in Originalgröße zeigen; ab dem nächsten Start\nNormale Größe der Klickleiste"
-    32961 "Die Klickleiste in doppelter Größe zeigen; ab dem nächsten Start\nDoppelte Größe der Klickleiste"
-    32962 "Das Betrachtungsfenster ab 150 % Anzeigeskalierung in doppelter Größe zeigen\nAutomatische Größe"
+    32960 "Die Klickleiste in Originalgröße zeigen\nNormale Größe der Klickleiste"
+    32961 "Die Klickleiste in doppelter Größe zeigen\nDoppelte Größe der Klickleiste"
+    32962 "Das Betrachtungsfenster um das ganzzahlige Vielfache vergrößern, das der Anzeigeskalierung am nächsten liegt (ab 150 % doppelt, ab 250 % dreifach)\nAutomatische Größe"
 END
