@@ -159,6 +159,9 @@ constexpr UINT kDetailedToolbar = 32964;
 // The whole multiple nearest the display scale, by which an automatic
 // toolbar and an automatic Creature's view are enlarged.
 int automatic_toolbar_scale();
+// Not native: View > Keep display awake, off unless chosen.  Setting
+// KeepDisplayAwake.
+constexpr UINT kKeepDisplayAwake = 32963;
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -361,6 +364,9 @@ public:
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
     afx_msg void OnDetailedToolbar();
     afx_msg void OnUpdateDetailedToolbar(CCmdUI* command_ui);
+    afx_msg void OnKeepDisplayAwake();
+    afx_msg void OnUpdateKeepDisplayAwake(CCmdUI* command_ui);
+    afx_msg void OnSysCommand(UINT command, LPARAM parameter);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();

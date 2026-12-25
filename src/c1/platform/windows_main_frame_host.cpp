@@ -1,5 +1,6 @@
 #include "windows_embedded_kit_host.hpp"
 #include "../common/compat.hpp"
+#include "display_awake.hpp"
 #include "windows_creature_transfer_host.hpp"
 #include "windows_egg_transfer.hpp"
 #include "../common/lab_trace.hpp"
@@ -280,6 +281,7 @@ BOOL C1MainFrame::PreCreateWindow(CREATESTRUCT& create_struct) {
 }
 
 void C1MainFrame::OnDestroy() {
+    keep_display_awake(false);
     CFrameWnd::OnDestroy();
 }
 
@@ -457,6 +459,11 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_COMMAND(kDetailedToolbar, &C1MainFrame::OnDetailedToolbar)
     ON_UPDATE_COMMAND_UI(kDetailedToolbar,
                          &C1MainFrame::OnUpdateDetailedToolbar)
+    // Not native: View > Keep display awake.
+    ON_COMMAND(kKeepDisplayAwake, &C1MainFrame::OnKeepDisplayAwake)
+    ON_UPDATE_COMMAND_UI(kKeepDisplayAwake,
+                         &C1MainFrame::OnUpdateKeepDisplayAwake)
+    ON_WM_SYSCOMMAND()
     ON_COMMAND(32804, &C1MainFrame::OnCreateMaleNorn)
     ON_COMMAND(32805, &C1MainFrame::OnCreateFemaleNorn)
     ON_COMMAND(32897, &C1MainFrame::OnMuteCreatureVoices)
@@ -518,10 +525,30 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xffff, &C1MainFrame::OnKitToolTipText)
 END_MESSAGE_MAP()
 
+namespace {
+
+// The KeepDisplayAwake setting, off unless chosen.
+bool keep_display_awake_setting() {
+    std::uint32_t value = 0;
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_READ)) {
+        if (!read_registry_dword(key, "KeepDisplayAwake", value)) {
+            value = 0;
+        }
+        RegCloseKey(key);
+    }
+    return value != 0;
+}
+
+} // namespace
+
 int C1MainFrame::OnCreate(LPCREATESTRUCT create_struct) {
     pending_create_struct_ = create_struct;
     const int result = creatures1::application::initialize_main_frame(*this);
     pending_create_struct_ = nullptr;
+    if (result == 0) {
+        keep_display_awake(keep_display_awake_setting());
+    }
     return result;
 }
 
@@ -1798,6 +1825,29 @@ void C1MainFrame::RecalcLayout(BOOL notify) {
                           creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
+}
+
+void C1MainFrame::OnKeepDisplayAwake() {
+    const bool on = !keep_display_awake_setting();
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
+        write_registry_dword(key, "KeepDisplayAwake", on ? 1 : 0);
+        RegCloseKey(key);
+    }
+    keep_display_awake(on);
+}
+
+void C1MainFrame::OnUpdateKeepDisplayAwake(CCmdUI* command_ui) {
+    command_ui->SetCheck(keep_display_awake_setting() ? 1 : 0);
+}
+
+void C1MainFrame::OnSysCommand(UINT command, LPARAM parameter) {
+    // Windows asks the active window before it starts the screen saver, and
+    // documents that SetThreadExecutionState does not stop it.
+    if ((command & 0xfff0) == SC_SCREENSAVE && keep_display_awake_setting()) {
+        return;
+    }
+    CFrameWnd::OnSysCommand(command, parameter);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {

@@ -3,5 +3,6 @@ BEGIN
     32960 "Mostra la barra degli strumenti nelle dimensioni originali\nBarra normale"
     32961 "Mostra la barra degli strumenti al doppio delle dimensioni\nBarra doppia"
     32962 "Ingrandisce la visuale della creatura del multiplo intero più vicino alla scala dello schermo (doppia dal 150%, tripla dal 250%)\nDimensione automatica"
+    32963 "Tiene acceso lo schermo e disattivato il salvaschermo mentre il gioco è aperto\nTieni acceso lo schermo"
     32964 "Mostra icone disegnate più finemente quando la barra degli strumenti è al doppio delle dimensioni\nIcone dettagliate"
 END

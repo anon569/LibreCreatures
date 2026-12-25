@@ -3,5 +3,6 @@ BEGIN
     32960 "Montrer la barre d'outils à sa taille d'origine\nBarre d'outils normale"
     32961 "Montrer la barre d'outils au double de sa taille\nBarre d'outils double"
     32962 "Agrandir la vue de la créature du multiple entier le plus proche de l'échelle d'affichage (double à partir de 150 %, triple à partir de 250 %)\nTaille automatique"
+    32963 "Garder l'écran allumé et empêcher l'économiseur d'écran tant que le jeu est ouvert\nGarder l'écran allumé"
     32964 "Montrer des icônes dessinées plus finement lorsque la barre d'outils est au double de sa taille\nIcônes détaillées"
 END

@@ -63,6 +63,8 @@ EXPLAINED = {
     ("only original", "C1MainFrame", ("WM_INITMENU",)): "forwards to CFrameWnd::OnInitMenu only",
     ("only LC", "C1MainFrame", ("ON_NOTIFY_EX_RANGE", "TTN_NEEDTEXTA")): "toolbar tooltips (row 67)",
     ("only LC", "C1MainFrame", ("ON_NOTIFY_EX_RANGE", "TTN_NEEDTEXTW")): "toolbar tooltips (row 67)",
+    ("only LC", "C1MainFrame", ("WM_SYSCOMMAND",)):
+        "View > Keep display awake turns the screen saver down",
     ("only LC", "C1WindowsView", ("WM_DESTROY",)): "LC releases its renderer on destroy",
     ("only LC", "C1WindowsView", ("MSG", "kSdlFrameMessage")): "neorender: SDL frame",
     ("only LC", "C1EyeViewWindow", ("MSG", "kSdlFrameMessage")): "neorender: SDL frame",

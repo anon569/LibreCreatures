@@ -92,6 +92,7 @@ BEGIN
             MENUITEM "&5x", 32955
             MENUITEM "1&0x", 32956
         END
+        MENUITEM "Mantener la &pantalla encendida", 32963
         POPUP "Vista de &desarrollador"
         BEGIN
             MENUITEM "Mostrar &habitaciones", 32957

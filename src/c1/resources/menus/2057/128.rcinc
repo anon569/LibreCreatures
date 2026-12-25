@@ -93,6 +93,7 @@ BEGIN
             MENUITEM "&5x", 32955
             MENUITEM "1&0x", 32956
         END
+        MENUITEM "&Keep display awake", 32963
         POPUP "&Developer view"
         BEGIN
             MENUITEM "Show &rooms", 32957
