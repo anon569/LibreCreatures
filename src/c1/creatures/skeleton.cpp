@@ -1422,12 +1422,12 @@ void Skeleton::set_down_foot_position_and_recompute_layout(
 void Skeleton::set_down_foot_position_and_invalidate_bounds(
     int x, int y, SkeletonWorldHost& world_host,
     objects::ObjectSoundPlaybackHost& sound_host) {
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = drawn_bounds();
     down_foot_x = x;
     down_foot_y = y;
     update_anchor_and_bounds(sound_host);
     world_host.queue_dirty_world_rect(previous_sprite_bounds);
-    world_host.queue_dirty_world_rect(sprite_bounds);
+    world_host.queue_dirty_world_rect(drawn_bounds());
 }
 
 int Skeleton::sprite_bounds_width() const {
@@ -1461,6 +1461,25 @@ void Skeleton::get_part_center(int* out_x, int* out_y,
 bool Skeleton::get_bounds(world::WorldRect* out_bounds) const {
     *out_bounds = sprite_bounds;
     return true;
+}
+
+world::WorldRect Skeleton::drawn_bounds() const {
+    // LibreCreatures deviation (row 121): with the head's picture as it is
+    // shown.  RecomputeBodyPartLayout @0043b5a0 works sprite_bounds out from
+    // the pictures of the ten views, before it puts the face in the head's
+    // place, and some shipped faces are wider than the head they belong to.
+    // What lies outside was not drawn, or stayed when the creature moved.
+    world::WorldRect bounds = sprite_bounds;
+    const LimbPart* const head =
+        limb_chain_heads[chain_index(BodyLimbChain::head)];
+    if (LC_FIX(121) && head != nullptr) {
+        world::union_wrapped_world_rects(
+            bounds, sprite_bounds,
+            {head->world_x(), head->world_y(),
+             head->world_x() + image_width(*head),
+             head->world_y() + image_height(*head)});
+    }
+    return bounds;
 }
 
 int Skeleton::render_plane() const {
@@ -1501,6 +1520,7 @@ void Skeleton::move_by(int delta_x, int delta_y) {
 }
 
 void Skeleton::translate_by(int delta_x, int delta_y) {
+    const world::WorldRect bounds_before = drawn_bounds();
     auto translate_part = [delta_x, delta_y](BodyPart& part) {
         part.set_world_x(wrap_world_x_once(part.world_x() + delta_x));
         part.set_world_y(part.world_y() + delta_y);
@@ -1532,7 +1552,7 @@ void Skeleton::translate_by(int delta_x, int delta_y) {
         end_y += delta_y;
     }
 
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = bounds_before;
     const int old_min_x = sprite_bounds.min_x;
     const int old_width = sprite_bounds.max_x - old_min_x;
     sprite_bounds.min_x = wrap_world_x_once(old_min_x + delta_x);
@@ -1544,11 +1564,11 @@ void Skeleton::translate_by(int delta_x, int delta_y) {
 void Skeleton::update_and_invalidate_bounds(int delta_x,
                                             int delta_y,
                                             SkeletonWorldHost& world_host) {
-    previous_sprite_bounds = sprite_bounds;
+    previous_sprite_bounds = drawn_bounds();
     world_host.move_by(*this, delta_x, delta_y);
 
     world::WorldRect dirty_bounds{};
-    world::union_wrapped_world_rects(dirty_bounds, sprite_bounds,
+    world::union_wrapped_world_rects(dirty_bounds, drawn_bounds(),
                                      previous_sprite_bounds);
     world_host.queue_dirty_world_rect(dirty_bounds);
 }

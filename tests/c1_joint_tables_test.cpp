@@ -8,7 +8,8 @@
 // the real files.  The same drawing is used by many of them, recoloured, cut
 // differently or mirrored.  So its joints must be at the same places wherever
 // it is used, and two drawings that are joined, such as a shin and a foot,
-// must lie to each other in the same way wherever they meet.
+// must lie to each other in the same way wherever they meet.  It also checks
+// that a face wider than the creature's bounds is drawn anew whole (row 121).
 #include "common/compat.hpp"
 #include "creatures/joint_tables.hpp"
 #include "creatures/part_pictures.hpp"
@@ -224,11 +225,12 @@ struct Creature {
     int breed;
 };
 
-// A built body: the sprite files of its parts, head to right hand, and the
-// joints of their ten views.
+// A built body: the sprite files of its parts, head to right hand, the joints
+// of their ten views, and how far the faces reach beyond its bounds.
 struct BuiltBody {
     std::array<std::string, kPartCount> sprite_paths;
     std::array<std::array<Joints, kAttachmentViewCount>, kPartCount> joints;
+    std::vector<int> faces;
 };
 
 // The outline of a picture without the empty border.  Mirror images have the
@@ -295,6 +297,58 @@ Outline outline_of(const std::string& sprite, std::size_t picture,
     return outline;
 }
 
+// How far the drawing of each face, and of the head in each view with the eyes
+// shut, reaches beyond the creature's bounds, which come from the pictures of
+// the ten views.  What is drawn anew must hold all of it (row 121).
+std::vector<int> faces_beyond_bounds(Skeleton& skeleton,
+                                     const std::string& head_sprite) {
+    std::vector<int> beyond;
+    const auto look = [&](FacingDirection facing, int pose, bool eyes_open,
+                          int face) {
+        const auto pose_frame = static_cast<std::uint8_t>(pose);
+        skeleton.facing_direction = facing;
+        skeleton.body->pose_frame_index = pose_frame;
+        for (LimbPart* chain : skeleton.limb_chain_heads) {
+            for (LimbPart* limb = chain; limb != nullptr;
+                 limb = limb->next_in_chain) {
+                limb->pose_frame_index = pose_frame;
+            }
+        }
+        skeleton.eyes_open = eyes_open;
+        skeleton.drive_threshold_state = static_cast<std::uint8_t>(face);
+        skeleton.recompute_body_part_layout();
+        const LimbPart& head = *skeleton.limb_chain_heads[0];
+        const Outline outline = outline_of(
+            head_sprite,
+            static_cast<std::size_t>(head.current_image_index() -
+                                     head.image_index_base()),
+            false);
+        const int left = head.world_x() + outline.left;
+        const int top = head.world_y() + outline.top;
+        const int height = static_cast<int>(outline.rows.size()) /
+                           (outline.width + 1);
+        const auto reach = [&](const world::WorldRect& bounds) {
+            return std::max({0, bounds.min_x - left, bounds.min_y - top,
+                             left + outline.width - bounds.max_x,
+                             top + height - bounds.max_y});
+        };
+        beyond.push_back(reach(skeleton.sprite_bounds));
+        check(!LC_FIX(121) || reach(skeleton.drawn_bounds()) == 0,
+              "all of a face is drawn anew");
+    };
+    for (int pose = 0; pose < 4; ++pose) {
+        look(FacingDirection::east, pose, false, 0);
+        look(FacingDirection::west, pose, false, 0);
+    }
+    look(FacingDirection::south, 0, false, 0);
+    look(FacingDirection::north, 0, false, 0);
+    for (int face = 1; face <= 3; ++face) {
+        look(FacingDirection::south, 0, true, face);
+        look(FacingDirection::south, 0, false, face);
+    }
+    return beyond;
+}
+
 class LifetimeHost final : public SkeletonLifetimeHost {
 public:
     void destroy_limb(LimbPart& limb) override { delete &limb; }
@@ -319,6 +373,7 @@ BuiltBody build(FolderHost& files, const Creature& creature) {
     services.sex = creature.sex;
     services.life_stage = static_cast<GenomeLifeStage>(creature.stage);
     BuiltBody built;
+    std::string head_sprite;
     std::uint32_t next = 0;
     for (std::uint32_t part = 0; part < kPartCount; ++part) {
         built.sprite_paths[part] =
@@ -330,6 +385,9 @@ BuiltBody build(FolderHost& files, const Creature& creature) {
         std::string bytes;
         check(files.read_text_file(built.sprite_paths[part], bytes),
               "a sprite file reads");
+        if (part == 0) {
+            head_sprite = bytes;
+        }
         services.image_index_base[part] = static_cast<std::uint8_t>(next);
         for (std::size_t frame = 0; frame < kBodyPartSpriteFrameCounts[part];
              ++frame) {
@@ -358,6 +416,9 @@ BuiltBody build(FolderHost& files, const Creature& creature) {
             ++place;
         }
     }
+    skeleton.down_foot_x = 4000;
+    skeleton.down_foot_y = 1000;
+    built.faces = faces_beyond_bounds(skeleton, head_sprite);
     return built;
 }
 
@@ -541,6 +602,8 @@ void check_game_folder(const char* folder, const char* output) {
         out.open(output);
     }
     SameDrawings drawings(files);
+    std::set<std::string> heads;
+    Comparison faces;
     for (int kind = 0; kind < 9; ++kind) {
         for (const GenomeSex sex : {GenomeSex::male, GenomeSex::female}) {
             for (int stage = 0; stage < 7; ++stage) {
@@ -549,6 +612,11 @@ void check_game_folder(const char* folder, const char* output) {
                                         grendel ? 0 : kind};
                 const BuiltBody built = build(files, creature);
                 drawings.add(built, creature);
+                if (heads.insert(built.sprite_paths[0]).second) {
+                    for (const int beyond : built.faces) {
+                        faces.add(beyond);
+                    }
+                }
                 if (LC_FIX(116) && stage >= 3 && stage < 6) {
                     Creature younger = creature;
                     younger.stage = 2;
@@ -577,6 +645,7 @@ void check_game_folder(const char* folder, const char* output) {
     };
     report("joints of the same drawing", drawings.joints);
     report("the same two drawings joined", drawings.joined);
+    report("faces against the bounds", faces);
     if (LC_FIX(116)) {
         // What is left is the makers' own: the far limb is joined a pixel or
         // two beside the near one.
@@ -587,6 +656,7 @@ void check_game_folder(const char* folder, const char* output) {
     } else {
         check(drawings.joints.largest > 30 && drawings.joined.largest > 15,
               "the shipped tables join the same drawings differently");
+        check(faces.largest > 15, "some faces are wider than the bounds");
     }
 }
 
