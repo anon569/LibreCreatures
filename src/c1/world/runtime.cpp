@@ -398,13 +398,14 @@ void WorldRuntime::destroy_owned_creature(
 namespace {
 
 // Only an untouched shared gallery is worth keeping: a private (cache
-// protected) copy, or one the game has drawn into or written text over,
-// belongs to the object that had it.
+// protected) copy, or one the game has drawn into, written text over or put
+// an edge to, belongs to the object that had it.
 bool can_retire(const display::Gallery& gallery) {
     for (std::uint32_t index = 0; index < gallery.image_count; ++index) {
         const display::Image& image = gallery.images[index];
         if (image.is_cache_protected() || image.pixel_version() != 0 ||
-            image.text_overlay_if_any() != nullptr) {
+            image.text_overlay_if_any() != nullptr ||
+            image.edge() != nullptr) {
             return false;
         }
     }
