@@ -761,12 +761,16 @@ bool Skeleton::build_creature_sprite_gallery(
             static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
             const bool repair_angry_frames =
                 LC_FIX(88) && part == BodyPartIndex::head;
+            // LibreCreatures deviation (row 120): some shipped pictures show
+            // marks of the frame they were cut out with (part_pictures); the
+            // creature's own sprite file is written without them.
             append_succeeded =
                 source_gallery != nullptr && writer.append_gallery_frames(
                     *source_gallery, palette_remap, services.pixel_cache,
                     services.sprite_files, source_paths,
                     services.binary_files,
-                    repair_angry_frames ? &kAngryHeadFrames : nullptr);
+                    repair_angry_frames ? &kAngryHeadFrames : nullptr,
+                    LC_FIX(120) ? &clear_cutting_marks : nullptr);
         } catch (const std::exception&) {
             if (source_gallery != nullptr) {
                 services.gallery_lifetime_host.release_gallery(*source_gallery);

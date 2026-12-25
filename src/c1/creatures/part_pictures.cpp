@@ -1,11 +1,18 @@
 #include "part_pictures.hpp"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace creatures1::creatures {
 namespace {
 
 constexpr std::size_t kHeadPictureCount = kBodyPartSpriteFrameCounts[0];
+
+constexpr std::uint32_t kHashStart = 0x811c9dc5;
+
+std::uint32_t add_to_hash(std::uint32_t hash, std::uint32_t value) {
+    return (hash ^ value) * 0x01000193;
+}
 
 // The 32-bit FNV-1a hash of the width and height of the first `count` pictures
 // of a part.
@@ -16,11 +23,11 @@ std::uint32_t sizes_hash(const BodyPart& part, std::size_t count) {
         first + count > gallery->image_count) {
         return 0;
     }
-    std::uint32_t hash = 0x811c9dc5;
+    std::uint32_t hash = kHashStart;
     for (std::size_t picture = 0; picture < count; ++picture) {
         const display::Image& image = gallery->images[first + picture];
         for (const int side : {image.width(), image.height()}) {
-            hash = (hash ^ static_cast<std::uint32_t>(side)) * 0x01000193;
+            hash = add_to_hash(hash, static_cast<std::uint32_t>(side));
         }
     }
     return hash;
@@ -190,6 +197,32 @@ constexpr ShiftedPicture kShiftedPictures[] = {
     {kA500, 13, 1, 0}, {kA500, 25, -1, 0},
 };
 
+// The marks of row 120 by the 32-bit FNV-1a hash of the width, the height and
+// the pixels of the picture.
+struct CuttingMark {
+    std::uint32_t picture;
+    std::uint8_t x;
+    std::uint8_t y;
+    std::uint8_t width;
+    std::uint8_t height;
+};
+constexpr CuttingMark kCuttingMarks[] = {
+    {0x9060b11c, 7, 29, 1, 1},  // C011.spr 9
+    {0xc2f7cd5b, 8, 23, 9, 1},  // D011.spr 3
+    {0xc2f7cd5b, 20, 23, 3, 1},  // D011.spr 3
+    {0xf1edd1d6, 6, 29, 1, 1},  // F011.spr 9
+    {0xf1edd1d6, 14, 29, 2, 1},  // F011.spr 9
+    {0x7b752736, 7, 23, 3, 1},  // G011.spr 7
+    {0x7b752736, 13, 23, 9, 1},  // G011.spr 7
+    {0x5c2a102b, 5, 0, 1, 1},  // G011.spr 9
+    {0x5c2a102b, 13, 0, 2, 1},  // G011.spr 9
+    {0x4d55173c, 2, 5, 1, 2},  // I011.spr 8
+    {0x56a94e22, 7, 8, 1, 19},  // J011.spr 4
+    {0xf26e7aaa, 20, 7, 1, 19},  // L011.spr 0
+    {0xc71593d5, 0, 0, 1, 6},  // E004.spr 8
+    {0xac273f19, 2, 11, 1, 1},  // I400.spr 0
+};
+
 } // namespace
 
 void show_misplaced_pictures(LimbPart* head, LimbPart* left_arm,
@@ -236,6 +269,29 @@ HeadPictureShift head_picture_shift(const LimbPart& head,
         }
     }
     return {};
+}
+
+void clear_cutting_marks(std::uint8_t* pixels, int width, int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return;
+    }
+    const std::size_t row = static_cast<std::size_t>(width);
+    std::uint32_t hash = add_to_hash(
+        add_to_hash(kHashStart, static_cast<std::uint32_t>(width)),
+        static_cast<std::uint32_t>(height));
+    for (std::size_t at = 0; at < row * static_cast<std::size_t>(height);
+         ++at) {
+        hash = add_to_hash(hash, pixels[at]);
+    }
+    for (const CuttingMark& mark : kCuttingMarks) {
+        if (mark.picture != hash) {
+            continue;
+        }
+        for (std::size_t y = mark.y; y < mark.y + mark.height; ++y) {
+            std::fill_n(pixels + y * row + mark.x, mark.width,
+                        std::uint8_t{0});
+        }
+    }
 }
 
 } // namespace creatures1::creatures
