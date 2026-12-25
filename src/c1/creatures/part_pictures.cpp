@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 
 namespace creatures1::creatures {
 namespace {
@@ -218,15 +219,54 @@ constexpr StrayMark kStrayMarks[] = {
     {0xc71593d5, 0, 0, 1, 6},  // E004.spr 8
     {0xac273f19, 2, 11, 1, 1},  // I400.spr 0
     {0x97ea6911, 2, 22, 1, 1},  // A002.spr 13
+    {0xd5e2fc65, 26, 8, 1, 1},  // A022.spr 11
+    {0xd9a17b74, 26, 8, 1, 1},  // A022.spr 12
+    {0xd9a17b74, 42, 8, 1, 1},  // A022.spr 12
     {0x7c0d969e, 53, 17, 1, 1},  // A061.spr 14
     {0x88332b9c, 2, 17, 1, 1},  // A061.spr 18
+    {0xb9325c6c, 42, 8, 1, 1},  // A062.spr 12
     {0xdb419ebb, 0, 18, 1, 1},  // A401.spr 14
     {0xdb419ebb, 0, 22, 1, 2},  // A401.spr 14
     {0xb0fb12bc, 13, 1, 1, 1},  // A411.spr 18
     {0xb0fb12bc, 22, 1, 2, 1},  // A411.spr 18
     {0x6d8dff43, 25, 49, 1, 1},  // A411.spr 20
     {0x6d8dff43, 28, 49, 2, 1},  // A411.spr 20
+    {0x0747c0b7, 7, 32, 1, 1},  // A422.spr 9 and 22
+    {0x0747c0b7, 8, 33, 1, 1},  // A422.spr 9 and 22
+    {0x69623cf2, 7, 32, 1, 1},  // A462.spr 9 and 22
+    {0x69623cf2, 8, 33, 1, 1},  // A462.spr 9 and 22
+    {0xf3d99798, 52, 11, 1, 1},  // A462.spr 23
     {0x7b6948eb, 0, 3, 1, 1},  // A500.spr 2
+};
+
+// The pictures that keep some of the sheet they were drawn on at the edge of
+// the drawing.  It was white or magenta; nothing else in these pictures has one
+// of the two colours.
+constexpr std::uint8_t kSheetWhite = 255;
+constexpr std::uint8_t kSheetMagenta = 151;
+constexpr std::uint32_t kSheetPictures[] = {
+    // A000.spr 11 and 24
+    0xdeb8ff9a, 0x6aa1b5bc,
+    // A022.spr, all of it
+    0xb4172d84, 0x68fa0cca, 0x69015f3b, 0x1c160534, 0x6887e228, 0x726a4802,
+    0x99f2b05e, 0xdb3dab36, 0xb4ba1d6d, 0x2329cee5, 0x5304bc44, 0xd5e2fc65,
+    0xd9a17b74, 0x69ff5606, 0xd6d4408e, 0xf9275369, 0x8a7423b6, 0x39cb8f02,
+    0x1561ac08, 0x293ccb5c, 0xa403057a, 0x4f55b766, 0x5f05842b, 0x9a30bb30,
+    0xc990a296,
+    // A062.spr, all of it
+    0xb6ba4276, 0x94f1c79e, 0x4d87d833, 0xfcba4b47, 0x12309a94, 0xf8d78dee,
+    0x061288af, 0x981267a3, 0x41a26cc5, 0x1634a6ae, 0xc4d208de, 0x23b36dbb,
+    0xb9325c6c, 0x47389e56, 0xa49e1d88, 0xfd27d7ce, 0x452562cc, 0x02a22ca0,
+    0xcf3c4dbc, 0xf2e7724e, 0x99174f54, 0x9f951ed3, 0xed8fb0aa, 0x7d46ad00,
+    0x32647551,
+    // A422.spr, all but 3, 7, 16 and 20
+    0x6ef4c13f, 0x905223e3, 0x39500f5c, 0x5a5ff0e3, 0xc32042f4, 0xac0520b2,
+    0x1dc7fef3, 0x0747c0b7, 0x8353f0f7, 0x0ad38ce5, 0x96bdfc6e, 0x908a9cfa,
+    0xd6920b53, 0xed9db1bf, 0x443937de, 0xcc66f45b, 0x9588dd2c, 0x694440c6,
+    0x62dc6f67, 0x58eb3417, 0x79cdc631,
+    // A462.spr 8 to 12 and 21 to 25
+    0xa2546942, 0x69623cf2, 0xe0ec313d, 0xf47316a5, 0xc5d2bad0, 0xb2b3d1ac,
+    0xf3d99798, 0xabebf732, 0x296cd488,
 };
 
 } // namespace
@@ -285,8 +325,8 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
     std::uint32_t hash = add_to_hash(
         add_to_hash(kHashStart, static_cast<std::uint32_t>(width)),
         static_cast<std::uint32_t>(height));
-    for (std::size_t at = 0; at < row * static_cast<std::size_t>(height);
-         ++at) {
+    const std::size_t count = row * static_cast<std::size_t>(height);
+    for (std::size_t at = 0; at < count; ++at) {
         hash = add_to_hash(hash, pixels[at]);
     }
     for (const StrayMark& mark : kStrayMarks) {
@@ -297,6 +337,15 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
             std::fill_n(pixels + y * row + mark.x, mark.width,
                         std::uint8_t{0});
         }
+    }
+    if (std::find(std::begin(kSheetPictures), std::end(kSheetPictures),
+                  hash) != std::end(kSheetPictures)) {
+        std::replace_if(
+            pixels, pixels + count,
+            [](std::uint8_t pixel) {
+                return pixel == kSheetWhite || pixel == kSheetMagenta;
+            },
+            std::uint8_t{0});
     }
 }
 
