@@ -195,14 +195,14 @@ constexpr ShiftedPicture kShiftedPictures[] = {
 
 // The marks of row 120 by the 32-bit FNV-1a hash of the width, the height and
 // the pixels of the picture.
-struct CuttingMark {
+struct StrayMark {
     std::uint32_t picture;
     std::uint8_t x;
     std::uint8_t y;
     std::uint8_t width;
     std::uint8_t height;
 };
-constexpr CuttingMark kCuttingMarks[] = {
+constexpr StrayMark kStrayMarks[] = {
     {0x9060b11c, 7, 29, 1, 1},  // C011.spr 9
     {0xc2f7cd5b, 8, 23, 9, 1},  // D011.spr 3
     {0xc2f7cd5b, 20, 23, 3, 1},  // D011.spr 3
@@ -217,6 +217,16 @@ constexpr CuttingMark kCuttingMarks[] = {
     {0xf26e7aaa, 20, 7, 1, 19},  // L011.spr 0
     {0xc71593d5, 0, 0, 1, 6},  // E004.spr 8
     {0xac273f19, 2, 11, 1, 1},  // I400.spr 0
+    {0x97ea6911, 2, 22, 1, 1},  // A002.spr 13
+    {0x7c0d969e, 53, 17, 1, 1},  // A061.spr 14
+    {0x88332b9c, 2, 17, 1, 1},  // A061.spr 18
+    {0xdb419ebb, 0, 18, 1, 1},  // A401.spr 14
+    {0xdb419ebb, 0, 22, 1, 2},  // A401.spr 14
+    {0xb0fb12bc, 13, 1, 1, 1},  // A411.spr 18
+    {0xb0fb12bc, 22, 1, 2, 1},  // A411.spr 18
+    {0x6d8dff43, 25, 49, 1, 1},  // A411.spr 20
+    {0x6d8dff43, 28, 49, 2, 1},  // A411.spr 20
+    {0x7b6948eb, 0, 3, 1, 1},  // A500.spr 2
 };
 
 } // namespace
@@ -267,7 +277,7 @@ HeadPictureShift head_picture_shift(const LimbPart& head,
     return {};
 }
 
-void clear_cutting_marks(std::uint8_t* pixels, int width, int height) {
+void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
     if (pixels == nullptr || width <= 0 || height <= 0) {
         return;
     }
@@ -279,7 +289,7 @@ void clear_cutting_marks(std::uint8_t* pixels, int width, int height) {
          ++at) {
         hash = add_to_hash(hash, pixels[at]);
     }
-    for (const CuttingMark& mark : kCuttingMarks) {
+    for (const StrayMark& mark : kStrayMarks) {
         if (mark.picture != hash) {
             continue;
         }
