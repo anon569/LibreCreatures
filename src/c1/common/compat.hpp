@@ -137,6 +137,9 @@
 #ifndef LC_FIX_93
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
+#ifndef LC_FIX_116
+#define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
