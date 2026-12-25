@@ -2,8 +2,8 @@
 
 This page tells how the game puts a creature's body together, what is wrong
 with the files it ships for that, how the faults were found, and what
-LibreFixes rows 116, 117, 118, 120 and 121 change. It also lists what was found
-and left as it is, and what the correction does to the walk.
+LibreFixes rows 116, 117, 118, 120, 121 and 122 change. It also lists what was
+found and left as it is, and what the correction does to the walk.
 
 The faults are in the shipped data, `Body Data/*.att` and `Images/*.spr`, not
 in the executable. LibreCreatures corrects them in memory and never writes to
@@ -87,7 +87,7 @@ So a joint is corrected when
    other one: the same limb on the other side, the colours where two parts lie
    on each other, the edges of two parts that hang side by side, both soles on
    the ground, the length of the whole leg, so that the roundings of its six
-   joints do not add up, or two equal steps (section 10).
+   joints do not add up, or two equal steps (section 11).
 
 Every correction by points 3 and 4 was then checked from the other side. What
 can be seen is not where a joint is counted but how two parts hang on each
@@ -298,10 +298,12 @@ views.
   at the shoulders of `B004` and `B404` 9. The edges of the arm and the trunk
   fit no better there, or the other sex speaks against it, or nothing else
   decides.
-- **Pixels missing from a drawing.** Some drawings were cut a column or a row
-  too small, and the same drawing is whole in another file: `F024` 9 lacks the
-  column next to the tail, `F424` 9 the outer one. The background shows there
-  as a dot or as a line 1 pixel wide. No joint can close such a gap.
+- **A thigh with a narrower edge.** The right thigh of the grown Purple Mountain
+  female from behind, `F424` 9, has 15 pixels fewer at its outer edge than the
+  male's, `F024` 9, and two gaps of 2 and 4 pixels show between it and the hand.
+  No joint can close them. The two drawings differ in most rows of this edge, so
+  nothing tells whether the pixels were lost. Drawings that are cut off at the
+  edge of their picture are another matter (section 9).
 - **Heads that are not the same drawing.** The necks of brother and sister with
   different hair or ears can differ by 1 pixel.
 - **The sad face.** With the skull in place it still hangs almost a pixel
@@ -483,7 +485,53 @@ ears from behind, the male's.
 All these pixels are left out when a creature's own sprite file is written. A
 picture is known by its sizes and all its pixels.
 
-## 9. What the rows do and do not do
+## 9. Drawings that are cut off: row 122
+
+For other pictures the frame was too small. In 76 pictures of norns the last
+column or row of the drawing is missing, in 69 the one on the left, in 2 the one
+on the right and in 5 the lowest. The drawing ends in a straight line there,
+without its outline. 435 pixels are missing in all:
+
+| Drawings | Pictures | Pixels |
+| --- | --- | --- |
+| Heads of the Ron Norns | `A006` 11 and 12, `A016` 5, 6 and 23, `A026` 7 and 19, `A066` 5, `A416` and `A466` 5, 8, 10 and 24, `A426` 19 | 86 |
+| Their bodies | `B016` and `B066` 4, `B026` and `B426` 2, 4 and 5 | 59 |
+| Their legs | `C026` and `C426` 6 and 7, `C416` and `C466` 3, `D026` and `D426` 7, `F006` 6, `F416` and `F466` 4, `F426` 0 and 5, `G026` and `G426` 7 | 90 |
+| Their arms | `I026`, `I426`, `L026` and `L426` 7, `I416`, `I466`, `J416`, `J466`, `K016`, `K066` and `L006` 1 | 61 |
+| Heads of the Forest Norns | `A005` 8 and 24, `A015` 17, 21 and 25, `A025` 4 and 11, `A065` 21 and 25, `A405` 24 and 25, `A415` 3, 11 and 19, `A425` 5, 6 and 19, `A465` 11 | 88 |
+| Their bodies | `B015` and `B065` 4, `B465` 4, 5 and 6 | 26 |
+| Purple Mountain Norns | `B024` 7, `H004` 2 | 25 |
+
+Each of them has a counterpart that is whole: the same view to the other side,
+which is the mirror image, or of a head the one with the eyes open or shut. A
+limb has it in the file of the other limb, `C026` in `F026`. The two were laid
+over each other where most of their pixels are equal; there is one such place
+for every one of the 76. What the whole drawing shows outside the picture lies
+in the one column or row next to it, and these are the missing pixels. Each of
+them touches a pixel of the drawing.
+
+So the list holds no pixels, only which picture is cut off, which one is whole
+and how the two lie on each other. Both are known by their sizes and all their
+pixels; if one of them is another picture, nothing is added. The missing pixels
+are read from the whole one when a creature's body is built, and get the
+creature's colours with the others.
+
+The pictures do not grow. The saved world keeps their sizes, and the game works
+out from them where a creature stops at a wall and where it can be clicked. The
+missing column or row is kept beside the picture and only drawn with it, by
+both renderers and in the creature's own view; the area drawn anew takes it in,
+as the faces of row 121. So a creature's sprite file, the saved world and the
+bounds are the same with the row on and off. Art from an `.s32` file is a
+drawing of its own and gets nothing added.
+
+Many other drawings reach the edge of their picture, too, as the frame was put
+close round them. That alone does not tell that anything is missing. Only the
+right shin of the child and the senile Forest male from behind, `G015` and
+`G065` 9, lacks 6 pixels that the left one has, `D015` and `D065` 9. But these
+are shaded in other colours and do not tell which ones are missing, so the two
+are left as they are.
+
+## 10. What the rows do and do not do
 
 - The files on disk stay as they are.
 - A table is known by its numbers together with the sizes of its ten pictures,
@@ -491,14 +539,14 @@ picture is known by its sizes and all its pixels.
   breeds, edited tables and replaced pictures are left alone; a copy of a
   shipped breed under another name is corrected too.
 - A body keeps its joints in the saved world. So row 116 reaches a creature
-  when its body is built: at birth, at each new life stage, and when the game
-  builds it again as a world opens. Its pictures are in a sprite file of its
-  own that is written at the same time, so this goes for row 120 too. Rows 117,
-  118 and 121 work at once.
+  when its body is built: at birth, at each new life stage, and each time a
+  world opens. Its pictures are in a sprite file of its own that is written at
+  the same time, so this goes for row 120 too, and the pixels of row 122 are
+  read then as well. Rows 117, 118 and 121 work at once.
 - The poses and the genes are not changed, but the walk depends on the joints
-  (section 10).
+  (section 11).
 
-## 10. The walk
+## 11. The walk
 
 A creature stands on the toes of one foot and changes to the other one as soon
 as that reaches lower, so how far it gets depends on the joints of its legs. In
@@ -562,16 +610,17 @@ with the standing one or a pixel above it. That is the sum of twelve joints of
 two legs, which the outlines tell only to a pixel or two, and moving a joint
 for it would bring other poses' soles out of level. So their joints stay.
 
-## 11. The tests
+## 12. The tests
 
-Without the game's files `tests/c1_joint_tables_test.cpp` and
-`tests/c1_part_pictures_test.cpp` test the rules on made-up bodies. With a game
-folder they test the shipped files:
+Without the game's files `tests/c1_joint_tables_test.cpp`,
+`tests/c1_part_pictures_test.cpp` and `tests/c1_picture_edges_test.cpp` test the
+rules on made-up bodies. With a game folder they test the shipped files:
 
 ```
 scripts/run-portable-tests.sh build/portable-tests
 build/portable-tests/c1_joint_tables_test <game folder>
 build/portable-tests/c1_part_pictures_test <game folder>
+build/portable-tests/c1_picture_edges_test <game folder>
 ```
 
 The first builds every shipped norn and grendel at every life stage and makes
@@ -580,4 +629,5 @@ same joints at any age and that every face is drawn anew whole. The second
 checks what sections 6 and 8 say of the files, and that every picture with the
 eyes shut has more pixels in common with its open twin where row 118 puts it
 than at any other place, but for three of the eight that lie between two
-pixels.
+pixels. The third finds the 76 pictures of section 9 among all of them and
+counts what each gets back.
