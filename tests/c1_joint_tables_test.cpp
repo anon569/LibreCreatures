@@ -138,7 +138,8 @@ void check_a_limb() {
 
 void check_a_body() {
     // B424.ATT: in view 2 all joints are 1 pixel short both ways, in view 9 the
-    // neck and the shoulders are too, but the hips are 5 pixels too low.
+    // neck is too, the shoulders are to the side only, but the hips are 5 pixels
+    // too low.
     constexpr std::uint32_t kRow = 0x464301e0;
     BodyAttachmentTable shipped{};
     for (auto& chain : shipped.join_x) {
@@ -153,7 +154,7 @@ void check_a_body() {
                                         {21, 31}, {21, 31}, {20, 30}},
           "a whole view moves, but for the tail");
     check(joints_of(table, 9) == Joints{{21, 31}, {23, 25}, {19, 25},
-                                        {22, 31}, {21, 31}, {20, 30}},
+                                        {22, 30}, {21, 30}, {20, 30}},
           "a body's joints move");
 }
 

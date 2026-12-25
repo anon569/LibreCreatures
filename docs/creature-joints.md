@@ -41,7 +41,7 @@ The mouth cannot be seen, but it is the place where other creatures look and
 reach (`Skeleton::get_part_center`).
 
 The shipped norns and grendels have 558 sprite files, so 5,580 pictures that
-need a line of a table. 3,381 of these lines are corrected.
+need a line of a table. 3,380 of these lines are corrected.
 
 ## 2. How the faults were found
 
@@ -85,9 +85,19 @@ So a joint is corrected when
    and the pixels do not say otherwise; or
 4. it lies between two whole pixels, and what surrounds it decides for the
    other one: the same limb on the other side, the colours where two parts lie
-   on each other, both soles on the ground, the length of the whole leg, so
-   that the roundings of its six joints do not add up, or two equal steps
-   (section 10).
+   on each other, the edges of two parts that hang side by side, both soles on
+   the ground, the length of the whole leg, so that the roundings of its six
+   joints do not add up, or two equal steps (section 10).
+
+The edges decided for the arms of the grown Purple Mountain Norns from behind.
+The inner edge of the arm runs along the trunk and the thigh there for ten
+rows, and the two follow each other without a gap only with the arm 1 pixel
+higher.
+
+The grendels have one set of pictures for each sex, so that a limb has four
+drawings in a view: the near and the far one of both. These were laid over each
+other by their outlines round the joint. In seven of them one joint lay 1 or 2
+pixels beside the place that the other three agree on, and was moved there.
 
 Without the Forest breed (section 5) there are 2,323 knees, ankles and elbows
 that can be compared with the middle of their kind, the other pictures of that
@@ -141,7 +151,7 @@ table of the stage its pictures are from.
 
 ### The rest
 
-Of the corrected lines 2,040 move by one pixel and 742 by two. About half of
+Of the corrected lines 2,035 move by one pixel and 741 by two. About half of
 these belong to the causes above. The others are single joints, most of them
 knees, ankles and elbows in the views to the sides: brother and sister, both
 directions, the near and the far limb show the same drawing, and each table had
@@ -246,6 +256,14 @@ views.
   most in the right arm of `?414` and `?464` from the front and from behind.
   These drawings are longer or shorter than the others. Moved to the middle,
   they would come apart.
+- **Arms from the front and from behind.** About a dozen shoulders and elbows
+  lie 0.7 to 1.2 pixels beside the place that the outlines give them, such as
+  the shoulders of `B004`, `B400` and `B404` 9. But the edges of the arm and
+  the trunk fit no better there, or the other sex speaks against it.
+- **Pixels missing from a drawing.** Some drawings were cut a column or a row
+  too small, and the same drawing is whole in another file: `F024` 9 lacks the
+  column next to the tail, `F424` 9 the outer one. The background shows there
+  as a dot or as a line 1 pixel wide. No joint can close such a gap.
 - **Heads that are not the same drawing.** The necks of brother and sister with
   different hair or ears can differ by 1 pixel.
 - **The sad face.** With the skull in place it still hangs almost a pixel
@@ -358,6 +376,11 @@ shipped tables they were, within 3 pixels, in 296, and 10 pixels or more apart
 in 34: the child Horse Norns, the baby Banana and Horse Norns and the grown and
 the senile Pixie female limped. Now the steps are equal in 374, and in the
 others at most 4 pixels apart.
+
+The male grendel takes steps of 40 and 41 pixels, as before. The female limped
+from childhood on, with 20 and 71 pixels to the right and 31 and 64 to the
+left: in four views her left foot hung from its toes (section 3), and her near
+thigh was joined 1 pixel too high. Now her steps are 38 and 40 pixels long.
 
 In the ordinary walk (gait 0) 50 of 100 cases get as far as before in one cycle
 of the gait, within 2 pixels. The breeds now walk much alike at the same age.
