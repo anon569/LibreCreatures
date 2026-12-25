@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   smoke-build:
-    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-2022
     steps:
       - name: Check out source
@@ -37,14 +37,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [main, neorender]
+        branch: [neorender]
         arch: [x86, x64]
     runs-on: windows-2022
     steps:
       - name: Check out ${{ matrix.branch }}
         uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.branch == 'main' && startsWith(github.ref, 'refs/tags/v') && github.sha || matrix.branch }}
+          ref: ${{ github.sha }}
 
       - name: Build and package
         shell: pwsh
@@ -75,7 +75,7 @@ jobs:
       - name: Check release packages
         shell: bash
         run: |
-          for variant in "" "-neorender"; do
+          for variant in "-neorender"; do
             for arch in x86 x64; do
               test -f "release/LibreCreatures${variant}-windows-${arch}.zip"
             done
