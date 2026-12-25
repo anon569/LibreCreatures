@@ -43,6 +43,7 @@ public:
     int origin_x = 0;
     int origin_y = 0;
     std::vector<std::string> coordinates;
+    std::uint32_t held_key = 0;
 
     void initialize_view_base() override {}
     void load_view_settings(ui::WorldViewSettings&, ui::SfcViewState&) override {}
@@ -64,7 +65,9 @@ public:
     void suspend_sound_mixer() override {}
     int scroll_position(unsigned axis) const override { return position[axis]; }
     bool main_frame_is_active() const override { return true; }
-    bool key_is_down(std::uint32_t) const override { return false; }
+    bool key_is_down(std::uint32_t virtual_key) const override {
+        return virtual_key == held_key;
+    }
     void scroll_viewport(int& delta_x, int& delta_y) override {
         scrolls.push_back({delta_x, delta_y});
     }
@@ -119,7 +122,9 @@ public:
     void resize_renderer_for_viewport(int, int) override {}
     void request_renderer_origin_for_selected_creature() override {}
     void invalidate_main_toolbar() override { calls.push_back("toolbar"); }
-    void open_or_activate_system_information() override {}
+    void toggle_system_information() override {
+        calls.push_back("system information");
+    }
     void configure_world_update_timer(std::uint32_t) override {}
     bool has_favourite_place(std::size_t) const override { return false; }
     void request_renderer_origin_for_favourite_place(std::size_t) override {}
@@ -127,7 +132,9 @@ public:
     void hide_classifier_tip() override {}
     void clear_coordinate_status() override {}
     void forward_default_key_down(std::uint32_t, std::uint32_t,
-                                  std::uint32_t) override {}
+                                  std::uint32_t) override {
+        calls.push_back("default key");
+    }
 };
 
 ui::WorldViewSettings small_world() {
@@ -551,10 +558,25 @@ void test_coordinate_display() {
     assert(host.scrolls.size() == 1);
 }
 
+// SFCView::OnKeyDown @00437b30: Ctrl+Delete opens or closes the System
+// Information window; Delete alone is the framework's.
+void test_system_information_key() {
+    constexpr std::uint32_t kControl = 0x11, kDelete = 0x2e;
+    Host host;
+    ui::SfcViewState state;
+    ui::on_key_down(state, host, kDelete, 1, 0);
+    assert((host.calls == std::vector<std::string>{"default key"}));
+    host.calls.clear();
+    host.held_key = kControl;
+    ui::on_key_down(state, host, kDelete, 1, 0);
+    assert((host.calls == std::vector<std::string>{"system information"}));
+}
+
 }  // namespace
 
 int main() {
     test_coordinate_display();
+    test_system_information_key();
     test_press_and_release();
     test_first_move_starts_from_the_press();
     test_no_drag_without_the_press();

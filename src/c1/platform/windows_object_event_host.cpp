@@ -1,5 +1,6 @@
 #include "windows_object_event_host.hpp"
 
+#include "../application/application.hpp"
 #include "../objects/object.hpp"
 #include "../world/map.hpp"
 #include "../world/runtime.hpp"
@@ -732,7 +733,10 @@ int WindowsCreaturePickupDropHost::vehicle_attachment_render_plane(
 
 void WindowsCreaturePickupDropHost::select_creature(
     creatures1::creatures::Creature& creature) {
-    document_.set_selected_creature(&creature);
+    // The last step of Creature::HandlePickupEvent @004098e0 (00409ad0):
+    // SetSelectedCreature(creature, 1).
+    creatures1::application::apply_selected_creature(document_, &creature,
+                                                     true);
 }
 
 creatures1::objects::Object*

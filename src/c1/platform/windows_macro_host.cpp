@@ -1998,7 +1998,11 @@ WindowsGeneratedCreatureHost::create_generated_creature(
 
 void WindowsGeneratedCreatureHost::set_selected_creature(
     creatures1::creatures::Creature* creature) {
-    document_.set_selected_creature(creature);
+    // Both native commands (00434806, 00434896) call SetSelectedCreature with
+    // 0: everything a selection does, but the view does not go to the
+    // creature.
+    creatures1::application::apply_selected_creature(document_, creature,
+                                                     false);
 }
 
 void WindowsGeneratedCreatureHost::set_edit_object(
@@ -3149,41 +3153,9 @@ bool WindowsMacroHost::update_putb(
         return true;
     }
 
-    // `putb data` splits the argument on bars into the ten history fields,
-    // stopping at the first field with no terminator.
-    const std::array<std::string*, 10> fields =
-        creature->register_state().history_entries();
-    std::string_view remaining(text);
-    for (std::size_t index = 0; index < fields.size(); ++index) {
-        const std::size_t separator = remaining.find('|');
-        if (separator == std::string_view::npos) {
-            break;
-        }
-        *fields[index] = std::string(remaining.substr(0, separator));
-        remaining.remove_prefix(separator + 1);
-    }
-
-    // The name the creature now carries becomes the word it answers to: the
-    // native copies it into learned word slot 0x10 as both the recognised and
-    // the spoken form, at full reinforcement.
-    document_.rebuild_creature_selection_menu();
-    const std::string& display_name =
-        creature->register_state().history().display_name;
-    creatures1::creatures::LearnedWordRecord& record =
-        creature->learned_word_record(0x10);
-    const std::size_t copied = (std::min)(
-        display_name.size(),
-        creatures1::creatures::kLearnedWordTextCapacity - 1);
-    std::memcpy(record.recognized_word, display_name.data(), copied);
-    record.recognized_word[copied] = '\0';
-    std::memcpy(record.response_word, display_name.data(), copied);
-    record.response_word[copied] = '\0';
-    record.reinforcement = 0xff;
-
-    if (document_.is_selected_creature(creature->skeleton())) {
-        document_.broadcast_embedded_control_state(7);
-        document_.update_eye_view_title();
-    }
+    creatures1::application::write_creature_history(
+        document_, *creature, text,
+        [this] { document_.rebuild_creature_selection_menu(); });
     return true;
 }
 

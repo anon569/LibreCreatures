@@ -927,8 +927,15 @@ public:
 
     creatures1::creatures::CreatureSelectionEntry* selection_at(std::size_t index) const override;
 
+private:
+    // The raw store, one step of SetSelectedCreature @ 0x00433850.  Private so
+    // that a selection goes through application::apply_selected_creature
+    // (which reaches it as CreatureSelectionCycleHost): a caller that only
+    // stores the pointer leaves the title, the kits, the eye view, the
+    // camera and the status bar with the creature selected before.
     void set_selected_creature(creatures1::creatures::CreatureSelectionEntry* creature) override;
 
+public:
     void broadcast_selection_state(std::uint32_t /*state_code*/) override;
 
     void persist_informative_menu_setting(bool enabled) override;
@@ -2303,12 +2310,6 @@ private:
 };
 
 
-// CSystemInfoWnd: the developer System Information window, opened with
-// Ctrl+period per SFCView::OnKeyDown @ 00437b30 and released through
-// ReleaseSystemInfoWindowSingleton @ 00449f10, which clears the global then
-// destroys the window.  Ghidra recovered no methods for the native class, so
-// its visual layout is not evidenced; the fourteen values it reports are, and
-// are the same set DDEServiceItem::CreateSystemInfoData @ 00410270 formats.
 // Dialog 142 "Add Favourite Place": a single edit control for the name.
 class C1AddFavouritePlaceDialog final : public CDialog {
 public:
@@ -2353,33 +2354,15 @@ private:
 };
 
 
-class C1SystemInfoWindow final : public CFrameWnd {
-public:
-    bool create_for(CWnd& parent);
-    void set_snapshot(const creatures1::scripting::DdeSystemInfoSnapshot& info);
-
-protected:
-    afx_msg void OnPaint();
-    void PostNcDestroy() override;
-    DECLARE_MESSAGE_MAP()
-
-private:
-    creatures1::scripting::DdeSystemInfoSnapshot info_{};
-};
-
-// CWorldStatisticsFrame @ 0x00449b90-0x00449ef0.  Native's own creation
-// call site could not be found (no menu entry, no OnKeyDown case, no
-// direct or vtable-only xref to its constructor/OnCreate/CloseAndDestroy)
-// despite a real search -- this mirrors the earlier, already-documented
-// OnAgeSelectedCreatureAndSeedWords case: real, working logic with an
-// unconfirmed trigger, possibly an internal QA-only path never wired to
-// a shipped menu or key. The window itself and every value it displays
-// are verified against the decompile; only the "how does a player open
-// it" question is open.  Exposed here via Ctrl+Shift+W, a port-only
-// binding consistent with the existing Ctrl+Shift+M/T/X debug shortcuts,
-// pending a real trigger being found.
+// CSystemInfoWnd (vtable @ 0x0045d228), the developer System Information
+// window: SFCView::OnKeyDown @ 0x00437b30 opens it on Ctrl+Delete (virtual
+// key 0x2e) and closes it on the next one.  Its handlers are the functions
+// the mapping names CWorldStatisticsFrame, @ 0x00449b90-0x00449ef0: the
+// vtable holds their GetMessageMap (slot 12) and PreTranslateMessage (slot
+// 69), the message map @ 0x0045d3f8 the others.
 class C1WorldStatisticsFrame final : public CFrameWnd {
 public:
+    // Deletes itself in PostNcDestroy, also when the window cannot be made.
     bool create_for(CWnd& parent);
 
     creatures1::ui::WorldStatisticsHost& host() { return host_; }
@@ -2398,6 +2381,7 @@ public:
 protected:
     int OnCreate(LPCREATESTRUCT create_struct);
     afx_msg void OnTimer(UINT_PTR timer_id);
+    afx_msg void OnClose();
     BOOL PreTranslateMessage(MSG* message) override;
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
@@ -2438,10 +2422,7 @@ public:
     // This frame has no doc/view relationship of its own -- it is a plain
     // top-level CFrameWnd, not attached to any document template, so
     // CFrameWnd::GetActiveDocument() on itself always returns null.  The
-    // view that opened it (create_for's parent) is captured here instead,
-    // the same way open_or_activate_system_information() hands its
-    // document snapshot down rather than expecting the info window to
-    // reach back into the doc/view hierarchy itself.
+    // view that opened it (create_for's parent) is captured here instead.
     C1WindowsView* owning_view = nullptr;
 };
 
@@ -2626,10 +2607,7 @@ public:
 
     void invalidate_main_toolbar() override;
 
-    void open_or_activate_system_information() override;
-
-    // Port-only addition; see C1WorldStatisticsFrame's own class comment.
-    void open_or_activate_world_statistics();
+    void toggle_system_information() override;
 
     void configure_world_update_timer(std::uint32_t) override;
 

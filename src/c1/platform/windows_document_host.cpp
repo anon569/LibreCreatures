@@ -3408,9 +3408,12 @@ std::string C1WindowsDocument::capture_main_window_title() const {
 }
 
 void C1WindowsDocument::set_temporary_main_window_title() {
+    // SFCDoc::UpdateWorld (00432c17): string 0xef23, "Saving...".
     CWnd* main_window = AfxGetMainWnd();
     if (main_window != nullptr && main_window->GetSafeHwnd() != nullptr) {
-        main_window->SetWindowTextA("Creatures");
+        CStringA title;
+        title.LoadStringA(0xef23);
+        main_window->SetWindowTextA(title);
     }
 }
 

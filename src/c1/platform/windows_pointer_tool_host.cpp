@@ -1,5 +1,6 @@
 #include "windows_pointer_tool_host.hpp"
 
+#include "../application/application.hpp"
 #include "windows_creature_hosts.hpp"
 
 namespace creatures1::platform {
@@ -28,8 +29,10 @@ void WindowsPointerToolRuntimeHost::report_invalid_creature_index() const {
 
 void WindowsPointerToolRuntimeHost::select_creature(
     creatures1::creatures::Creature& creature, bool return_to_creature) {
-    static_cast<void>(return_to_creature);
-    document_.set_selected_creature(&creature);
+    // PointerTool::ProcessPendingInput (00428aa3) calls SetSelectedCreature
+    // @00433850 with 1: the whole selection, not only the pointer.
+    creatures1::application::apply_selected_creature(document_, &creature,
+                                                     return_to_creature);
 }
 
 bool WindowsPointerToolRuntimeHost::is_creature_object(

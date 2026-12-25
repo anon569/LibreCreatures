@@ -11,7 +11,7 @@ constexpr std::uint32_t kStatisticsTimerId = 1;
 constexpr std::uint32_t kStatisticsTimerIntervalMs = 1000;
 constexpr int kStatisticsFontPointSize = 0x55;
 constexpr std::uint32_t kKeyDownMessage = 0x100;
-constexpr std::uint32_t kPeriodKey = 0x2e;
+constexpr std::uint32_t kDeleteKey = 0x2e;
 constexpr int kDisplayLeftMargin = 8;
 constexpr int kDisplayTopMargin = 8;
 constexpr int kDisplayRightMargin = 8;
@@ -109,7 +109,7 @@ void on_world_statistics_timer(WorldStatisticsHost& host,
 bool pretranslate_world_statistics(
     WorldStatisticsHost& host,
     const WorldStatisticsKeyMessage& message) {
-    if (message.message == kKeyDownMessage && message.key == kPeriodKey &&
+    if (message.message == kKeyDownMessage && message.key == kDeleteKey &&
         message.control_down) {
         close_world_statistics_frame(host);
         return true;
