@@ -1,4 +1,5 @@
 #include "skeleton.hpp"
+#include "joint_tables.hpp"
 #include "../common/compat.hpp"
 #include "../common/fix_catalog.hpp"
 #include "../display/sprite_cache.hpp"
@@ -148,6 +149,19 @@ SpriteSourceResolution resolve_sprite_source(
     }
     return {std::move(resolved),
             resources.resource_directory(directory_index)};
+}
+
+JointPictureSizes joint_picture_sizes(const display::Gallery& gallery,
+                                      std::uint32_t first_image) {
+    JointPictureSizes sizes{};
+    for (std::size_t view = 0; view < sizes.size(); ++view) {
+        const std::size_t image = first_image + view;
+        if (gallery.images != nullptr && image < gallery.image_count) {
+            sizes[view] = {gallery.images[image].width(),
+                           gallery.images[image].height()};
+        }
+    }
+    return sizes;
 }
 
 // These two tables are the executable's 0045ac50/0045ac30 data referenced by
@@ -472,6 +486,36 @@ bool Skeleton::construct_body_parts(
         limb->attachment_table = load_body_part_attachment_data(
             part, creature_genus_selector, services.sex, services.life_stage,
             variant, services.body_resources);
+        // LibreCreatures deviation (row 116): the joints of the shipped
+        // creatures, where they do not fit the pictures (joint_tables).
+        // Skeleton::LoadGenome @0043c800 looks up a part's picture and its
+        // joints separately, each falling back to a younger life stage.  The
+        // joints of three old heads are named for stage 3, so from then on
+        // the grown norns' heads were hung by the old ones' necks.
+        if (LC_FIX(116)) {
+            if (part == BodyPartIndex::head &&
+                is_old_head_table(limb->attachment_table)) {
+                const std::uint32_t picture_stem =
+                    resolve_sprite_source(
+                        part, creature_genus_selector, services.sex,
+                        services.life_stage, variant, genome_source_filename,
+                        services.body_resources)
+                        .resource.stem;
+                const std::uint32_t picture_stage =
+                    ((picture_stem >> 16) & 0xffU) - '0';
+                if (picture_stage < 3) {
+                    limb->attachment_table = load_body_part_attachment_data(
+                        part, creature_genus_selector, services.sex,
+                        static_cast<GenomeLifeStage>(picture_stage), variant,
+                        services.body_resources);
+                }
+            }
+            correct_shipped_joints(
+                joint_picture_sizes(
+                    *services.gallery,
+                    services.image_index_base[body_part_number(part)]),
+                limb->attachment_table);
+        }
         limb->next_in_chain = next;
         limb->configure_render_state(
             services.gallery,
@@ -489,6 +533,14 @@ bool Skeleton::construct_body_parts(
             body_part_variant_by_index[body_part_number(BodyPartIndex::body)],
             services.body_resources)) {
         return false;
+    }
+    if (LC_FIX(116)) {  // as the limbs' above
+        correct_shipped_joints(
+            joint_picture_sizes(
+                *services.gallery,
+                services.image_index_base[body_part_number(
+                    BodyPartIndex::body)]),
+            new_body->attachment_table);
     }
     new_body->configure_render_state(
         services.gallery,

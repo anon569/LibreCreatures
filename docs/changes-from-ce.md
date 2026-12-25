@@ -116,6 +116,17 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   stock world only the hootch on top of the pianola is out of reach for
   babies and children.  Options > LibreFixes can make the margin none
   (strict) or 36 pixels (generous) instead.  (row 93)
+- The shipped norns and grendels are joined where their pictures need it.
+  In two of five pictures the game's joint tables (`Body Data/*.att`) do
+  not fit, mostly by 1 to 4 pixels, in places by more than 20.  The male
+  Banana Norn's head no longer sinks into its chest from youth on, the male
+  Purple Mountain Norn no longer falls apart seen from behind, and 20 heads
+  no longer hang by the mouth when they look up.  A few creatures take
+  longer or shorter steps with it, as their brother or sister does.
+  The tables are corrected in memory when a body is built, at birth and at
+  each new life stage; the files are not changed, and other breeds and
+  edited tables or pictures are left as they are.  See
+  [creature-joints.md](creature-joints.md).  (row 116)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
