@@ -270,8 +270,9 @@ public:
     // slot 26 of the Creature vtable, so a creature's bounds are its sprite
     // bounds; the base class returns an always-empty rectangle.
     bool get_bounds(world::WorldRect* out_bounds) const override;
-    // LibreCreatures deviation (row 121): sprite_bounds with the head's
-    // picture as it is shown.  A face can be wider than the head.
+    // LibreCreatures deviation (rows 121 and 122): sprite_bounds with the
+    // head's picture as it is shown, as a face can be wider than the head, and
+    // with the edges beside the pictures.
     world::WorldRect drawn_bounds() const override;
     // Creature::GetPartCentre @0x004096b0, slot 29.  Part 1 is the body
     // image's centre; every other part index is the head chain's end.  With
@@ -361,6 +362,12 @@ public:
     void recompute_body_part_layout();
 
 private:
+    // Row 122: what each picture of a part lacks, in the colours of its file;
+    // nothing for most.
+    std::vector<display::ImageEdge> read_missing_edges(
+        BodyPartIndex part, display::Gallery& pictures,
+        const display::SpriteFileSearchPaths& paths, const Genome& genome,
+        const SkeletonSpriteBuildServices& services) const;
     void select_normal_render_plane(SkeletonRenderPlaneHost& host);
 };
 

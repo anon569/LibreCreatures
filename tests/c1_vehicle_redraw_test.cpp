@@ -187,7 +187,7 @@ void test_creature_aboard() {
     assert(scene.redraws(norn) == LC_FIX(110));
 }
 
-// The norn shows a face that is wider than its bounds (row 121).
+// The norn shows a face that is wider than its bounds (rows 118 and 121).
 void test_wide_face_aboard() {
     Scene scene(1000);
     creatures::Skeleton norn;
@@ -206,7 +206,7 @@ void test_wide_face_aboard() {
     const WorldRect new_face = head_bounds(head);
     assert(new_face.min_x == old_face.min_x + kStep);
     assert((scene.host.draws(old_face) && scene.host.draws(new_face)) ==
-           (LC_FIX(110) && LC_FIX(121)));
+           (LC_FIX(110) && (LC_FIX(118) || LC_FIX(121))));
     norn.limb_chain_heads.fill(nullptr);
 }
 

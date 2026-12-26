@@ -1,7 +1,7 @@
 // creatures/part_pictures: which picture a part shows in a view (original-
 // bugs.md row 117), where a head's picture is put (row 118) and the stray
 // marks that are taken out of a picture (row 120).  And the area a creature
-// draws again when its face is wider than its head (row 121).
+// draws again when its face is wider than its head (rows 118 and 121).
 //
 //   c1_part_pictures_test [<game folder>]
 //
@@ -26,7 +26,6 @@
 #include <iterator>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -321,7 +320,7 @@ public:
 
 // The happy face is 100 pixels wide, all else of the head 40.
 void check_wide_face() {
-    const bool fixed = LC_FIX(121);
+    const bool fixed = LC_FIX(118) || LC_FIX(121);
     Sizes sizes(26, {40, 40});
     sizes[10] = {100, 40};
     const int bounds_right = 40;  // from the creature's place on
@@ -366,19 +365,24 @@ void check_wide_face() {
 }
 
 // A picture that is not the shipped one but has its hash, thanks to the last
-// five pixels.  All of it is drawn.
+// five pixels.  All of it is drawn.  Some have pixels of the sheet, in turns
+// white and magenta.
 struct MarkedPicture {
     int width;
     int height;
     std::array<std::uint8_t, 5> last;
     std::vector<std::array<int, 4>> marks;
+    std::vector<std::array<int, 2>> sheet = {};
 };
 
-void check_cutting_marks() {
-    // In place of E004.spr 8 and of D011.spr 3.
+void check_stray_marks() {
+    // In place of E004.spr 8, of D011.spr 3, of A411.spr 20 and of A062.spr 12.
     const std::vector<MarkedPicture> all{
         {16, 6, {8, 116, 229, 22, 194}, {{0, 0, 1, 6}}},
         {36, 28, {8, 66, 225, 100, 70}, {{8, 23, 9, 1}, {20, 23, 3, 1}}},
+        {32, 52, {6, 84, 177, 188, 158}, {{25, 49, 1, 1}, {28, 49, 2, 1}}},
+        {44, 10, {121, 119, 149, 172, 255}, {{42, 8, 1, 1}},
+         {{0, 0}, {22, 3}, {43, 8}, {6, 9}, {43, 9}}},
     };
     for (const MarkedPicture& marked : all) {
         std::vector<std::uint8_t> pixels(
@@ -387,6 +391,13 @@ void check_cutting_marks() {
                   pixels.end() - static_cast<std::ptrdiff_t>(
                                      marked.last.size()));
         std::vector<std::uint8_t> clean = pixels;
+        for (std::size_t number = 0; number < marked.sheet.size(); ++number) {
+            const auto& [x, y] = marked.sheet[number];
+            const std::size_t at =
+                static_cast<std::size_t>(y * marked.width + x);
+            pixels[at] = number % 2 == 0 ? 255 : 151;
+            clean[at] = 0;
+        }
         for (const auto& [left, top, width, height] : marked.marks) {
             for (int y = top; y < top + height; ++y) {
                 for (int x = left; x < left + width; ++x) {
@@ -397,15 +408,15 @@ void check_cutting_marks() {
         std::vector<std::uint8_t> other = pixels;
         ++other[1];
         const std::vector<std::uint8_t> other_before = other;
-        clear_cutting_marks(other.data(), marked.width, marked.height);
+        clear_stray_marks(other.data(), marked.width, marked.height);
         check(other == other_before, "a picture not listed is left alone");
         std::vector<std::uint8_t> turned = pixels;
-        clear_cutting_marks(turned.data(), marked.height, marked.width);
+        clear_stray_marks(turned.data(), marked.height, marked.width);
         check(turned == pixels, "the sizes count too");
-        clear_cutting_marks(pixels.data(), marked.width, marked.height);
+        clear_stray_marks(pixels.data(), marked.width, marked.height);
         check(pixels == clean, "the marks are made transparent");
     }
-    clear_cutting_marks(nullptr, 16, 6);
+    clear_stray_marks(nullptr, 16, 6);
 }
 
 // The files of a folder by their names in capital letters.
@@ -574,22 +585,138 @@ void check_shut_eyes(const Files& images) {
             }
             ++pairs;
             elsewhere += !best;
-            // Three that lie between two whole pixels have more in common with
-            // the one on the other side.
+            // Three of the eight that lie between two whole pixels have more
+            // in common with the one on the other side.
             check(best || name == "A020.SPR" || name == "A060.SPR",
                   name + " picture " + std::to_string(shut) + " is in place");
         }
     }
     check(pairs > 0 && elsewhere <= 3, "shut eyes are where the open ones are");
-    std::printf("shut eyes: %d pictures, %d between whole pixels\n", pairs,
-                elsewhere);
+    std::printf("shut eyes: %d pictures, %d fit better at the next pixel\n",
+                pairs, elsewhere);
 }
 
-// The marks touch no picture but the ten, and there they are in one of the
-// colours of the frame.
+Picture cleared(Picture picture) {
+    clear_stray_marks(reinterpret_cast<std::uint8_t*>(picture.pixels.data()),
+                      picture.size.width, picture.size.height);
+    return picture;
+}
+
+// What row 120 takes out of the pictures of the five heads that keep some of
+// the sheet they were drawn on: every white and every magenta pixel and a few
+// single ones.
+void check_sheet_files(const Files& images,
+                       const std::map<std::string, int>& found) {
+    const std::map<std::string, std::pair<int, int>> heads{
+        {"A000", {2, 4}},
+        {"A022", {26, 54}},
+        {"A062", {26, 52}},
+        {"A422", {22, 33}},
+        {"A462", {10, 17}}};
+    std::map<std::string, std::vector<Picture>> pictures;
+    for (const auto& [name, expected] : heads) {
+        pictures[name] = read_pictures(images.at(name + ".SPR"));
+        int marked = 0;
+        int pixels = 0;
+        for (std::size_t number = 0; number < pictures[name].size();
+             ++number) {
+            const auto at = found.find(name + " " + std::to_string(number));
+            marked += at != found.end();
+            pixels += at != found.end() ? at->second : 0;
+            const Picture& before = pictures[name][number];
+            for (int y = 0; y < before.size.height; ++y) {
+                for (int x = 0; x < before.size.width; ++x) {
+                    const std::uint8_t pixel = before.at(x, y);
+                    if (pixel != 255 && pixel != 151) {
+                        continue;
+                    }
+                    check(cleared(before).at(x, y) == 0,
+                          name + " keeps nothing of the sheet");
+                    // The cutting left what touches the outside at a corner.
+                    check(pixel == 151 ||
+                              (before.at(x - 1, y) != 0 &&
+                               before.at(x + 1, y) != 0 &&
+                               before.at(x, y - 1) != 0 &&
+                               before.at(x, y + 1) != 0 &&
+                               (before.at(x - 1, y - 1) == 0 ||
+                                before.at(x + 1, y - 1) == 0 ||
+                                before.at(x - 1, y + 1) == 0 ||
+                                before.at(x + 1, y + 1) == 0)),
+                          name + "'s white pixels are in the notches");
+                }
+            }
+        }
+        check(marked == expected.first && pixels == expected.second,
+              name + " loses the pixels of the sheet");
+    }
+
+    // The heads of the grown and the senile male are the same drawings.  Where
+    // the one shows the white sheet, the other shows the magenta one.
+    int places = 0;
+    for (std::size_t number = 0; number < 26; ++number) {
+        const Picture& grown = pictures["A022"][number];
+        const Picture& senile = pictures["A062"][number];
+        int most = -1;
+        int left = 0;
+        int top = 0;
+        for (int y = -8; y <= 8; ++y) {
+            for (int x = -8; x <= 8; ++x) {
+                const int count = pixels_in_common(grown, senile, x, y);
+                if (count > most) {
+                    most = count;
+                    left = x;
+                    top = y;
+                }
+            }
+        }
+        for (int y = 0; y < grown.size.height; ++y) {
+            for (int x = 0; x < grown.size.width; ++x) {
+                if (grown.at(x, y) == 255) {
+                    ++places;
+                    check(senile.at(x + left, y + top) == 151,
+                          "the sheet shows at the same places of A062");
+                }
+            }
+        }
+    }
+    check(places == 50, "the sheet shows at 50 places of A022");
+
+    // The single pixels, and the magenta ones that are not in a notch, are
+    // missing from another picture of the same drawing: the neutral face, or
+    // the male's head from behind, whose ears are the females', too.
+    struct Twin {
+        const char* name;
+        std::size_t picture;
+        const char* other_name;
+        std::size_t other;
+    };
+    for (const Twin& twin :
+         {Twin{"A022", 11, "A022", 8}, Twin{"A022", 12, "A022", 8},
+          Twin{"A062", 11, "A062", 8}, Twin{"A062", 12, "A062", 8},
+          Twin{"A422", 9, "A022", 9}, Twin{"A462", 9, "A022", 9},
+          Twin{"A462", 23, "A462", 8}}) {
+        const Picture& before = pictures[twin.name][twin.picture];
+        const Picture after = cleared(before);
+        const Picture other = cleared(pictures[twin.other_name][twin.other]);
+        for (int y = 0; y < before.size.height; ++y) {
+            for (int x = 0; x < before.size.width; ++x) {
+                check(after.at(x, y) == before.at(x, y) || other.at(x, y) == 0,
+                      std::string(twin.name) + " " +
+                          std::to_string(twin.picture) + " loses what " +
+                          twin.other_name + " " + std::to_string(twin.other) +
+                          " does not have");
+            }
+        }
+    }
+}
+
+// The marks touch no picture but the 103.  On the bodies and the limbs they are
+// in one of the colours of the frame.  Five heads have some of the sheet, the
+// others an equal without the marks: with the eyes shut a head is the mirror
+// image of the same view to the other side, and the grendel's has the outline
+// of the one with the eyes shut.
 void check_marked_files(const Files& images) {
-    std::set<std::string> found;
-    int cleared = 0;
+    std::map<std::string, int> found;
     for (const auto& [name, path] : images) {
         if (name.size() != 8 || name[0] < 'A' || name[0] > 'L' ||
             name.substr(4) != ".SPR" ||
@@ -599,27 +726,55 @@ void check_marked_files(const Files& images) {
         const std::vector<Picture> pictures = read_pictures(path);
         for (std::size_t number = 0; number < pictures.size(); ++number) {
             const std::string& before = pictures[number].pixels;
-            std::string after = before;
-            clear_cutting_marks(reinterpret_cast<std::uint8_t*>(after.data()),
-                                pictures[number].size.width,
-                                pictures[number].size.height);
+            const std::string after = cleared(pictures[number]).pixels;
             for (std::size_t at = 0; at < before.size(); ++at) {
                 if (after[at] == before[at]) {
                     continue;
                 }
                 const int colour = static_cast<std::uint8_t>(before[at]);
-                check(after[at] == 0 &&
-                          (colour == 48 || colour == 144 || colour == 151),
-                      name + " loses only the frame's pixels");
-                found.insert(name.substr(0, 4) + " " + std::to_string(number));
-                ++cleared;
+                check(after[at] == 0 && (name[0] == 'A' || colour == 48 ||
+                                         colour == 144 || colour == 151),
+                      name + " loses only the marks");
+                ++found[name.substr(0, 4) + " " + std::to_string(number)];
             }
         }
     }
-    const std::set<std::string> marked{
-        "C011 9", "D011 3", "E004 8", "F011 9", "G011 7",
-        "G011 9", "I011 8", "I400 0", "J011 4", "L011 0"};
-    check(found == marked && cleared == 78, "the marks of ten pictures go");
+    const std::map<std::string, int> marked{
+        {"A002 13", 1}, {"A061 14", 1}, {"A061 18", 1}, {"A401 14", 3},
+        {"A411 18", 3}, {"A411 20", 3}, {"A500 2", 1},  {"C011 9", 1},
+        {"D011 3", 12}, {"E004 8", 6},  {"F011 9", 3},  {"G011 7", 12},
+        {"G011 9", 3},  {"I011 8", 2},  {"I400 0", 1},  {"J011 4", 19},
+        {"L011 0", 19}};
+    check_sheet_files(images, found);
+    check(found.size() == marked.size() + 86 &&
+              std::includes(found.begin(), found.end(), marked.begin(),
+                            marked.end()),
+          "the marks of 103 pictures go");
+
+    for (const auto& [name, picture] :
+         {std::pair{"A002.SPR", 13}, std::pair{"A061.SPR", 14},
+          std::pair{"A401.SPR", 14}, std::pair{"A411.SPR", 18},
+          std::pair{"A411.SPR", 20}}) {
+        const std::vector<Picture> head = read_pictures(images.at(name));
+        const int other_side = 13 + ((picture - 13) ^ 4);
+        check(is_mirrored(
+                  drawing_of(cleared(head[static_cast<std::size_t>(picture)])),
+                  drawing_of(
+                      cleared(head[static_cast<std::size_t>(other_side)])),
+                  false),
+              std::string(name) + " looks the same to both sides");
+    }
+    const std::vector<Picture> grendel = read_pictures(images.at("A500.SPR"));
+    const Picture open = drawing_of(cleared(grendel[2]));
+    const Picture shut = drawing_of(grendel[15]);
+    check(open.size.width == shut.size.width &&
+              open.size.height == shut.size.height &&
+              std::equal(open.pixels.begin(), open.pixels.end(),
+                         shut.pixels.begin(),
+                         [](char one, char other) {
+                             return (one != 0) == (other != 0);
+                         }),
+          "A500 has the same outline with the eyes open and shut");
 }
 
 } // namespace
@@ -630,7 +785,7 @@ int main(int argc, char** argv) {
     check_exchanged_hand();
     check_shifted_heads();
     check_wide_face();
-    check_cutting_marks();
+    check_stray_marks();
     if (argc > 1) {
         const Files images =
             files_in(std::filesystem::path(argv[1]) / "Images");
