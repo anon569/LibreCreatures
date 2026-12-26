@@ -210,9 +210,9 @@ PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
                                   static_cast<std::size_t>(image.height())}};
 }
 
-// What each picture of a body part's file gets out of other files by these rows
-// of original-bugs.md, in the colours of the files.  Such files have `count`
-// pictures.
+// What each picture of a body part's file gets out of other pictures by these
+// rows of original-bugs.md, in the colours of the files.  Such files have
+// `count` pictures.
 std::vector<std::vector<PatchPixel>> read_picture_patches(
     const std::vector<int>& rows, display::Gallery& pictures,
     std::uint32_t count, const display::SpriteFileSearchPaths& paths,
@@ -847,12 +847,14 @@ bool Skeleton::build_creature_sprite_gallery(
     display::DerivedGallery derived;
     std::vector<display::ImageEdge> edges(expected_frame_count);
 
-    // LibreCreatures deviations: some pictures get pixels out of another norn's
-    // file (part_pictures), heads for the holes in their eyes (row 123), a thigh
-    // for its outline (row 124) and a forearm for a patch in another colour (row
-    // 125).
-    const std::pair<int, bool> patch_switches[] = {
-        {123, LC_FIX(123)}, {124, LC_FIX(124)}, {125, LC_FIX(125)}};
+    // LibreCreatures deviations: some pictures get pixels out of other ones
+    // (part_pictures), heads for the holes in their eyes (row 123), a thigh for
+    // its outline (row 124), a forearm for a patch in another colour (row 125)
+    // and heads for what their lids show of the open eyes (row 126).
+    const std::pair<int, bool> patch_switches[] = {{123, LC_FIX(123)},
+                                                   {124, LC_FIX(124)},
+                                                   {125, LC_FIX(125)},
+                                                   {126, LC_FIX(126)}};
     std::vector<int> patch_rows;
     for (const auto& [row, fixed] : patch_switches) {
         if (fixed) {

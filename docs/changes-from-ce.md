@@ -169,6 +169,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   blue patch when she is seen from behind.  No other picture of the breed has
   this blue.  Its six pixels take the colours of the grown female's arm.  This
   is a choice, too.  (row 125)
+- When a norn blinks, sleeps or is dead, no pixels of the open eye are left on
+  its eyelids.  34 pictures of heads with the eyes shut had some, most of them
+  the Ron Norns'.  They take the lid's pixels out of another picture that shows
+  them or, where none does, the ones beside them.  (row 126)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
