@@ -4,8 +4,8 @@
 // (creatures/skeleton) and what is drawn again when the creature moves.  And
 // the pictures that get single pixels out of other ones: heads with holes in
 // the eyes, a thigh with gaps in its outline, a forearm with a patch in another
-// colour and heads with what is left of the open eyes on the lids (rows 123 to
-// 126).
+// colour, heads with what is left of the open eyes on the lids and one with the
+// face of a younger norn (rows 123 to 127).
 //
 //   c1_picture_edges_test [<game folder>]
 //
@@ -54,7 +54,7 @@ namespace {
 constexpr std::size_t kEyesShut = 13;
 
 // The rows of original-bugs.md that give a picture single pixels.
-const std::vector<int> kPatchRows{123, 124, 125, 126};
+const std::vector<int> kPatchRows{123, 124, 125, 126, 127};
 
 void check(bool ok, const std::string& what) {
     if (!ok) {
@@ -477,6 +477,16 @@ void check_missing_edge() {
           "a picture that is not cut off");
 }
 
+// The number that stands for a sprite file of this name, without its ending.
+display::SpriteFileId file_id(const std::string& name) {
+    display::SpriteFileId id = 0;
+    for (std::size_t index = 0; index < 4; ++index) {
+        id |= static_cast<display::SpriteFileId>(name.at(index))
+              << (8 * index);
+    }
+    return id;
+}
+
 // A drawing with the pixels that it gets.
 Drawing with_patch(Drawing drawing, const std::vector<PatchPixel>& patch) {
     for (const PatchPixel& pixel : patch) {
@@ -553,10 +563,10 @@ void check_picture_patch() {
               picture_patch(patched, nullptr, 3, 2, eyes.pixels.data(), 5, 3)
                   .empty(),
           "another picture than it should be fills nothing");
-    check(find_patched_pictures(kPatchRows, nullptr, 5, 3).empty() &&
-              find_patched_pictures(kPatchRows, eyes.pixels.data(), 0, 0)
+    check(find_patched_pictures(kPatchRows, 0, nullptr, 5, 3).empty() &&
+              find_patched_pictures(kPatchRows, 0, eyes.pixels.data(), 0, 0)
                   .empty() &&
-              find_patched_pictures(kPatchRows, eyes.pixels.data(), 5, 3)
+              find_patched_pictures(kPatchRows, 0, eyes.pixels.data(), 5, 3)
                   .empty(),
           "a picture without holes");
 }
@@ -1149,7 +1159,7 @@ void check_shut_eyes() {
                                    : santa}},
                {{"A022.SPR", {{16, horse}}}}, "a Santa Norn's lid");
     const auto entries = [&santa](const std::vector<int>& rows) {
-        return find_patched_pictures(rows, santa.pixels.data(), santa.width,
+        return find_patched_pictures(rows, 0, santa.pixels.data(), santa.width,
                                      santa.height)
             .size();
     };
@@ -1164,6 +1174,37 @@ void check_shut_eyes() {
     }
     check_head({GenomeSex::male, GenomeLifeStage::stage_two, 2}, {{16, horse}},
                {{16, lid}}, {}, "a Horse Norn's lid");
+}
+
+// Row 127: the senile female Ron Norn's angry face with the eyes shut is the
+// child's, A466.spr 25 and A416.spr 25.  Only hers changes.
+void check_angry_face() {
+    const Drawing shut = made_up(36, 21, 75, {3, 19, 240, 192, 130});
+    const Drawing open = made_up(36, 21, 76, {1, 56, 50, 151, 245});
+    const Pictures both{{12, open}, {25, shut}};
+    // It gets 159 pixels, the first and the last run of them in these places.
+    Drawing aged = shut;
+    if (LC_FIX(127)) {
+        for (const PatchedPicture* const patched :
+             find_patched_pictures({127}, file_id("A466"), shut.pixels.data(),
+                                   shut.width, shut.height)) {
+            aged = with_patch(
+                aged, picture_patch(*patched, shut.pixels.data(), shut.width,
+                                    shut.height, open.pixels.data(),
+                                    open.width, open.height));
+        }
+        check(std::count(aged.pixels.begin(), aged.pixels.end(), 76) == 159 &&
+                  aged.pixels.at(36) == 76 && aged.pixels.at(19 * 36 + 8) == 76,
+              "159 pixels of her own face");
+    }
+    const Kind child{GenomeSex::female, GenomeLifeStage::stage_one, 6};
+    const Kind senile{GenomeSex::female, GenomeLifeStage::stage_six, 6};
+    check_head(senile, both, {{25, aged}}, {{child.head_file(), both}},
+               "the senile norn's angry face");
+    check_head(child, both, {}, {{senile.head_file(), both}},
+               "the child's angry face");
+    check_head(senile, {{25, shut}}, {}, {{child.head_file(), both}},
+               "without her own face with the eyes open");
 }
 
 world::WorldRect area_of(const BodyPart& part, bool with_edge) {
@@ -1655,6 +1696,21 @@ std::size_t shipped_open_eye_pixels(const Drawing& shut, const Drawing& open,
     return in_both;
 }
 
+// The senile female Ron Norn's angry face with the eyes shut: the child's
+// eyelids, where the child's two pictures differ, and all the rest her own.
+void check_shipped_angry_face(const Files& files, const Drawing& aged) {
+    const Drawing& child_open = files.at("A416").at(12);
+    const Drawing& child_shut = files.at("A416").at(25);
+    const Drawing& own_open = files.at("A466").at(12);
+    check(files.at("A466").at(25).pixels == child_shut.pixels,
+          "her picture is the child's");
+    for (std::size_t at = 0; at < aged.pixels.size(); ++at) {
+        const bool lid = child_shut.pixels.at(at) != child_open.pixels.at(at);
+        check(aged.pixels.at(at) == (lid ? child_shut : own_open).pixels.at(at),
+              "the child's eyelids on her own face");
+    }
+}
+
 // Which of them get single pixels out of another one.
 void check_shipped_patches(const Files& files) {
     // The pixels by row, file and picture.
@@ -1668,8 +1724,8 @@ void check_shipped_patches(const Files& files) {
             const Drawing& before = drawings[number];
             std::map<int, Drawing> by_row;
             for (const PatchedPicture* const patched : find_patched_pictures(
-                     kPatchRows, before.pixels.data(), before.width,
-                     before.height)) {
+                     kPatchRows, file_id(name), before.pixels.data(),
+                     before.width, before.height)) {
                 const std::string file =
                     upper_case(display::sprite_file_name(patched->file));
                 const Drawing& source =
@@ -1687,13 +1743,16 @@ void check_shipped_patches(const Files& files) {
                 } else if (patched->row == 126) {
                     open_eye += shipped_open_eye_pixels(
                         before, drawings.at(number - kEyesShut), patch);
-                } else {
+                } else if (patched->row < 125) {
                     check_shipped_filling(files, name, number, source, patch);
                 }
             }
             for (const auto& [row, drawing] : by_row) {
                 std::uint32_t& hash = hashes[row];
                 hash = (hash ^ hash_of(drawing)) * 0x01000193;
+            }
+            if (name == "A466" && number == 25) {
+                check_shipped_angry_face(files, by_row.at(127));
             }
         }
     }
@@ -1720,15 +1779,17 @@ void check_shipped_patches(const Files& files) {
                           {"A426", {{16, 3}, {20, 3}}},
                           {"A466",
                            {{14, 20}, {15, 17}, {16, 12}, {18, 20}, {19, 17},
-                            {20, 12}}}}}},
-          "ten heads get 130 pixels, a thigh nine, a forearm six and 34 lids "
-          "195");
+                            {20, 12}}}}},
+                        {127, {{"A466", {{25, 159}}}}}},
+          "ten heads get 130 pixels, a thigh nine, a forearm six, 34 lids 195 "
+          "and a face 159");
     // The others are at the upper edge of six lids of Ron Norns that look up.
     check(open_eye == 183, "183 pixels on the lids are the open eye's");
     check(hashes == decltype(hashes){{123, 0xb427fbdf},
                                      {124, 0x39cd1474},
                                      {125, 0x6a982358},
-                                     {126, 0xe6ef247c}},
+                                     {126, 0xe6ef247c},
+                                     {127, 0xc5eab519}},
           "each picture gets just the pixels that it should");
     for (const auto& [row, of_row] : counts) {
         std::size_t pictures = 0;
@@ -1755,6 +1816,7 @@ int main(int argc, char** argv) {
     check_other_limbs();
     check_patched_pictures();
     check_shut_eyes();
+    check_angry_face();
     check_drawn_area();
     check_whole_creature();
     check_walk();

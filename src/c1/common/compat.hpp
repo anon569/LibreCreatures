@@ -167,6 +167,9 @@
 #ifndef LC_FIX_126
 #define LC_FIX_126 LC_FIX_DEFAULT  // open-eye pixels on Norns' closed eyelids removed
 #endif
+#ifndef LC_FIX_127
+#define LC_FIX_127 LC_FIX_DEFAULT  // a senile Ron Norn female's angry closed-eye face aged
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
