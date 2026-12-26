@@ -161,6 +161,9 @@
 #ifndef LC_FIX_124
 #define LC_FIX_124 LC_FIX_DEFAULT  // a gap beside a Purple Mountain Norn's hand closed
 #endif
+#ifndef LC_FIX_125
+#define LC_FIX_125 LC_FIX_DEFAULT  // a bright blue patch on a Forest Norn's arm toned down
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

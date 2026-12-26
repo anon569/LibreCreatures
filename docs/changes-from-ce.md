@@ -165,6 +165,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   and with the joints of row 116 the background showed between it and the hand.
   It gets nine pixels of the male's outline.  Nothing proves that they were
   lost, so this is a choice.  (row 124)
+- The left forearm of the child and the senile female Forest Norn has no bright
+  blue patch when she is seen from behind.  No other picture of the breed has
+  this blue.  Its six pixels take the colours of the grown female's arm.  This
+  is a choice, too.  (row 125)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

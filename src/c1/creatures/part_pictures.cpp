@@ -379,6 +379,10 @@ constexpr PatchedPicture kPatchedPictures[] = {
     {124, 0x344df8fe, 0xe27bf7f9, sprite_file("F024"), 9, -1, -1,
      {{13, 8, 1}, {13, 9, 1}, {13, 15, 1}, {13, 16, 1}, {13, 17, 1},
       {12, 19, 1}, {12, 20, 1}, {12, 21, 1}, {12, 22, 1}}},
+    // J415.spr 9 and J465.spr 9
+    {125, 0xb31de09c, 0x95aefc45, sprite_file("J425"), 9, 0, 0, {{3, 1, 2}}},
+    {125, 0xb31de09c, 0x95aefc45, sprite_file("J425"), 9, 1, 0,
+     {{3, 2, 2}, {3, 3, 2}}},
 };
 
 // The two greens that the pictures of row 123 lack.

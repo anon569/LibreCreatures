@@ -3,7 +3,8 @@
 // where it comes from (creatures/part_pictures), how a creature gets it
 // (creatures/skeleton) and what is drawn again when the creature moves.  And
 // the pictures that get single pixels out of another norn's file: heads with
-// holes in the eyes and a thigh with gaps in its outline (rows 123 and 124).
+// holes in the eyes, a thigh with gaps in its outline and a forearm with a
+// patch in another colour (rows 123 to 125).
 //
 //   c1_picture_edges_test [<game folder>]
 //
@@ -49,7 +50,7 @@ using Pixels = std::vector<std::uint8_t>;
 namespace {
 
 // The rows of original-bugs.md that give a picture single pixels.
-const std::vector<int> kPatchRows{123, 124};
+const std::vector<int> kPatchRows{123, 124, 125};
 
 void check(bool ok, const std::string& what) {
     if (!ok) {
@@ -628,6 +629,34 @@ const Drawing kHeadWithoutHoles{12, 7, {
     0, 99, 99, 99, 91, 96, 81, 97, 98, 91, 0, 0,
     0, 0, 1, 135, 141, 77, 243, 91, 91, 91, 0, 0}};
 
+// A forearm with a patch in one colour and a longer one with other colours
+// there, with the hashes of J415.spr 9 and J425.spr 9.
+const Drawing kForearmWithPatch{6, 5, {
+    120, 120, 120, 120, 120, 120,
+    120, 120, 120, 121, 121, 120,
+    120, 120, 120, 121, 121, 120,
+    120, 120, 120, 121, 121, 120,
+    120, 1, 14, 149, 219, 129}};
+const Drawing kForearmWithoutPatch{6, 5, {
+    120, 120, 120, 120, 120, 120,
+    120, 120, 120, 122, 123, 120,
+    120, 120, 120, 124, 125, 120,
+    120, 120, 120, 126, 127, 120,
+    120, 1, 14, 149, 219, 129}};
+const Drawing kLongForearm{7, 12, {
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 122, 123, 128, 128,
+    128, 128, 128, 128, 124, 125, 128,
+    128, 128, 128, 128, 126, 127, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 128, 128, 128, 128, 128,
+    128, 128, 1, 168, 158, 218, 107}};
+
 // The edges of a creature's pictures by part and number.
 using Edges = std::map<std::pair<std::size_t, std::size_t>,
                        std::pair<Side, Pixels>>;
@@ -636,6 +665,7 @@ constexpr std::uint32_t kMoniker = 0x41414131;  // 1AAA
 constexpr std::size_t kPartCount = 12;          // no tail
 constexpr std::size_t kLeftThigh = 2;
 constexpr std::size_t kRightThigh = 5;
+constexpr std::size_t kLeftForearm = 9;
 
 std::string part_file(std::size_t part) {
     return "IMAGES\\" + std::string(1, static_cast<char>('A' + part)) +
@@ -962,7 +992,9 @@ void check_patched_pictures() {
     for (const Patched& patched :
          {Patched{LC_FIX(123), 0, "A022.SPR", 0, kHeadWithHoles, kFilledHead,
                   kHeadWithoutHoles},
-          thigh_with_gaps()}) {
+          thigh_with_gaps(),
+          Patched{LC_FIX(125), kLeftForearm, "J425.SPR", 9, kForearmWithPatch,
+                  kForearmWithoutPatch, kLongForearm}}) {
         const auto is_patched = [&patched](
                                     const std::vector<Drawing>& game_file,
                                     const std::vector<Drawing>& world_file,
@@ -1469,6 +1501,28 @@ void check_shipped_filling(const Files& files, const std::string& name,
     }
 }
 
+// The patch on the forearm of the child and the senile Forest female: six
+// pixels in one colour, which no other picture of the breed has.
+void check_shipped_forearm(const Files& files, const Drawing& forearm,
+                           const std::vector<PatchPixel>& patch) {
+    const std::uint8_t blue = forearm.pixels.at(patch.at(0).at);
+    for (const PatchPixel& pixel : patch) {
+        check(forearm.pixels.at(pixel.at) == blue && pixel.colour != blue,
+              "the patch has one colour and loses it");
+    }
+    std::size_t in_breed = 0;
+    for (const auto& [name, drawings] : files) {
+        for (const Drawing& drawing : drawings) {
+            if (name[3] == '5') {
+                in_breed += static_cast<std::size_t>(
+                    std::count(drawing.pixels.begin(), drawing.pixels.end(),
+                               blue));
+            }
+        }
+    }
+    check(in_breed == 2 * 6, "the breed has this colour there only");
+}
+
 // Which of them get single pixels out of another one.
 void check_shipped_patches(const Files& files) {
     // The pixels by row, file and picture.
@@ -1489,7 +1543,11 @@ void check_shipped_patches(const Files& files) {
                     before.height, source.pixels.data(), source.width,
                     source.height);
                 counts[patched->row][name][number] += patch.size();
-                check_shipped_filling(files, name, number, source, patch);
+                if (patched->row == 125) {
+                    check_shipped_forearm(files, before, patch);
+                } else {
+                    check_shipped_filling(files, name, number, source, patch);
+                }
             }
         }
     }
@@ -1498,8 +1556,9 @@ void check_shipped_patches(const Files& files) {
                          {{"A003",
                            {{0, 13}, {1, 18}, {2, 16}, {3, 17}, {4, 13},
                             {5, 18}, {6, 16}, {7, 17}, {16, 1}, {20, 1}}}}},
-                        {124, {{"F424", {{9, 9}}}}}},
-          "ten heads get 130 pixels and a thigh gets nine");
+                        {124, {{"F424", {{9, 9}}}}},
+                        {125, {{"J415", {{9, 6}}}, {"J465", {{9, 6}}}}}},
+          "ten heads get 130 pixels, a thigh nine and a forearm six");
     for (const auto& [row, of_row] : counts) {
         std::size_t pictures = 0;
         std::size_t pixels = 0;
