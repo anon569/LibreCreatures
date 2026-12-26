@@ -113,6 +113,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {125, "a bright blue patch on a Forest Norn's arm toned down", "Creatures", FixTier::default_on},
     {126, "open-eye pixels on Norns' closed eyelids removed", "Creatures", FixTier::default_on},
     {127, "a senile Ron Norn female's angry closed-eye face aged", "Creatures", FixTier::default_on},
+    {128, "green pixels in a Ron Norn female's blue eyes removed", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

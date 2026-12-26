@@ -475,6 +475,24 @@ constexpr PatchedPicture kPatchedPictures[] = {
     {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
      {{9, 15, 1}, {17, 15, 2}, {27, 15, 1}, {29, 16, 1},
       {8, 19, 1}}, kAgedHead},
+    // A406.spr 10
+    {128, 0xa354f353, 0x67d0fe7b, sprite_file("A426"), 10, 6, 5, {{15, 12, 1}}},
+    // A416.spr 10
+    {128, 0xab9f8b31, 0xab9f8b31, sprite_file("A416"), 10, -1, 0,
+     {{18, 14, 1}}},
+    {128, 0xab9f8b31, 0xab9f8b31, sprite_file("A416"), 10, 1, 0, {{22, 17, 1}}},
+    // A426.spr 1, 3, 5, 7 and 10.  A416.spr 1 and 5 are transparent there.
+    {128, 0xf8eb7430, 0x545cc64c, sprite_file("A416"), 1, -5, -3,
+     {{36, 19, 1}}},
+    {128, 0xa01c6cba, 0xa01c6cba, sprite_file("A426"), 3, 0, 1, {{35, 7, 1}}},
+    {128, 0xdd386268, 0xcbcb8339, sprite_file("A416"), 5, -3, -3,
+     {{12, 19, 1}}},
+    {128, 0x5a6b738e, 0x5a6b738e, sprite_file("A426"), 7, 0, 1, {{23, 7, 1}}},
+    {128, 0x67d0fe7b, 0x67d0fe7b, sprite_file("A426"), 10, -1, 0,
+     {{22, 17, 1}}},
+    {128, 0x67d0fe7b, 0x67d0fe7b, sprite_file("A426"), 10, 1, 0, {{27, 21, 1}}},
+    // A466.spr 10
+    {128, 0x3d0e7ec3, 0x3d0e7ec3, kAgedHead, 10, 1, 0, {{22, 17, 1}}},
 };
 
 // The two greens that the pictures of row 123 lack.
