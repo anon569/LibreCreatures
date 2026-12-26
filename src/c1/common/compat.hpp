@@ -152,6 +152,27 @@
 #ifndef LC_FIX_121
 #define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
 #endif
+#ifndef LC_FIX_122
+#define LC_FIX_122 LC_FIX_DEFAULT  // cut-off edges of some creatures' pictures put back
+#endif
+#ifndef LC_FIX_123
+#define LC_FIX_123 LC_FIX_DEFAULT  // holes in a Santa Norn's eyes filled in
+#endif
+#ifndef LC_FIX_124
+#define LC_FIX_124 LC_FIX_DEFAULT  // a gap beside a Purple Mountain Norn's hand closed
+#endif
+#ifndef LC_FIX_125
+#define LC_FIX_125 LC_FIX_DEFAULT  // a bright blue patch on a Forest Norn's arm toned down
+#endif
+#ifndef LC_FIX_126
+#define LC_FIX_126 LC_FIX_DEFAULT  // open-eye pixels on Norns' closed eyelids removed
+#endif
+#ifndef LC_FIX_127
+#define LC_FIX_127 LC_FIX_DEFAULT  // a senile Ron Norn female's angry closed-eye face aged
+#endif
+#ifndef LC_FIX_128
+#define LC_FIX_128 LC_FIX_DEFAULT  // green pixels in a Ron Norn female's blue eyes removed
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
@@ -323,6 +344,10 @@
 #endif
 
 namespace creatures1::common {
+
+// Rows run from 1 to kRowLimit - 1.  A fix with a higher number could not be
+// switched off.
+constexpr int kRowLimit = 256;
 
 // Runtime build: whether `row` runs its fix. The other builds never call
 // this; LC_FIX(row) is LC_FIX_##row's compile-time value there instead.
