@@ -820,40 +820,6 @@ bool Skeleton::build_creature_sprite_gallery(
     return true;
 }
 
-void Skeleton::describe_body_tiers(
-    Genome& genome, const SkeletonSpriteBuildServices& services) const {
-    if (services.image_tiers == nullptr || genome_source_filename == 0) {
-        return;
-    }
-    // The same sources build_creature_sprite_gallery reads, from the same
-    // genes, without touching this skeleton's state.
-    const std::uint8_t genus = genus_selector_of(read_last_genus_gene(genome));
-    const BodyAppearanceSelection appearance =
-        read_body_appearance_genes(genome);
-    const std::size_t part_count =
-        appearance.tail_variant_count == 0 ? 12 : 14;
-    display::DerivedGallery derived;
-    std::uint32_t first_image = 0;
-    for (std::size_t part_number = 0; part_number < part_count;
-         ++part_number) {
-        const SpriteSourceResolution source = resolve_sprite_source(
-            static_cast<BodyPartIndex>(part_number), genus, genome.sex(),
-            genome.life_stage(), appearance.variant_by_part[part_number],
-            genome_source_filename, services.body_resources);
-        if (source.resource.stem == 0) {
-            return;
-        }
-        derived.parts.push_back({source.resource.stem, source.directory,
-                                 first_image,
-                                 kBodyPartSpriteFrameCounts[part_number]});
-        first_image += kBodyPartSpriteFrameCounts[part_number];
-    }
-    derived.colour =
-        creature_colour_transform(read_creature_palette_controls(genome));
-    services.image_tiers->set_derived_gallery(genome_source_filename,
-                                              std::move(derived));
-}
-
 bool Skeleton::load_genome(
     Genome& genome, const SkeletonSpriteBuildServices& services,
     SkeletonRenderPlaneHost& render_plane_host,
@@ -1097,20 +1063,13 @@ bool Skeleton::motion_target_is_within_reach() const {
     return target_bounds.max_y >= sprite_bounds.min_y - reach_above_sprite;
 }
 
-bool Skeleton::body_sprites_are_stale(std::string_view image_directory,
-                                      BodySpriteFileHost& file_host) const {
+bool Skeleton::body_sprites_are_rebuilt_at_load(
+    std::string_view image_directory, BodySpriteFileHost& file_host) const {
     if (this->gallery() == nullptr || this->gallery()->image_count == 0) {
         return false;
     }
-    const std::string path = file_host.body_sprite_path(
-        image_directory, genome_source_filename);
-    std::uint16_t image_count = 0;
-    std::uint32_t first_frame_offset = 0;
-    std::uint16_t first_frame_width = 0;
-    std::uint16_t first_frame_height = 0;
-    if (!file_host.read_sprite_header(path, image_count, first_frame_offset,
-                                      first_frame_width,
-                                      first_frame_height)) {
+    if (!file_host.sprite_file_opens(file_host.body_sprite_path(
+            image_directory, genome_source_filename))) {
         // Deliberate deviation.  Native reaches its landing pad with the
         // rebuild flag still clear when the file will not open, which leaves
         // a creature whose generated .spr was deleted with no body sprites at
@@ -1119,44 +1078,16 @@ bool Skeleton::body_sprites_are_stale(std::string_view image_directory,
         // it here instead.  (original-bugs.md row 16)
         return LC_FIX(16);
     }
-    (void)first_frame_offset;
-
-    // The native compares the frame count, then the first frame's width and
-    // height against the gallery's first image, and rebuilds if any differ.
-    if (image_count != this->gallery()->image_count) {
-        return true;
-    }
-    if (this->gallery()->images == nullptr) {
-        return false;
-    }
-    const display::Image& first_image = this->gallery()->images[0];
-    if (static_cast<int>(first_frame_width) != first_image.width() ||
-        static_cast<int>(first_frame_height) != first_image.height()) {
-        return true;
-    }
-    // LibreCreatures deviation (row 88): a body file written before the
-    // angry head frames were repaired (build_creature_sprite_gallery) still
-    // has their opaque black background, now in whatever dark index the
-    // pigment remap gave it.  Rebuilding it from the genome repairs them.
-    if (LC_FIX(88)) {
-        const std::size_t head = body_part_number(BodyPartIndex::head);
-        for (const std::uint16_t frame : {std::uint16_t{12}, std::uint16_t{25}}) {
-            const std::uint16_t index = static_cast<std::uint16_t>(
-                body_part_image_index_base[head] + frame);
-            std::uint16_t width = 0;
-            std::uint16_t height = 0;
-            std::vector<std::uint8_t> pixels;
-            if (index < image_count &&
-                file_host.read_sprite_frame(path, index, width, height,
-                                            pixels) &&
-                pixels.size() == std::size_t{width} * height &&
-                display::has_opaque_background(pixels.data(), width,
-                                               height)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    // ValidateBodySprites @00408080 means to rebuild only a file that differs
+    // from the gallery in its number of frames or in the first frame's size.
+    // But it reads that width and height (two bytes each) into dwords it
+    // never clears (EBP-0x20, EBP-0x24) and compares the dwords.  On this
+    // path their upper halves hold palette colours that
+    // InitializeGamePalette @00430b10 left on the stack, so the sizes always
+    // differ and every file is rebuilt.  The game depends on it: the file is
+    // written again at every life stage, the world only when it is saved, and
+    // the files of two life stages can agree in all that is compared.
+    return true;
 }
 
 bool Skeleton::references_object(objects::Object* object) const {
