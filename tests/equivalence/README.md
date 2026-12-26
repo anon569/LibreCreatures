@@ -598,6 +598,19 @@ cases, 320,000 operations, 22,459 steps.
   only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
   in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
+Run of 2026-12-26 (rows 131 to 133 added; another creature as the motion
+link, pose tables that name only east and west, the shipped pose 6):
+20,000 cases, 320,000 operations, 25,115 steps, 811 poses facing a link at
+the creature's own place, 2,510 keeping a front or back view that no pose
+of the creature names, 550 readings of the shipped pose 6.
+- LC native: 0 differing cases.
+- LC as shipped: 11,235 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109 and 131 to 133 fixed.
+- A build with only row 131 fixed differs in 364 cases and one with only
+  row 132 in 2,345, each first in AdvancePoseAnimation. One with only row
+  133 differs in 414 cases, each at its first reading of the shipped
+  pose 6 (361 selections for the motion, 53 by the table index).
+
 ## Message maps: what each window handles
 
     tests/equivalence/message_maps.py <CE 10.3 Creatures.exe> [<repository root>]
