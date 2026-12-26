@@ -478,6 +478,50 @@ void check_missing_edge() {
           "a picture that is not cut off");
 }
 
+void check_edge_pieces() {
+    const auto add = [](ImageEdge& edge, const EdgePiece& piece, int height,
+                        const Drawing& source) {
+        return add_edge_piece(edge, piece, height, source.pixels.data(),
+                              source.width, source.height);
+    };
+    // The column of a picture that is five pixels high, out of two others.
+    const Drawing first{3, 4, {0, 1, 1, 8, 1, 1, 9, 1, 1, 1, 1, 1}};
+    const Drawing second{2, 2, {1, 7, 1, 6}};
+    const EdgePiece upper{0, hash_of(first), 0, 0, {{1, 0, 1, 2}}};
+    const EdgePiece lower{
+        0, hash_of(second), 0, 0, {{4, 1, 0, 1}, {0, 1, 1, 1}}};
+    ImageEdge edge;
+    check(add(edge, upper, 5, first) &&
+              edge == ImageEdge{Side::left, {0, 8, 9, 0, 0}},
+          "a piece of the column");
+    check(add(edge, lower, 5, second) &&
+              edge == ImageEdge{Side::left, {6, 8, 9, 0, 7}},
+          "and the next one");
+
+    // Another picture than it should be, or one of another size.
+    ImageEdge none;
+    Drawing other = first;
+    other.pixels[1] = 2;
+    check(!add(none, upper, 5, other) &&
+              !add(none, upper, 5, {4, 3, first.pixels}) &&
+              !add_edge_piece(none, upper, 5, nullptr, 3, 4) &&
+              !add_edge_piece(none, upper, 5, first.pixels.data(), 0, 0) &&
+              !add(none, upper, 0, first),
+          "a changed picture has no piece");
+    // A run that ends below the picture or beside the other one.
+    check(add(none, upper, 3, first) && !add(none, upper, 2, first),
+          "a piece reaches no further than the picture");
+    for (const EdgeRun& run :
+         {EdgeRun{0, 0, 3, 2}, EdgeRun{0, 3, 0, 1}, EdgeRun{0, 0, 4, 1}}) {
+        check(!add(none, {0, hash_of(first), 0, 0, {run}}, 5, first),
+              "nor than the other one");
+    }
+    check(find_edge_pieces(nullptr, 3, 4).empty() &&
+              find_edge_pieces(first.pixels.data(), 0, 0).empty() &&
+              find_edge_pieces(first.pixels.data(), 3, 4).empty(),
+          "a picture that needs none");
+}
+
 // The number that stands for a sprite file of this name, without its ending.
 display::SpriteFileId file_id(const std::string& name) {
     display::SpriteFileId id = 0;
@@ -680,6 +724,7 @@ constexpr std::uint32_t kMoniker = 0x41414131;  // 1AAA
 constexpr std::size_t kPartCount = 12;          // no tail
 constexpr std::size_t kLeftThigh = 2;
 constexpr std::size_t kRightThigh = 5;
+constexpr std::size_t kRightFoot = 7;
 constexpr std::size_t kLeftForearm = 9;
 
 std::string part_file(std::size_t part) {
@@ -983,6 +1028,83 @@ void check_other_limbs() {
     }
 }
 
+// A picture in one colour but for the last five pixels, which give it the hash
+// of a shipped one.
+Drawing made_up(int width, int height, std::uint8_t colour,
+                const std::array<std::uint8_t, 5>& last) {
+    Pixels pixels(static_cast<std::size_t>(width * height), colour);
+    std::copy(last.begin(), last.end(), pixels.end() - 5);
+    return {width, height, pixels};
+}
+
+// A run of pixels in a line of a picture, in these colours.
+Drawing with_run(Drawing drawing, int x, int y, const Pixels& colours) {
+    std::copy(colours.begin(), colours.end(),
+              drawing.pixels.begin() + y * drawing.width + x);
+    return drawing;
+}
+
+// The column that a foot lacks is put together from those of two other norns,
+// in the world's folder or else in the game's.  They have the hashes of
+// H425.spr 9, H405.spr 9 and H415.spr 9.
+void check_joined_edge() {
+    const Drawing foot = made_up(6, 7, 85, {163, 45, 1, 75, 144});
+    const Drawing upper =
+        with_run(made_up(7, 8, 83, {4, 106, 2, 193, 146}), 0, 2, {21});
+    const Drawing lower = with_run(
+        with_run(made_up(8, 7, 84, {213, 58, 2, 101, 55}), 0, 4, {22}), 0, 5,
+        {23});
+    const auto file = [](const Drawing& drawing) {
+        std::vector<Drawing> pictures(kAttachmentViewCount, Drawing{1, 1, {5}});
+        pictures[9] = drawing;
+        return sprite_file(pictures);
+    };
+    const auto is_joined = [&foot](
+                               const std::map<std::string, std::string>& files,
+                               const Drawing& cut) {
+        Norn norn;
+        const Edges others = [&norn] {
+            norn.grow();
+            return norn.edges();
+        }();
+        norn.store.disk.files.insert(files.begin(), files.end());
+        norn.parts[kRightFoot][9] = cut;
+        norn.grow();
+        check(norn.wrote(norn.parts) && norn.store.runtime.gallery_count() == 1,
+              "the norn is built as ever");
+        Edges with_foot = others;
+        with_foot[{kRightFoot, 9}] = {
+            Side::left, norn.coloured({0, 0, 0, 21, 22, 23, 0})};
+        const Edges edges = norn.edges();
+        check(edges == others || edges == with_foot, "all of it or nothing");
+        return edges == with_foot;
+    };
+    const bool fixed = LC_FIX(122);
+    Drawing changed = upper;
+    changed.pixels[0] = 1;
+    const std::string upper_file = "IMAGES\\H405.SPR";
+    const std::string lower_file = "IMAGES\\H415.SPR";
+    const std::map<std::string, std::string> both{{upper_file, file(upper)},
+                                                  {lower_file, file(lower)}};
+    check(is_joined(both, foot) == fixed, "the foot gets its column");
+    check(is_joined({{upper_file, file(changed)},
+                     {"OWN\\H405.SPR", file(upper)},
+                     {lower_file, file(lower)}},
+                    foot) == fixed,
+          "the world's file counts");
+    check(!is_joined({{upper_file, file(changed)}, {lower_file, file(lower)}},
+                     foot),
+          "a changed picture gives nothing");
+    check(!is_joined({{upper_file, file(upper)}}, foot) &&
+              !is_joined({{upper_file, file(upper)},
+                          {lower_file, sprite_file({lower})}},
+                         foot),
+          "nor does a file that is not there or has too few");
+    Drawing other_foot = foot;
+    other_foot.pixels[0] = 1;
+    check(!is_joined(both, other_foot), "a changed foot is left alone");
+}
+
 // A picture that gets pixels out of one in another file.
 struct Patched {
     bool fixed;  // its row is on
@@ -993,15 +1115,6 @@ struct Patched {
     Drawing after;
     Drawing source;
 };
-
-// A picture in one colour but for the last five pixels, which give it the hash
-// of a shipped one.
-Drawing made_up(int width, int height, std::uint8_t colour,
-                const std::array<std::uint8_t, 5>& last) {
-    Pixels pixels(static_cast<std::size_t>(width * height), colour);
-    std::copy(last.begin(), last.end(), pixels.end() - 5);
-    return {width, height, pixels};
-}
 
 // The right thigh of a norn from behind with nine gaps in its outline.  The one
 // that they are closed from lies a pixel further up and to the left.  They have
@@ -1084,13 +1197,6 @@ void check_patched_pictures() {
         other.pixels[1] = 90;
         check(!is_patched(file, {}, other), "a changed picture is left alone");
     }
-}
-
-// A run of pixels in a line of a picture, in these colours.
-Drawing with_run(Drawing drawing, int x, int y, const Pixels& colours) {
-    std::copy(colours.begin(), colours.end(),
-              drawing.pixels.begin() + y * drawing.width + x);
-    return drawing;
 }
 
 // Some of a head's 26 pictures by their numbers.
@@ -1584,14 +1690,64 @@ Files read_files(const std::filesystem::path& folder) {
     return files;
 }
 
-// Which of the shipped pictures get an edge.  The picture that shows it lies
-// over the cut one where the two have the most pixels in common, and every
-// pixel of the edge goes on with the drawing.
+// A picture by its file and its place there.
+const Drawing& picture_of(const Files& files, display::SpriteFileId file,
+                          std::size_t number) {
+    return files.at(upper_case(display::sprite_file_name(file)).substr(0, 4))
+        .at(number);
+}
+
+// A drawing and the edge beside it in one.
+Drawing with_edge(const Drawing& drawing, const ImageEdge& edge) {
+    const bool below = edge.side == Side::bottom;
+    const int left = edge.side == Side::left ? 1 : 0;
+    Drawing both{drawing.width + (below ? 0 : 1),
+                 drawing.height + (below ? 1 : 0), {}};
+    for (int y = 0; y < both.height; ++y) {
+        for (int x = 0; x < both.width; ++x) {
+            const bool beside = below ? y == drawing.height
+                                      : x == (left == 1 ? 0 : drawing.width);
+            both.pixels.push_back(
+                beside ? edge.pixels.at(static_cast<std::size_t>(below ? x : y))
+                       : pixel_at(drawing, x - left, y));
+        }
+    }
+    return both;
+}
+
+// How many pixels an edge has.  Each of them goes on with the drawing.
+int edge_pixels(const Drawing& drawing, const ImageEdge& edge,
+                const std::string& what) {
+    int pixels = 0;
+    for (int along = 0; along < static_cast<int>(edge.pixels.size()); ++along) {
+        if (edge.pixels[static_cast<std::size_t>(along)] == 0) {
+            continue;
+        }
+        ++pixels;
+        bool goes_on = false;
+        for (int by = along - 1; by <= along + 1; ++by) {
+            goes_on = goes_on ||
+                      (edge.side == Side::left ? pixel_at(drawing, 0, by)
+                       : edge.side == Side::right
+                           ? pixel_at(drawing, drawing.width - 1, by)
+                           : pixel_at(drawing, by, drawing.height - 1)) != 0;
+        }
+        check(goes_on, what + "'s edge goes on with its drawing");
+    }
+    return pixels;
+}
+
+// Which of the shipped pictures get an edge.  Most have it from a picture that
+// shows all of it and that lies over the cut one where the two have the most
+// pixels in common.
 void check_shipped_pictures(const Files& files) {
     int pictures = 0;
     int pixels = 0;
     std::map<Side, int> sides;
-    std::set<const CutPicture*> used;
+    std::set<const CutPicture*> cuts;
+    std::set<const EdgePiece*> pieces;
+    // The pictures with their edges, as the hash of their hashes.
+    std::uint32_t hash = 0;
     for (const auto& [name, drawings] : files) {
         std::string other = name;
         if (name[0] >= 'C') {
@@ -1599,59 +1755,56 @@ void check_shipped_pictures(const Files& files) {
         }
         for (std::size_t number = 0; number < drawings.size(); ++number) {
             const Drawing& drawing = drawings[number];
-            const CutPicture* const cut = find_cut_picture(
-                drawing.pixels.data(), drawing.width, drawing.height);
-            if (cut == nullptr) {
-                continue;
-            }
             const std::string what = name + " picture " +
                                      std::to_string(number);
-            Drawing whole = files.at(other).at(cut->number);
-            check(find_cut_picture(whole.pixels.data(), whole.width,
-                                   whole.height) == nullptr,
-                  what + " has its edge from a whole one");
-            const ImageEdge edge =
-                missing_edge(*cut, drawing.width, drawing.height,
-                             whole.pixels.data(), whole.width, whole.height);
-            check(!edge.pixels.empty(), what + " gets an edge");
+            ImageEdge edge;
+            for (const EdgePiece* const piece : find_edge_pieces(
+                     drawing.pixels.data(), drawing.width, drawing.height)) {
+                const Drawing& source =
+                    picture_of(files, piece->file, piece->number);
+                check(add_edge_piece(edge, *piece, drawing.height,
+                                     source.pixels.data(), source.width,
+                                     source.height),
+                      what + " gets a piece of its edge");
+                pieces.insert(piece);
+            }
+            const CutPicture* const cut = find_cut_picture(
+                drawing.pixels.data(), drawing.width, drawing.height);
+            if (cut != nullptr) {
+                check(edge.pixels.empty(), what + " has one source only");
+                Drawing whole = files.at(other).at(cut->number);
+                check(find_cut_picture(whole.pixels.data(), whole.width,
+                                       whole.height) == nullptr,
+                      what + " has its edge from a whole one");
+                edge = missing_edge(*cut, drawing.width, drawing.height,
+                                    whole.pixels.data(), whole.width,
+                                    whole.height);
+                check(!edge.pixels.empty(), what + " gets an edge");
+                cuts.insert(cut);
+                if (cut->mirrored) {
+                    for (int y = 0; y < whole.height; ++y) {
+                        const auto row = whole.pixels.begin() + y * whole.width;
+                        std::reverse(row, row + whole.width);
+                    }
+                }
+                check(best_place(drawing, whole) ==
+                          std::pair<int, int>(cut->x, cut->y),
+                      what + " fits the whole one best where it lies");
+            }
+            if (edge.pixels.empty()) {
+                continue;
+            }
             ++pictures;
             ++sides[edge.side];
-            used.insert(cut);
-
-            for (int along = 0; along < static_cast<int>(edge.pixels.size());
-                 ++along) {
-                if (edge.pixels[static_cast<std::size_t>(along)] == 0) {
-                    continue;
-                }
-                ++pixels;
-                bool goes_on = false;
-                for (int by = along - 1; by <= along + 1; ++by) {
-                    goes_on = goes_on ||
-                              (edge.side == Side::left
-                                   ? pixel_at(drawing, 0, by)
-                               : edge.side == Side::right
-                                   ? pixel_at(drawing, drawing.width - 1, by)
-                                   : pixel_at(drawing, by,
-                                              drawing.height - 1)) != 0;
-                }
-                check(goes_on, what + "'s edge goes on with its drawing");
-            }
-
-            if (cut->mirrored) {
-                for (int y = 0; y < whole.height; ++y) {
-                    const auto row = whole.pixels.begin() + y * whole.width;
-                    std::reverse(row, row + whole.width);
-                }
-            }
-            check(best_place(drawing, whole) ==
-                      std::pair<int, int>(cut->x, cut->y),
-                  what + " fits the whole one best where it lies");
+            pixels += edge_pixels(drawing, edge, what);
+            hash = (hash ^ hash_of(with_edge(drawing, edge))) * 0x01000193;
         }
     }
-    check(pictures == 76 && used.size() == 69 && pixels == 435 &&
-              sides[Side::left] == 69 && sides[Side::right] == 2 &&
-              sides[Side::bottom] == 5,
-          "76 pictures get 435 pixels");
+    check(pictures == 113 && cuts.size() == 69 && pieces.size() == 49 &&
+              pixels == 723 && sides[Side::left] == 106 &&
+              sides[Side::right] == 2 && sides[Side::bottom] == 5,
+          "113 pictures get 723 pixels");
+    check(hash == 0xe44b9bf0, "each gets just those that it should");
     std::printf("shipped pictures: %d get an edge, %d pixels\n", pictures,
                 pixels);
 }
@@ -1776,10 +1929,8 @@ void check_shipped_patches(const Files& files) {
             for (const PatchedPicture* const patched : find_patched_pictures(
                      kPatchRows, file_id(name), before.pixels.data(),
                      before.width, before.height)) {
-                const std::string file =
-                    upper_case(display::sprite_file_name(patched->file));
                 const Drawing& source =
-                    files.at(file.substr(0, 4)).at(patched->number);
+                    picture_of(files, patched->file, patched->number);
                 const std::vector<PatchPixel> patch = picture_patch(
                     *patched, before.pixels.data(), before.width,
                     before.height, source.pixels.data(), source.width,
@@ -1871,9 +2022,11 @@ int main(int argc, char** argv) {
     check_picture_with_edge();
     check_kept_galleries();
     check_missing_edge();
+    check_edge_pieces();
     check_picture_patch();
     check_built_body();
     check_other_limbs();
+    check_joined_edge();
     check_patched_pictures();
     check_shut_eyes();
     check_angry_face();

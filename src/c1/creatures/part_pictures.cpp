@@ -362,6 +362,118 @@ constexpr display::SpriteFileId sprite_file(const char (&name)[5]) {
            static_cast<display::SpriteFileId>(name[3]) << 24;
 }
 
+// The pictures of row 122 whose column comes from several others.
+constexpr EdgePiece kEdgePieces[] = {
+    // C005.spr 1
+    {0x4c14dbea, 0x89154bf8, sprite_file("C025"), 1,
+     {{5, 0, 7, 2}, {7, 0, 10, 3}, {10, 0, 14, 1}}},
+    // C405.spr 7
+    {0x36b3948f, 0x749c1fd2, sprite_file("C425"), 7,
+     {{10, 0, 14, 2}, {12, 0, 17, 1}}},
+    // C415.spr 7
+    {0x2359c1bb, 0x5ec00038, sprite_file("C465"), 7, {{11, 0, 11, 5}}},
+    // C465.spr 8
+    {0x9f48f38e, 0xdc433f4b, sprite_file("C415"), 8, {{0, 0, 0, 19}}},
+    // D026.spr 8
+    {0x84528cfc, 0x7733830f, sprite_file("D016"), 8,
+     {{0, 0, 0, 2}, {10, 0, 8, 5}}},
+    // D405.spr 6
+    {0xce6c8aac, 0x1b8d12d2, sprite_file("D425"), 6,
+     {{0, 1, 0, 2}, {2, 1, 3, 2}, {4, 1, 6, 2}, {6, 1, 9, 3}, {9, 1, 13, 2},
+      {11, 1, 16, 3}, {14, 1, 20, 2}}},
+    // D405.spr 7
+    {0xb039eadf, 0xc7d90d02, sprite_file("D425"), 7,
+     {{10, 1, 14, 2}, {12, 1, 17, 1}}},
+    // E015.spr 8
+    {0xa3d60f01, 0x8d751d56, sprite_file("C015"), 6,
+     {{2, 3, 17, 1}, {3, 3, 17, 1}}},
+    {0xa3d60f01, 0xa3d60f01, sprite_file("E015"), 8, {{4, 1, 3, 1}}},
+    {0xa3d60f01, 0x2d712756, sprite_file("E025"), 8, {{5, 0, 6, 1}}},
+    // E065.spr 8
+    {0xd1e9aeb5, 0x8d751d56, sprite_file("C065"), 6,
+     {{2, 3, 17, 1}, {3, 3, 17, 1}}},
+    {0xd1e9aeb5, 0xd1e9aeb5, sprite_file("E065"), 8, {{4, 1, 3, 1}}},
+    {0xd1e9aeb5, 0x2d712756, sprite_file("E025"), 8, {{5, 0, 6, 1}}},
+    // E405.spr 8
+    {0xce934f99, 0x841970cb, sprite_file("E425"), 8,
+     {{2, 1, 3, 2}, {4, 1, 6, 1}}},
+    // E465.spr 8
+    {0x756b5618, 0x65d445c6, sprite_file("E415"), 8, {{2, 0, 2, 4}}},
+    // F005.spr 9
+    {0xbdc57221, 0xbda67654, sprite_file("F025"), 9,
+     {{0, 1, 1, 2}, {2, 1, 4, 2}, {4, 1, 7, 3}, {7, 1, 11, 2}, {9, 1, 14, 2},
+      {11, 1, 17, 3}, {14, 1, 21, 2}}},
+    {0xbdc57221, 0xbdc57221, sprite_file("F005"), 9, {{16, 1, 13, 1}}},
+    // F405.spr 7
+    {0x195cf57b, 0x195cf57b, sprite_file("F405"), 7, {{8, 0, 8, 1}}},
+    {0x195cf57b, 0x00abf155, sprite_file("F425"), 7,
+     {{9, 1, 13, 1}, {10, 1, 15, 2}, {12, 1, 18, 1}}},
+    // F465.spr 7
+    {0xa5063c1c, 0x940b27a6, sprite_file("F415"), 7, {{11, 0, 11, 4}}},
+    // G015.spr 9
+    {0x62f6e675, 0xf9de0c9c, sprite_file("G025"), 9, {{8, 0, 10, 6}}},
+    // G065.spr 9
+    {0x90c64d0d, 0xf9de0c9c, sprite_file("G025"), 9, {{8, 0, 10, 6}}},
+    // G465.spr 8
+    {0x98649c28, 0xfacddeba, sprite_file("G415"), 8, {{12, 0, 12, 2}}},
+    // H025.spr 8
+    {0xe1e74140, 0xeb0bc38f, sprite_file("H015"), 8, {{3, 0, 3, 3}}},
+    {0xe1e74140, 0x1325f8ce, sprite_file("H005"), 8, {{6, 0, 4, 1}}},
+    // H026.spr 8
+    {0xc8e107e0, 0x5c372c08, sprite_file("H016"), 8, {{4, 0, 3, 3}}},
+    // H425.spr 9
+    {0x52c08d3b, 0xd4c0a10e, sprite_file("H405"), 9, {{3, 0, 2, 1}}},
+    {0x52c08d3b, 0x9a20593e, sprite_file("H415"), 9, {{4, 0, 4, 2}}},
+    // I015.spr and I065.spr 8
+    {0x07ab3cd9, 0xef57e14d, sprite_file("I025"), 8,
+     {{0, 0, 0, 6}, {6, 0, 7, 2}}},
+    // I405.spr 5
+    {0xaeea814b, 0x8f394cb6, sprite_file("I425"), 5,
+     {{1, 1, 2, 2}, {3, 1, 5, 2}, {5, 1, 8, 3}, {8, 1, 12, 2}}},
+    // J015.spr and J065.spr 8
+    {0x91ff3d20, 0xc349ec69, sprite_file("J025"), 8, {{14, 0, 17, 2}}},
+    // J015.spr and J065.spr 9
+    {0x2b196444, 0xa668ec27, sprite_file("J025"), 9,
+     {{0, 0, 0, 6}, {6, 0, 7, 6}, {12, 0, 14, 6}}},
+    // J405.spr 6
+    {0x2fb5cfa9, 0x5018139a, sprite_file("J425"), 6,
+     {{1, 1, 2, 1}, {3, 1, 5, 2}, {5, 1, 8, 2}}},
+    {0x2fb5cfa9, 0x2fb5cfa9, sprite_file("J405"), 6, {{2, 0, 2, 1}}},
+    // J405.spr 8
+    {0x986119f8, 0xe59f194e, sprite_file("J425"), 8, {{12, 0, 17, 1}}},
+    // J405.spr 9
+    {0x42b5879f, 0x95aefc45, sprite_file("J425"), 9,
+     {{0, 1, 1, 2}, {4, 1, 6, 1}, {8, 1, 12, 2}, {10, 1, 15, 2}, {12, 1, 18, 2},
+      {14, 1, 21, 1}}},
+    {0x42b5879f, 0x7bba8614, sprite_file("C405"), 4,
+     {{2, 5, 0, 1}, {5, 5, 0, 1}}},
+    {0x42b5879f, 0x42b5879f, sprite_file("J405"), 9,
+     {{3, 0, 3, 1}, {6, 0, 5, 1}, {7, 0, 7, 1}}},
+    // J465.spr 8
+    {0x6a57ff23, 0x8cab639d, sprite_file("J415"), 8, {{14, 0, 14, 2}}},
+    // K465.spr 9
+    {0xde6f2833, 0xbae1839c, sprite_file("K415"), 9, {{0, 0, 0, 8}}},
+    // L005.spr 8
+    {0xed6424e3, 0xb9facf22, sprite_file("L015"), 8,
+     {{0, 0, 0, 2}, {2, 0, 3, 1}, {4, 0, 5, 3}, {7, 0, 9, 1}, {8, 0, 9, 1},
+      {9, 0, 11, 2}, {11, 0, 14, 2}}},
+    {0xed6424e3, 0xed6424e3, sprite_file("L005"), 8, {{3, 0, 3, 1}}},
+    {0xed6424e3, 0xa114ce64, sprite_file("L025"), 8, {{13, 2, 22, 1}}},
+    // L025.spr 8
+    {0xa114ce64, 0xb9facf22, sprite_file("L015"), 8,
+     {{0, 0, 0, 4}, {5, 0, 4, 6}, {11, 0, 9, 7}}},
+    {0xa114ce64, 0xa114ce64, sprite_file("L025"), 8,
+     {{4, 8, 15, 1}, {18, 2, 22, 1}}},
+    // L415.spr and L465.spr 8
+    {0x8cc8d0b3, 0x412d4dac, sprite_file("L425"), 8,
+     {{0, 0, 0, 1}, {5, 0, 6, 1}, {7, 0, 8, 1}, {9, 0, 10, 1}, {10, 0, 12, 6}}},
+    {0x8cc8d0b3, 0x8cc8d0b3, sprite_file("L415"), 8,
+     {{1, 0, 5, 1}, {2, 0, 0, 1}, {3, 6, 13, 1}, {4, 3, 2, 1}, {6, 0, 9, 1}}},
+    {0x8cc8d0b3, 0x987018e6, sprite_file("C415"), 0, {{8, 11, 0, 1}}},
+    // L415.spr 9
+    {0x203d3098, 0xff0f4a98, sprite_file("L465"), 9, {{14, 0, 14, 2}}},
+};
+
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
 constexpr display::SpriteFileId kAgedHead = sprite_file("A466");
 constexpr PatchedPicture kPatchedPictures[] = {
@@ -642,6 +754,34 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
         }
     }
     return edge;
+}
+
+std::vector<const EdgePiece*> find_edge_pieces(const std::uint8_t* pixels,
+                                               int width, int height) {
+    return find_picture(kEdgePieces, pixels, width, height);
+}
+
+bool add_edge_piece(display::ImageEdge& edge, const EdgePiece& piece,
+                    int height, const std::uint8_t* source, int source_width,
+                    int source_height) {
+    if (source == nullptr || height <= 0 || source_width <= 0 ||
+        source_height <= 0 ||
+        picture_hash(source, source_width, source_height) != piece.source) {
+        return false;
+    }
+    edge.side = display::ImageEdge::Side::left;
+    edge.pixels.resize(static_cast<std::size_t>(height));
+    for (const EdgeRun& run : piece.runs) {
+        if (run.row + run.count > height || run.x >= source_width ||
+            run.y + run.count > source_height) {
+            return false;
+        }
+        for (int at = 0; at < run.count; ++at) {
+            edge.pixels[static_cast<std::size_t>(run.row + at)] =
+                source[(run.y + at) * source_width + run.x];
+        }
+    }
+    return true;
 }
 
 std::vector<const PatchedPicture*> find_patched_pictures(

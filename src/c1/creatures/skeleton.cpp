@@ -210,6 +210,39 @@ PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
                                   static_cast<std::size_t>(image.height())}};
 }
 
+// A picture out of a file that the creature itself does not need, the world's
+// or else the game's.  Empty if there is none.
+PartPicture read_other_picture(display::SpriteFileId file, std::uint32_t count,
+                               std::uint32_t number,
+                               const SkeletonSpriteBuildServices& services) {
+    try {
+        return read_part_picture(file, count, number,
+                                 {services.secondary_image_directory,
+                                  services.primary_image_directory},
+                                 services);
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
+// The column on the left of a picture of this height, out of the others that
+// have a piece of it.  Empty if one of them is missing or changed.  Their files
+// have `count` pictures.
+display::ImageEdge read_edge_pieces(
+    const std::vector<const EdgePiece*>& pieces, int height,
+    std::uint32_t count, const SkeletonSpriteBuildServices& services) {
+    display::ImageEdge edge;
+    for (const EdgePiece* const piece : pieces) {
+        const PartPicture source =
+            read_other_picture(piece->file, count, piece->number, services);
+        if (!add_edge_piece(edge, *piece, height, source.pixels.data(),
+                            source.width, source.height)) {
+            return {};
+        }
+    }
+    return edge;
+}
+
 // What each picture of a body part's file gets out of other pictures by these
 // rows of original-bugs.md, in the colours of the files.  Such files have
 // `count` pictures.
@@ -229,17 +262,8 @@ std::vector<std::vector<PatchPixel>> read_picture_patches(
         for (const PatchedPicture* const patched :
              find_patched_pictures(rows, pictures.sprite_file_id, pixels(),
                                    image.width(), image.height())) {
-            PartPicture source;
-            try {
-                source = read_part_picture(
-                    patched->file, count, patched->number,
-                    {services.secondary_image_directory,
-                     services.primary_image_directory},
-                    services);
-            } catch (const std::exception&) {
-                // The creature itself does not need that file.
-                continue;
-            }
+            const PartPicture source = read_other_picture(
+                patched->file, count, patched->number, services);
             const std::vector<PatchPixel> patch = picture_patch(
                 *patched, pixels(), image.width(), image.height(),
                 source.pixels.data(), source.width, source.height);
@@ -763,11 +787,15 @@ std::vector<display::ImageEdge> Skeleton::read_missing_edges(
         pictures.image_count, kBodyPartSpriteFrameCounts[number]));
     for (std::size_t index = 0; index < edges.size(); ++index) {
         display::Image& image = pictures.images[index];
-        const CutPicture* const cut = find_cut_picture(
+        const std::uint8_t* const pixels =
             image.get_pixel_data(services.pixel_cache, services.sprite_files,
-                                 paths, services.binary_files),
-            image.width(), image.height());
+                                 paths, services.binary_files);
+        const CutPicture* const cut =
+            find_cut_picture(pixels, image.width(), image.height());
         if (cut == nullptr) {
+            edges[index] = read_edge_pieces(
+                find_edge_pieces(pixels, image.width(), image.height()),
+                image.height(), kBodyPartSpriteFrameCounts[number], services);
             continue;
         }
         display::SpriteFileId whole_file = pictures.sprite_file_id;

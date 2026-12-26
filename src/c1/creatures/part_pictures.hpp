@@ -70,6 +70,38 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
                                 const std::uint8_t* whole, int whole_width,
                                 int whole_height);
 
+// Some pixels of the column that a picture lacks, from this row of it
+// downwards, and where the first of them is in another picture.
+struct EdgeRun {
+    std::uint8_t row;
+    std::uint8_t x;
+    std::uint8_t y;
+    std::uint8_t count;
+};
+
+// What another picture has for the column that a cut picture lacks.
+struct EdgePiece {
+    std::uint32_t picture;       // known by its sizes and pixels, as in row 120
+    std::uint32_t source;        // the other one, likewise
+    display::SpriteFileId file;  // the file that has it
+    std::uint8_t number;         // and its place there
+    EdgeRun runs[7] = {};
+};
+
+// Row 122 as well: 37 pictures of norns' limbs lack their first column, and no
+// other picture of the same norn shows what belongs there.  It is put together
+// from those of the other sex and of other ages, which are the same drawing,
+// and in some places from the picture itself.  Empty for a picture that is none
+// of them.
+std::vector<const EdgePiece*> find_edge_pieces(const std::uint8_t* pixels,
+                                               int width, int height);
+
+// Puts a piece into the column on the left of a picture of this height.  False
+// if the other picture is not the one that it should be.
+bool add_edge_piece(display::ImageEdge& edge, const EdgePiece& piece,
+                    int height, const std::uint8_t* source, int source_width,
+                    int source_height);
+
 // Some pixels in one line of a picture.
 struct PixelRun {
     std::uint8_t x;
