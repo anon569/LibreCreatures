@@ -772,7 +772,21 @@ void Creature::speak_action_phrase(
     speech_host.queue_speech_event(
         creature_object, static_cast<std::uint32_t>(verb_word_slot),
         voice_delay_ticks);
-    speak(std::string_view(phrase_buffer), speech_output);
+
+    // LibreCreatures deviation (docs/original-bugs.md row 129): native
+    // voices an action phrase twice.  SpeakTextWithVoice @0040b560 above has
+    // queued every syllable of the phrase, and the closing Speak @0040b5f0
+    // (called at 0040b13a) queues the same syllables for the same ticks
+    // again, so the phrase plays on two channels at once, twice as loud as
+    // any other speech.  The fix keeps Speak's bubble and leaves out its
+    // voice.  Nothing else changes: both calls prepare and drain the same
+    // text, so the Voice ends in the same state either way.
+    if (LC_FIX(129)) {
+        speech_output.show_speech_bubble(*this,
+                                         std::string_view(phrase_buffer));
+    } else {
+        speak(std::string_view(phrase_buffer), speech_output);
+    }
 }
 
 void Creature::speak_dominant_drive_phrase(

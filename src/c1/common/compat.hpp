@@ -152,6 +152,9 @@
 #ifndef LC_FIX_121
 #define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
 #endif
+#ifndef LC_FIX_129
+#define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
