@@ -324,6 +324,9 @@
 #ifndef LC_FIX_113
 #define LC_FIX_113 LC_FIX_DEFAULT  // kit command waits for the player's answer
 #endif
+#ifndef LC_FIX_130
+#define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
+#endif
 
 namespace creatures1::common {
 
