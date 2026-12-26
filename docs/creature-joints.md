@@ -2,8 +2,8 @@
 
 This page tells how the game puts a creature's body together, what is wrong
 with the files it ships for that, how the faults were found, and what
-LibreFixes rows 116, 117, 118, 120, 121 and 122 change. It also lists what was
-found and left as it is, and what the correction does to the walk.
+LibreFixes rows 116, 117, 118, 120, 121, 122 and 123 change. It also lists what
+was found and left as it is, and what the correction does to the walk.
 
 The faults are in the shipped data, `Body Data/*.att` and `Images/*.spr`, not
 in the executable. LibreCreatures corrects them in memory and never writes to
@@ -87,7 +87,7 @@ So a joint is corrected when
    other one: the same limb on the other side, the colours where two parts lie
    on each other, the edges of two parts that hang side by side, both soles on
    the ground, the length of the whole leg, so that the roundings of its six
-   joints do not add up, or two equal steps (section 11).
+   joints do not add up, or two equal steps (section 12).
 
 Every correction by points 3 and 4 was then checked from the other side. What
 can be seen is not where a joint is counted but how two parts hang on each
@@ -530,7 +530,31 @@ right shin of the child and the senile Forest male from behind, `G015` and
 are shaded in other colours and do not tell which ones are missing, so the two
 are left as they are.
 
-## 10. What the rows do and do not do
+## 10. Holes in a Santa Norn's eyes: row 123
+
+The head of the Santa Norn of slot 3, `A003.spr`, was made from that of the
+grown Horse male, `A022.spr`: it is the same drawing in red, with a hat and a
+beard. Two of the six greens of the iris, the ones in the middle, are missing
+from the whole file. Where they belong the pictures are transparent, so the
+background shows through the eyes. That makes 130 pixels, 13 to 18 in each of
+the eight views to the sides and one in each of pictures 16 and 20, with the
+eyes shut.
+
+The two heads were laid over each other where most of their pixels are equal, as
+in section 9. There every pixel in one of the two greens lies over a hole of the
+Santa Norn's eyes, and none of these holes is left over. The head of the other
+Santa Norn, `A007.spr`, is the same drawing once more, and it has the same
+pixels at all 130 places. Single transparent pixels in the fur of the hat and in
+the beard are in its pictures, too. They stay.
+
+So the list holds no pixels here either, only which picture has holes, which one
+is whole, how the two lie on each other and the numbers of the two greens. Both
+pictures are known by their sizes and all their pixels; if one of them is
+another picture, or there is no `A022.spr`, nothing is filled. The pixels are
+read when a creature's body is built and written into its own sprite file, in
+the creature's colours. The picture keeps its size.
+
+## 11. What the rows do and do not do
 
 - The files on disk stay as they are.
 - A table is known by its numbers together with the sizes of its ten pictures,
@@ -540,12 +564,12 @@ are left as they are.
 - A body keeps its joints in the saved world. So row 116 reaches a creature
   when its body is built: at birth, at each new life stage, and each time a
   world opens. Its pictures are in a sprite file of its own that is written at
-  the same time, so this goes for row 120 too, and the pixels of row 122 are
-  read then as well. Rows 117, 118 and 121 work at once.
+  the same time, so this goes for rows 120 and 123 too, and the pixels of row
+  122 are read then as well. Rows 117, 118 and 121 work at once.
 - The poses and the genes are not changed, but the walk depends on the joints
-  (section 11).
+  (section 12).
 
-## 11. The walk
+## 12. The walk
 
 A creature stands on the toes of one foot and changes to the other one as soon
 as that reaches lower, so how far it gets depends on the joints of its legs. In
@@ -609,7 +633,7 @@ with the standing one or a pixel above it. That is the sum of twelve joints of
 two legs, which the outlines tell only to a pixel or two, and moving a joint
 for it would bring other poses' soles out of level. So their joints stay.
 
-## 12. The tests
+## 13. The tests
 
 Without the game's files `tests/c1_joint_tables_test.cpp`,
 `tests/c1_part_pictures_test.cpp` and `tests/c1_picture_edges_test.cpp` test the
@@ -628,5 +652,6 @@ same joints at any age and that every face is drawn anew whole. The second
 checks what sections 6 and 8 say of the files, and that every picture with the
 eyes shut has more pixels in common with its open twin where row 118 puts it
 than at any other place, but for three of the eight that lie between two
-pixels. The third finds the 75 pictures of section 9 among all of them and
-counts what each gets back.
+pixels. The third finds the 75 pictures of section 9 and the ten of section 10
+among all of them, counts what each gets back and compares it with the drawing
+round it and, for the eyes, with the other Santa Norn's.
