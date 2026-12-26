@@ -160,6 +160,11 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   greens of the iris are missing from the pictures of its head, so the
   background showed through.  They come from the pictures that the head was made
   from, the grown male Horse Norn's.  (row 123)
+- The grown female Purple Mountain Norn has no gap beside her right hand when
+  she is seen from behind.  Her thigh is drawn narrower there than the male's,
+  and with the joints of row 116 the background showed between it and the hand.
+  It gets nine pixels of the male's outline.  Nothing proves that they were
+  lost, so this is a choice.  (row 124)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

@@ -210,8 +210,8 @@ PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
                                   static_cast<std::size_t>(image.height())}};
 }
 
-// Row 123: what each picture of a body part's file gets out of another file, in
-// the colours of the files.  Such files have `count` pictures.
+// Rows 123 and 124: what each picture of a body part's file gets out of another
+// file, in the colours of the files.  Such files have `count` pictures.
 std::vector<std::vector<PatchPixel>> read_picture_patches(
     display::Gallery& pictures, std::uint32_t count,
     const display::SpriteFileSearchPaths& paths,
@@ -897,11 +897,13 @@ bool Skeleton::build_creature_sprite_gallery(
             static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
             const bool repair_angry_frames =
                 LC_FIX(88) && part == BodyPartIndex::head;
-            // LibreCreatures deviation (row 123): the eyes of a Santa Norn
-            // have holes, which are filled out of another norn's file.
+            // LibreCreatures deviations: some pictures get pixels out of
+            // another norn's file (part_pictures), heads for the holes in
+            // their eyes (row 123) and a thigh for its outline (row 124).
             std::vector<std::vector<PatchPixel>> patches;
-            if (LC_FIX(123) && part == BodyPartIndex::head &&
-                source_gallery != nullptr) {
+            if (source_gallery != nullptr &&
+                ((LC_FIX(123) && part == BodyPartIndex::head) ||
+                 (LC_FIX(124) && part == BodyPartIndex::right_thigh))) {
                 patches = read_picture_patches(
                     *source_gallery, kBodyPartSpriteFrameCounts[part_number],
                     source_paths, services);
@@ -909,7 +911,7 @@ bool Skeleton::build_creature_sprite_gallery(
             // LibreCreatures deviation (row 120): some shipped pictures have
             // stray pixels beside the drawing (part_pictures).  The creature's
             // own sprite file is written without them, and with the pixels of
-            // row 123.
+            // rows 123 and 124.
             const auto repair_picture = [&patches](std::uint32_t number,
                                                    std::uint8_t* pixels,
                                                    int width, int height) {

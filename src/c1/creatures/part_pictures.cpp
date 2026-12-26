@@ -361,8 +361,14 @@ constexpr display::SpriteFileId sprite_file(const char (&name)[5]) {
            static_cast<display::SpriteFileId>(name[3]) << 24;
 }
 
-// The pictures of row 123, A003.spr 0 to 7, 16 and 20, and the two greens that
-// they lack.
+// Of the picture of row 124, F424.spr 9: pixels of its outline.
+constexpr TakenPixel kThighOutline[] = {
+    {13, 8, 12, 7},   {13, 9, 12, 8},   {13, 15, 12, 14},
+    {13, 16, 12, 15}, {13, 17, 12, 16}, {12, 19, 11, 18},
+    {12, 20, 11, 19}, {12, 21, 11, 20}, {12, 22, 11, 21},
+};
+
+// The pictures of row 123, A003.spr 0 to 7, 16 and 20, then the one of row 124.
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
 constexpr PatchedPicture kPatchedPictures[] = {
     {0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
@@ -375,7 +381,11 @@ constexpr PatchedPicture kPatchedPictures[] = {
     {0x22330921, 0xdb3dab36, kHorseHead, 7, -4, 1},
     {0x2d232063, 0x8a7423b6, kHorseHead, 16, 4, 2},
     {0xf43c7dc3, 0xa403057a, kHorseHead, 20, -4, 2},
+    {0x344df8fe, 0xe27bf7f9, sprite_file("F024"), 9, 0, 0, kThighOutline,
+     std::size(kThighOutline)},
 };
+
+// The two greens that the pictures of row 123 lack.
 constexpr std::uint8_t kLostGreens[] = {81, 86};
 
 // What a list says of a picture, or null if it is not in it.
@@ -535,6 +545,19 @@ std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
         return {};
     }
     std::vector<PatchPixel> patch;
+    for (std::size_t index = 0; index < patched.pixel_count; ++index) {
+        const TakenPixel& taken = patched.pixels[index];
+        if (taken.x >= width || taken.y >= height ||
+            taken.from_x >= source_width || taken.from_y >= source_height) {
+            return {};
+        }
+        patch.push_back(
+            {static_cast<std::size_t>(taken.y * width + taken.x),
+             source[taken.from_y * source_width + taken.from_x]});
+    }
+    if (patched.pixel_count != 0) {
+        return patch;
+    }
     for (int row = 0; row < source_height; ++row) {
         for (int column = 0; column < source_width; ++column) {
             const std::uint8_t pixel = source[row * source_width + column];
