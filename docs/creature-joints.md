@@ -41,7 +41,7 @@ The mouth cannot be seen, but it is the place where other creatures look and
 reach (`Skeleton::get_part_center`).
 
 The shipped norns and grendels have 558 sprite files, so 5,580 pictures that
-need a line of a table. 3,287 of these lines are corrected.
+need a line of a table. 3,286 of these lines are corrected.
 
 ## 2. How the faults were found
 
@@ -57,8 +57,8 @@ ground. This needs no judgement by eye. Counted over all pictures:
 
 | | Compared | Different, shipped tables | Different, corrected |
 | --- | --- | --- | --- |
-| Joints of the same drawing | about 3,000 | 1,269, by up to 34 pixels | 19, by up to 2 pixels (section 5) |
-| The same two drawings joined, such as a shin and a foot | 5,134 | 1,011, by up to 19 pixels | none |
+| Joints of the same drawing | about 3,000 | 1,280, by up to 34 pixels | 19, by up to 2 pixels (section 5) |
+| The same two drawings joined, such as a shin and a foot | 5,195 | 1,012, by up to 19 pixels | none |
 | Two parts cut out of one drawing | 66 | 22, by up to 21 pixels | none |
 | The two soles, from the front and from behind | 92 | 24, by up to 4 pixels | none |
 
@@ -174,7 +174,7 @@ table of the stage its pictures are from.
 
 ### The rest
 
-Of the corrected lines 1,942 move by one pixel and 741 by two. About half of
+Of the corrected lines 1,941 move by one pixel and 741 by two. About half of
 these belong to the causes above. The others are single joints, most of them
 knees, ankles and elbows in the views to the sides: brother and sister, both
 directions, the near and the far limb show the same drawing, and each table had
@@ -452,6 +452,20 @@ Without them a head with the eyes shut is the mirror image of the same view to
 the other side, pixel for pixel, and the grendel's has the outline of its
 picture with the eyes shut.
 
+Twenty-two pictures of limbs and a body have some, too, 46 in all:
+
+| Pictures | Pixels |
+| --- | --- |
+| `J414` and `J464` 4 and 6, `L414` and `L464` 0 and 2, the forearms of the child and the senile Purple Mountain female, to the sides | 24 pink ones, in each picture 2 beside the arm or a row of 4 above the elbow |
+| `I004` 5 and `K004` 1, the baby Purple Mountain male's upper arms, to the sides | A pink one each |
+| `D402` 0, `G402` 2, `J402` 6 and `L402` 7 and 8, the baby Horse female, `D412` 4, the child Horse female, and `J002` 6, the baby Horse male | 15 green ones, 1 or 3 in a picture |
+| `B401` 0 and 3, `C401` 3, `H401` 7 and `I401` 2, the baby Pixie female | A green one each |
+
+No other picture of the Purple Mountain Norns' bodies and limbs has that pink,
+and none of the Horse Norns' has that green. Without these pixels each picture
+is the mirror image of the same view to the other side, pixel for pixel, and the
+one from the front, `L402` 8, is the same as the male's, `L002` 8.
+
 And in 86 pictures of heads some of the sheet that they were drawn on is left at
 the edge of the drawing, 160 pixels in all:
 
@@ -476,15 +490,31 @@ stand at the edge of the hair and the ears, and another picture of the same
 drawing does not have them: a face with another expression or, for the females'
 ears from behind, the male's.
 
-All these pixels are left out when a creature's own sprite file is written. A
-picture is known by its sizes and all its pixels.
+The child Pixie female has some of the magenta sheet at her right leg and arm,
+in five pictures to the sides:
+
+- **The shin, `G411` 2 and 3.** 26 pixels, 21 of them magenta, stand beside the
+  drawing. Without them the two pictures are the mirror images of the left
+  shin's, `D411` 6 and 7.
+- **The upper arm, `K411` 5 to 7.** Here the sheet also stands in the place of
+  pixels of the outline, and more pixels next to it have a wrong shade. The left
+  upper arm, `I411` 1 to 3, is the same drawing the other way round and has none
+  of this. 44 pixels are different: 20 are left out, 22 get the left arm's
+  colour and 2 that are missing are added, so that the pictures are mirror
+  images, as those of the other five views to the sides are from the start.
+
+All these pixels are left out when a creature's own sprite file is written, and
+the 24 of the upper arm are read from the left one's picture then, by the list
+of sections 10 to 12. A picture is known by its sizes and all its pixels.
 
 ## 9. Drawings that are cut off: row 122
 
-For other pictures the frame was too small. In 76 pictures of norns the last
-column or row of the drawing is missing, in 69 the one on the left, in 2 the one
-on the right and in 5 the lowest. The drawing ends in a straight line there,
-without its outline. 435 pixels are missing in all:
+For other pictures the frame was too small. In 113 pictures of norns the last
+column or row of the drawing is missing, in 106 the one on the left, in 2 the
+one on the right and in 5 the lowest. The drawing ends in a straight line there,
+without its outline. 723 pixels are missing in all.
+
+For 76 of these pictures and 435 pixels, the norn's own files have the rest:
 
 | Drawings | Pictures | Pixels |
 | --- | --- | --- |
@@ -510,6 +540,31 @@ pixels; if one of them is another picture, nothing is added. The missing pixels
 are read from the whole one when a creature's body is built, and get the
 creature's colours with the others.
 
+The other 37 pictures are of limbs, 35 of the Forest Norns and two of the grown
+Ron male. They lack 288 pixels, all in the column on the left, and no picture of
+the same norn shows what belongs there. But the norns of a breed are the same
+drawings: a limb of the senile norn is the child's, the female's is the male's
+in other colours, and those of the young Forest and Ron Norns are the grown
+one's with rows and columns left out (section 5). So other norns' pictures have
+the rest:
+
+| What has it | Pictures | Pixels |
+| --- | --- | --- |
+| The same picture at the other age, equal in every pixel | `C415` 7, `C465` 8, `E465` 8, `F465` 7, `G465` 8, `J465` 8, `K465` 9 and `L415` 9 | 46 |
+| The other sex's shows where the drawing goes on, and that of the same sex at another age has the colours | `C005` 1, `C405` 7, `D405` 6 and 7, `E015` and `E065` 8, `E405` 8, `F005` 9, `F405` 7, `G015` and `G065` 9, `H025` 8, `H425` 9, `I015` and `I065` 8, `I405` 5, `J015` and `J065` 8 and 9, `J405` 6, 8 and 9, `L005`, `L025`, `L415` and `L465` 8 | 232 |
+| The child's and the baby's still have it | `D026` and `H026` 8 | 10 |
+
+For 236 of the 288 pixels an equal picture has the colour or two different ones
+agree on it. For the other 52 only one has it, or the two differ, and what they
+get is a choice. The list holds the places of these pixels in one or two other
+pictures and, for some, in the picture itself. If one of the others is missing
+or not the right one, nothing is added here either.
+
+With its column the left forearm of the child and the senile Forest male from
+behind, `J015` and `J065` 9, reaches a pixel further out than the right one. So
+does the female's, whose picture is whole: it comes from the elbow, one of the
+40 joints that were left where they are (section 5).
+
 The pictures do not grow. The saved world keeps their sizes, and the game works
 out from them where a creature stops at a wall and where it can be clicked. The
 missing column or row is kept beside the picture and only drawn with it, by
@@ -519,10 +574,12 @@ bounds are the same with the row on and off. Art from an `.s32` file is a
 drawing of its own and gets nothing added.
 
 Many other drawings reach the edge of their picture, too, as the frame was put
-close round them. That alone does not tell that anything is missing. Only the
-right shin of the child and the senile Forest male from behind, `G015` and
-`G065` 9, lacks 6 pixels that the left one has, `D015` and `D065` 9. But these
-are shaded in other colours and do not tell which ones are missing, so the two
+close round them. That alone does not tell that anything is missing, and neither
+does a single other picture that goes on there: that can be a difference between
+the two drawings. So a column is only added where an equal picture has it or two
+different ones show it. The left thighs of the grown and the baby Forest female
+from the front, `C425` and `C405` 8, are cut off as well, by 22 and 15 pixels,
+as the male's show. But no picture tells the colours of these pixels, so the two
 are left as they are.
 
 ## 10. Holes in a Santa Norn's eyes: row 123
@@ -730,7 +787,8 @@ same joints at any age and that every face is drawn anew whole. The second
 checks what sections 6 and 8 say of the files, and that every picture with the
 eyes shut has more pixels in common with its open twin where row 118 puts it
 than at any other place, but for three of the eight that lie between two
-pixels. The third finds the 76 pictures of section 9, the ten of section 10, the
-three of section 11 and the 43 of section 12 among all of them, counts what each
-gets and compares it with the drawing round it and, for the eyes, with the other
-Santa Norn's, with the same head's when they are open and with the male's.
+pixels. The third finds the three upper arms of section 8, the 113 pictures of
+section 9, the ten of section 10, the three of section 11 and the 43 of section
+12 among all of them, counts what each gets and compares it with the drawing
+round it, for the arm with the left one's and for the eyes with the other Santa
+Norn's, with the same head's when they are open and with the male's.

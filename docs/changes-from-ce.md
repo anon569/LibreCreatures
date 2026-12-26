@@ -141,21 +141,24 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
 - The child male Pixie Norn no longer has purple lines beside its hand and
   under its heel.  They were remains of the frame the pictures were cut out
-  with; ten pictures of three norns had such marks, and seven pictures of
-  heads had single stray pixels beside them.  The grown Horse Norns no longer
-  have white dots at the edge of the hair, nor the senile ones magenta ones: 86
-  pictures of heads kept some of the sheet they were drawn on there.  (row 120)
+  with; ten pictures of three norns had such marks.  Seven pictures of heads
+  had single stray pixels beside them, and 22 pictures of limbs and a body had
+  pink or green ones.  The grown Horse Norns no longer have white dots at the
+  edge of the hair, nor the senile ones magenta ones, nor the child female Pixie
+  Norn a magenta edge at the right shin and upper arm: 91 pictures kept some of
+  the sheet they were drawn on there.  (row 120)
 - A face that is wider than the head is drawn whole.  CE cut the ears of a
   sad Ron Norn off at the side, because it draws anew only the area of the
   norn's usual pictures.  The SDL view draws whole frames and never showed
   this; the GDI renderer did.  (row 121)
-- Seventy-six pictures of norns are drawn whole.  They lack the last column
-  or row of the drawing, so in some views the heads, bodies and limbs of the
-  Ron Norns and the heads and bodies of the Forest Norns ended in a straight
-  line.  The missing pixels come from the picture of the same view to the other
-  side or, for a head, the one with the eyes open or shut.  They are only
-  drawn: the pictures' sizes, the creature's file and the saved world stay
-  CE's.  (row 122)
+- Norns are drawn whole where their pictures are cut off.  113 pictures lack the
+  last column or row of the drawing, so in some views the heads, bodies and
+  limbs of the Ron Norns and the Forest Norns and a body and a foot of the
+  Purple Mountain Norns ended in a straight line.  The missing pixels come from
+  the picture of the same view to the other side or, for a head, the one with
+  the eyes open or shut, and for 37 pictures of limbs from the same drawing of
+  the other sex or of another age.  They are only drawn: the pictures' sizes,
+  the creature's file and the saved world stay CE's.  (row 122)
 - The eyes of the Santa Norn in breed slot 3 have no holes any more.  Two of the
   greens of the iris are missing from the pictures of its head, so the
   background showed through.  They come from the pictures that the head was made
