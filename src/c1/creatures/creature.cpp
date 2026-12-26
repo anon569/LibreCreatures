@@ -2160,6 +2160,22 @@ void Creature::update_goal_direction(const CreatureGoalDirectionHost& world) {
         static_cast<std::uint8_t>(drive_baseline), world);
 }
 
+namespace {
+
+// Whether one of the creature's poses asks for a facing other than east or
+// west: the front or the back view.
+bool pose_table_names_another_view(const Skeleton& skeleton) {
+    for (const PoseString& pose : skeleton.pose_string_table) {
+        const char facing = pose.characters[0];
+        if (facing >= '0' && facing <= '9' && facing != '2' && facing != '3') {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void Creature::advance_pose_animation(
     CreaturePoseAnimationHost& world,
     objects::ObjectSoundPlaybackHost& sound_host) {
@@ -2230,6 +2246,52 @@ void Creature::advance_pose_animation(
         }
     }
 
+    // LibreCreatures deviation (original-bugs.md row 132).  A turn takes
+    // three ticks: the head to the camera or away, the body into the front
+    // or back view, the other side.  AdvancePoseAnimation @0043bb20 takes
+    // the next step only while the target pose names a side, and
+    // IsPoseAtTarget @0043be70 takes a '?' for reached whatever the facing,
+    // so a gait or a script goes on to its next pose in the middle of a
+    // turn.  When that pose keeps the facing ('X', or '?' and '!' with no
+    // link), as the walk poses 14 to 16 of the grown creatures, rest, sleep
+    // and most others do, the creature is left where the turn stood: after
+    // the first step it turns its head back and walks the wrong way, after
+    // the second it stays in the front or back view, where each part shows
+    // one picture whatever its pose and the standing foot does not move,
+    // until a pose names a side again.
+    //
+    // With the row on, a turn in progress goes on to its side under a pose
+    // that keeps the facing.  A creature in the front or back view with no
+    // turn to go on with, as one loaded from a world saved in that state,
+    // turns to the side its link is on, east without one; the load makes
+    // the frozen view its target pose, which keeps the facing too.  A
+    // creature one of whose own poses asks for the front or back view is
+    // left in that view and its target obeyed: there the view may be meant.
+    bool continues_turn = false;
+    if (LC_FIX(132)) {
+        const bool to_front_or_back = pose_head == '0' || pose_head == '1';
+        if ((to_front_or_back || (pose_head == 'X' && !faces_side)) &&
+            !pose_table_names_another_view(skeleton_)) {
+            if (to_front_or_back) {
+                pose_head = 'X';
+            }
+            if (!faces_side && pose_turn_side_ == '\0') {
+                pose_head = has_motion_link && link_x < skeleton_.down_foot_x
+                                ? '3'
+                                : '2';
+            }
+        }
+        if (pose_head == 'X' && pose_turn_side_ != '\0') {
+            pose_head = pose_turn_side_;
+            continues_turn = true;
+        }
+    }
+    // Kept in every build, so that switching the row on finds no stale side.
+    pose_turn_side_ =
+        (pose_head == '2' || pose_head == '3') && pose_head != facing
+            ? pose_head
+            : '\0';
+
     char transformed_tail = pose_buffer[1];
     // Native 0043bcbe: a locomotion '4' tail demoted to '5' jumps straight to
     // the stepping loop, skipping the '?' tail resolution.
@@ -2270,6 +2332,17 @@ void Creature::advance_pose_animation(
                 world.render_plane(skeleton_)) {
             transformed_tail = '5';
             skip_tail_resolution = true;
+        }
+        // Row 132: a turn that began with the head turned away goes on
+        // through the back view, as native takes it there for a link behind
+        // the creature.
+        if (continues_turn && skeleton_.current_pose.characters[1] == '5') {
+            if (pose_head == '1') {
+                pose_head = '0';
+            }
+            if (transformed_tail == '4') {
+                transformed_tail = '5';
+            }
         }
     }
 

@@ -1354,6 +1354,11 @@ private:
     // the next UpdateAttention runs its transition even if the new target
     // is also none.  Not saved; a load starts with a fresh transition anyway.
     bool attention_transition_pending_ = false;
+    // The side ('2' east, '3' west) that advance_pose_animation resolved on
+    // its last tick while the creature did not face it yet: the turn in
+    // progress that original-bugs.md row 132 goes on with.  0 for none.  Not
+    // saved: a loaded creature has no turn in progress.
+    char pose_turn_side_ = '\0';
     GoalDirectionWeightMatrix goal_direction_weight_matrix_{};
     InstinctRuntimeState instinct_runtime_state_{};
     GenomeFilenameId child_genome_source_filename_ = 0;

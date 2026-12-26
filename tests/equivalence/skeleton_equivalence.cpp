@@ -320,7 +320,8 @@ int main(int argc, char** argv) {
     const long verbose_case =
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
-    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0;
+    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0,
+         kept_view = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
@@ -483,8 +484,12 @@ int main(int argc, char** argv) {
         random_pose(random, pose, true);
         std::memcpy(lc.target_pose.characters.data(), pose, 15);
         std::memcpy(native + kTargetPose, pose, 16);
+        // Half of the creatures have poses that name no facing but east and
+        // west, as the shipped creatures' do (row 132).
+        const bool side_poses = random.chance(2);
         for (std::size_t p = 0; p < creatures::kPoseTableEntryCount; ++p) {
             random_pose(random, pose, true);
+            if (side_poses && (pose[0] == '0' || pose[0] == '1')) pose[0] += 2;
             std::memcpy(lc.pose_string_table[p].characters.data(), pose, 15);
             std::memcpy(native + kPoseTable + 16 * p, pose, 16);
         }
@@ -555,6 +560,14 @@ int main(int argc, char** argv) {
                     (facing_now == '2' || facing_now == '3')) {
                     const int place = link_kind == 4 ? link_creature.down_foot_x : lc.motion_target_x;
                     if (link_kind == 3 || std::abs(place - lc.down_foot_x) < 16) ++own_place;
+                }
+                // What row 132 is about, as far as the poses show it: the
+                // front or back view, kept by the target pose, in a creature
+                // none of whose poses names it.
+                if (side_poses && (facing_now == '0' || facing_now == '1') &&
+                    (selector == 'X' || selector == '0' || selector == '1' ||
+                     ((selector == '?' || selector == '!') && link_kind == 0))) {
+                    ++kept_view;
                 }
                 creature->advance_pose_animation(hosts, hosts);
                 call0(kAdvancePose, native);
@@ -748,8 +761,9 @@ int main(int argc, char** argv) {
         if (!first.empty()) ++differing;
     }
     std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since, "
-                "%ld poses facing a link at the creature's own place\n",
-                operations, steps, wall_hits, let_out, taken, own_place);
+                "%ld poses facing a link at the creature's own place, %ld keeping a front or back view "
+                "that no pose of the creature names\n",
+                operations, steps, wall_hits, let_out, taken, own_place, kept_view);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;

@@ -103,6 +103,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {110, "moving vehicle redraws all that goes along", "World, objects and vehicles", FixTier::locked},
     {111, "hand lets go of what a script takes", "The hand and the interface", FixTier::locked},
     {131, "a creature does not keep turning round at a thing at its own place", "Creatures", FixTier::default_on},
+    {132, "a creature finishes the turn it has begun", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

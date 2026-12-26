@@ -544,7 +544,9 @@ Creature, Body and Limb blocks with the same state. These are random:
   byte image index is in range);
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
-- the current and target poses and the 100-entry pose table;
+- the current and target poses and the 100-entry pose table (in half of
+  the cases its poses name no facing but east and west, as the shipped
+  creatures' do);
 - the motion link (none, an object, an object the creature carries, or
   another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the

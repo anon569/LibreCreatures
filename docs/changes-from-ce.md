@@ -97,6 +97,16 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   keeps its side while the target is in its hand or less than 16 pixels
   from its standing foot, and another creature counts by its standing
   foot.  (row 131)
+- A creature finishes the turn it has begun.  A turn takes three ticks,
+  and CE takes the next step only while the pose in play names a side.  A
+  walk or a script goes on to its next pose in the middle of a turn, and
+  most poses keep the facing: CE's creature then turns its head back and
+  walks a cycle the wrong way, or stays in the front or back view, where
+  its limbs do not move and its foot does not step, until a pose names a
+  side again; at rest or asleep that can take minutes.  The turn now goes
+  on under such a pose.  A creature loaded in the front or back view
+  turns to the side of its target, east without one, unless one of its
+  own poses asks for that view.  (row 132)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the
