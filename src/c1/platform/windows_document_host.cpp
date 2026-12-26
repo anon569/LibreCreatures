@@ -7616,6 +7616,15 @@ void write_field_dump(const char* path,
 //                              hash of the objects that are not creatures)
 //   C1_HEADLESS_OBJDUMP=<from>:<to>  with SUM: an OBJD line with the hashed
 //                              fields of each object on those ticks
+//   C1_HEADLESS_POSELOG=<1|2>  with EVENTS: a POSE line per creature when
+//                              its target pose, animation sequence,
+//                              selected action or involuntary action
+//                              changes (1) or every tick (2): the current
+//                              and target poses, the sequence and its
+//                              cursor, the facing, the down foot and its
+//                              position, life stage, sleep, eyes, face,
+//                              the drives, the gait inputs and the motion
+//                              link
 //   C1_HEADLESS_OBJ_BUBBLES=1  keep speech bubble bounds in the object hash
 //                              (a bubble is placed from the viewport)
 //   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
@@ -7799,6 +7808,71 @@ void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
             std::fprintf(g_events, "%ld\tSUM\t%s\tage=%u\tchems=%08x\tfoot=%d,%d\n", tick, moniker,
                          age, hash, creature->skeleton().down_foot_x,
                          creature->skeleton().down_foot_y);
+        }
+        // C1_HEADLESS_POSELOG=1: a POSE line whenever the creature's target
+        // pose, animation sequence, selected action or involuntary action
+        // changes; 2: a POSE line every tick.
+        static const int pose_log =
+            std::getenv("C1_HEADLESS_POSELOG") ? std::atoi(std::getenv("C1_HEADLESS_POSELOG")) : 0;
+        if (pose_log > 0) {
+            static std::map<std::string, std::string> last_pose_key;
+            const creatures1::creatures::Skeleton& skeleton = creature->skeleton();
+            const auto printable = [](const char* text, std::size_t size) {
+                std::string out(text, strnlen(text, size));
+                for (char& c : out) {
+                    if (c < 32 || c > 126) {
+                        c = '#';
+                    }
+                }
+                return out;
+            };
+            const std::string current = printable(skeleton.current_pose.characters.data(),
+                                                  skeleton.current_pose.characters.size());
+            const std::string target = printable(skeleton.target_pose.characters.data(),
+                                                 skeleton.target_pose.characters.size());
+            const std::string sequence = printable(skeleton.animation_sequence.data(),
+                                                   skeleton.animation_sequence.size());
+            const unsigned action = creature->selected_action_id() & 255U;
+            const unsigned involuntary =
+                creatures1::creatures::CreatureFieldDump::active_involuntary(*creature);
+            const std::string key = target + "|" + sequence + "|" + std::to_string(action) + "|" +
+                                    std::to_string(involuntary);
+            std::string& last = last_pose_key[moniker];
+            if (pose_log > 1 || last != key) {
+                last = key;
+                const creatures1::objects::Object* link = skeleton.motion_link;
+                std::fprintf(g_events,
+                             "%ld\tPOSE\t%s\tcur=%s\ttgt=%s\tseq=%s\tcursor=%d\taction=%u\tinvol=%u\tit=%u"
+                             "\tface=%u\tfoot=%u,%d,%d\tstage=%u\tasleep=%u\teyes=%u\texpr=%u\tdrives=",
+                             tick, moniker, current.c_str(), target.c_str(), sequence.c_str(),
+                             static_cast<int>(skeleton.animation_cursor), action, involuntary,
+                             link != nullptr ? 1U : 0U, static_cast<unsigned>(skeleton.facing_direction),
+                             static_cast<unsigned>(skeleton.down_foot), skeleton.down_foot_x,
+                             skeleton.down_foot_y, stage, skeleton.sleep_indicator_active ? 1U : 0U,
+                             skeleton.eyes_open ? 1U : 0U,
+                             static_cast<unsigned>(skeleton.drive_threshold_state));
+                const auto& control = creature->control_state();
+                for (std::size_t drive = 0; drive < control.goal_direction_drive_levels.size(); ++drive) {
+                    std::fprintf(g_events, "%s%u", drive != 0 ? "," : "",
+                                 static_cast<unsigned>(control.goal_direction_drive_levels[drive]));
+                }
+                std::fprintf(g_events, "\tgaits=");
+                for (std::size_t gait = 0; gait < control.gait_locus_levels.size(); ++gait) {
+                    std::fprintf(g_events, "%s%u", gait != 0 ? "," : "",
+                                 static_cast<unsigned>(control.gait_locus_levels[gait]));
+                }
+                // The motion link: its classifier, the point the creature
+                // aims at, whether the creature carries it, whether it is
+                // the creature itself.
+                if (link != nullptr) {
+                    std::fprintf(g_events, "\titc=%06x\titxy=%d,%d\titmine=%u\titself=%u",
+                                 link->classifier_base() >> 8, skeleton.motion_target_x,
+                                 skeleton.motion_target_y,
+                                 link->bounds_reference_object() == &skeleton ? 1U : 0U,
+                                 link == &skeleton ? 1U : 0U);
+                }
+                std::fprintf(g_events, "\n");
+            }
         }
         auto found = g_seen.find(creature);
         if (found == g_seen.end() || found->second.moniker != moniker) {
