@@ -2,8 +2,8 @@
 
 This page tells how the game puts a creature's body together, what is wrong
 with the files it ships for that, how the faults were found, and what
-LibreFixes rows 116, 117, 118, 120, 121, 122 and 123 change. It also lists what
-was found and left as it is, and what the correction does to the walk.
+LibreFixes rows 116 to 118 and 120 to 125 change. It also lists what was found
+and left as it is, and what the correction does to the walk.
 
 The faults are in the shipped data, `Body Data/*.att` and `Images/*.spr`, not
 in the executable. LibreCreatures corrects them in memory and never writes to
@@ -87,7 +87,7 @@ So a joint is corrected when
    other one: the same limb on the other side, the colours where two parts lie
    on each other, the edges of two parts that hang side by side, both soles on
    the ground, the length of the whole leg, so that the roundings of its six
-   joints do not add up, or two equal steps (section 12).
+   joints do not add up, or two equal steps (section 13).
 
 Every correction by points 3 and 4 was then checked from the other side. What
 can be seen is not where a joint is counted but how two parts hang on each
@@ -298,12 +298,6 @@ views.
   at the shoulders of `B004` and `B404` 9. The edges of the arm and the trunk
   fit no better there, or the other sex speaks against it, or nothing else
   decides.
-- **A thigh with a narrower edge.** The right thigh of the grown Purple Mountain
-  female from behind, `F424` 9, has 15 pixels fewer at its outer edge than the
-  male's, `F024` 9, and two gaps of 2 and 4 pixels show between it and the hand.
-  No joint can close them. The two drawings differ in most rows of this edge, so
-  nothing tells whether the pixels were lost. Drawings that are cut off at the
-  edge of their picture are another matter (section 9).
 - **Heads that are not the same drawing.** The necks of brother and sister with
   different hair or ears can differ by 1 pixel.
 - **The sad face.** With the skull in place it still hangs almost a pixel
@@ -506,7 +500,33 @@ another picture, or there is no `A022.spr`, nothing is filled. The pixels are
 read when a creature's body is built and written into its own sprite file, in
 the creature's colours. The picture keeps its size.
 
-## 11. What the rows do and do not do
+## 11. Two pictures changed by choice: rows 124 and 125
+
+In the sections above another picture shows what is wrong. For two more pictures
+nothing does, but the same view of another norn of the breed is drawn better.
+What they get from it is chosen, not recovered, so each of them has a row of its
+own.
+
+- **A gap beside a hand, row 124.** The right thigh of the grown female Purple
+  Mountain Norn from behind, `F424` 9, is the male's, `F024` 9, reworked: laid
+  over each other, 206 of its 322 pixels are equal. In 15 of its 28 rows it is a
+  pixel narrower at the outer edge. With the shipped joints her arm covers that.
+  Where row 116 puts the hand, two gaps of 2 and 4 pixels show between it and
+  the thigh, and no joint can close them. The thigh gets nine pixels of the
+  male's outline, the six in the gaps and three that lie behind the arm. The
+  other six lie behind the hand and are left out.
+- **A blue patch on an arm, row 125.** The left forearm of the child and of the
+  senile female Forest Norn from behind is one picture in two files, `J415` 9
+  and `J465` 9. It has a patch, two pixels wide and three high, in a bright blue
+  that is in no other picture of the breed. The six pixels take the colours that
+  the grown female's arm, `J425` 9, has at this place: two greyish violet ones
+  at the top and four pale blue ones below. As her arm is a pixel wider, the
+  four lie one pixel further to the right there.
+
+The pictures are known by their sizes and all their pixels, and the list holds
+only which pixel goes where. The rest is as in section 10.
+
+## 12. What the rows do and do not do
 
 - The files on disk stay as they are.
 - A table is known by its numbers together with the sizes of its ten pictures,
@@ -516,12 +536,12 @@ the creature's colours. The picture keeps its size.
 - A body keeps its joints in the saved world. So row 116 reaches a creature
   when its body is built: at birth, at each new life stage, and each time a
   world opens. Its pictures are in a sprite file of its own that is written at
-  the same time, so this goes for rows 120 and 123 too, and the pixels of row
-  122 are read then as well. Rows 117, 118 and 121 work at once.
+  the same time, so this goes for rows 120 and 123 to 125 too, and the pixels of
+  row 122 are read then as well. Rows 117, 118 and 121 work at once.
 - The poses and the genes are not changed, but the walk depends on the joints
-  (section 12).
+  (section 13).
 
-## 12. The walk
+## 13. The walk
 
 A creature stands on the toes of one foot and changes to the other one as soon
 as that reaches lower, so how far it gets depends on the joints of its legs. In
@@ -585,7 +605,7 @@ with the standing one or a pixel above it. That is the sum of twelve joints of
 two legs, which the outlines tell only to a pixel or two, and moving a joint
 for it would bring other poses' soles out of level. So their joints stay.
 
-## 13. The tests
+## 14. The tests
 
 Without the game's files `tests/c1_joint_tables_test.cpp`,
 `tests/c1_part_pictures_test.cpp` and `tests/c1_picture_edges_test.cpp` test the
@@ -604,6 +624,6 @@ same joints at any age and that every face is drawn anew whole. The second
 checks what sections 6 and 8 say of the files, and that every picture with the
 eyes shut has more pixels in common with its open twin where row 118 puts it
 than at any other place, but for three of the eight that lie between two
-pixels. The third finds the 75 pictures of section 9 and the ten of section 10
-among all of them, counts what each gets back and compares it with the drawing
-round it and, for the eyes, with the other Santa Norn's.
+pixels. The third finds the 75 pictures of section 9, the ten of section 10 and
+the three of section 11 among all of them, counts what each gets and compares it
+with the drawing round it and, for the eyes, with the other Santa Norn's.
