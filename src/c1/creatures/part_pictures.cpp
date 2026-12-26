@@ -361,37 +361,44 @@ constexpr display::SpriteFileId sprite_file(const char (&name)[5]) {
            static_cast<display::SpriteFileId>(name[3]) << 24;
 }
 
-// The pictures of row 123, A003.spr 0 to 7, 16 and 20, and the two greens that
-// they lack.
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
 constexpr PatchedPicture kPatchedPictures[] = {
-    {0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
-    {0xf22ceec8, 0x68fa0cca, kHorseHead, 1, 4, 1},
-    {0xe3eaeee4, 0x69015f3b, kHorseHead, 2, 3, 3},
-    {0x41333bcd, 0x1c160534, kHorseHead, 3, 2, 3},
-    {0xe26610a0, 0x6887e228, kHorseHead, 4, 3, 1},
-    {0x19520d11, 0x726a4802, kHorseHead, 5, 3, 1},
-    {0x19440f3d, 0x99f2b05e, kHorseHead, 6, 1, 1},
-    {0x22330921, 0xdb3dab36, kHorseHead, 7, -4, 1},
-    {0x2d232063, 0x8a7423b6, kHorseHead, 16, 4, 2},
-    {0xf43c7dc3, 0xa403057a, kHorseHead, 20, -4, 2},
+    // A003.spr 0 to 7, 16 and 20
+    {123, 0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
+    {123, 0xf22ceec8, 0x68fa0cca, kHorseHead, 1, 4, 1},
+    {123, 0xe3eaeee4, 0x69015f3b, kHorseHead, 2, 3, 3},
+    {123, 0x41333bcd, 0x1c160534, kHorseHead, 3, 2, 3},
+    {123, 0xe26610a0, 0x6887e228, kHorseHead, 4, 3, 1},
+    {123, 0x19520d11, 0x726a4802, kHorseHead, 5, 3, 1},
+    {123, 0x19440f3d, 0x99f2b05e, kHorseHead, 6, 1, 1},
+    {123, 0x22330921, 0xdb3dab36, kHorseHead, 7, -4, 1},
+    {123, 0x2d232063, 0x8a7423b6, kHorseHead, 16, 4, 2},
+    {123, 0xf43c7dc3, 0xa403057a, kHorseHead, 20, -4, 2},
+    // F424.spr 9
+    {124, 0x344df8fe, 0xe27bf7f9, sprite_file("F024"), 9, -1, -1,
+     {{13, 8, 1}, {13, 9, 1}, {13, 15, 1}, {13, 16, 1}, {13, 17, 1},
+      {12, 19, 1}, {12, 20, 1}, {12, 21, 1}, {12, 22, 1}}},
 };
+
+// The two greens that the pictures of row 123 lack.
 constexpr std::uint8_t kLostGreens[] = {81, 86};
 
-// What a list says of a picture, or null if it is not in it.
+// What a list says of a picture.
 template <typename Entry, std::size_t kCount>
-const Entry* find_picture(const Entry (&list)[kCount],
-                          const std::uint8_t* pixels, int width, int height) {
+std::vector<const Entry*> find_picture(const Entry (&list)[kCount],
+                                       const std::uint8_t* pixels, int width,
+                                       int height) {
+    std::vector<const Entry*> found;
     if (pixels == nullptr || width <= 0 || height <= 0) {
-        return nullptr;
+        return found;
     }
     const std::uint32_t hash = picture_hash(pixels, width, height);
     for (const Entry& entry : list) {
         if (entry.picture == hash) {
-            return &entry;
+            found.push_back(&entry);
         }
     }
-    return nullptr;
+    return found;
 }
 
 } // namespace
@@ -470,7 +477,9 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
 
 const CutPicture* find_cut_picture(const std::uint8_t* pixels, int width,
                                    int height) {
-    return find_picture(kCutPictures, pixels, width, height);
+    const std::vector<const CutPicture*> found =
+        find_picture(kCutPictures, pixels, width, height);
+    return found.empty() ? nullptr : found.front();
 }
 
 display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
@@ -520,9 +529,17 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
     return edge;
 }
 
-const PatchedPicture* find_patched_picture(const std::uint8_t* pixels,
-                                           int width, int height) {
-    return find_picture(kPatchedPictures, pixels, width, height);
+std::vector<const PatchedPicture*> find_patched_pictures(
+    const std::vector<int>& rows, const std::uint8_t* pixels, int width,
+    int height) {
+    std::vector<const PatchedPicture*> found;
+    for (const PatchedPicture* const patched :
+         find_picture(kPatchedPictures, pixels, width, height)) {
+        if (std::find(rows.begin(), rows.end(), patched->row) != rows.end()) {
+            found.push_back(patched);
+        }
+    }
+    return found;
 }
 
 std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
@@ -535,6 +552,22 @@ std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
         return {};
     }
     std::vector<PatchPixel> patch;
+    for (const PixelRun& run : patched.pixels) {
+        for (int x = run.x; x < run.x + run.count; ++x) {
+            const int from_x = x + patched.x;
+            const int from_y = run.y + patched.y;
+            if (x >= width || run.y >= height || from_x < 0 ||
+                from_x >= source_width || from_y < 0 ||
+                from_y >= source_height) {
+                return {};
+            }
+            patch.push_back({static_cast<std::size_t>(run.y * width + x),
+                             source[from_y * source_width + from_x]});
+        }
+    }
+    if (patched.row != 123) {
+        return patch;
+    }
     for (int row = 0; row < source_height; ++row) {
         for (int column = 0; column < source_width; ++column) {
             const std::uint8_t pixel = source[row * source_width + column];

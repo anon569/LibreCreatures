@@ -109,6 +109,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {121, "a face wider than the head is drawn whole", "Creatures", FixTier::default_on},
     {122, "cut-off edges of some creatures' pictures put back", "Creatures", FixTier::default_on},
     {123, "holes in a Santa Norn's eyes filled in", "Creatures", FixTier::default_on},
+    {124, "a gap beside a Purple Mountain Norn's hand closed", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

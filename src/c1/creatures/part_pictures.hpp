@@ -10,8 +10,8 @@
 
 namespace creatures1::creatures {
 
-// LibreCreatures deviations (original-bugs.md rows 117, 118, 120, 122 and 123):
-// how some of the shipped norns' and grendels' pictures are stored.
+// LibreCreatures deviations (original-bugs.md rows 117, 118, 120 and 122 to
+// 124): how some of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -70,8 +70,16 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
                                 const std::uint8_t* whole, int whole_width,
                                 int whole_height);
 
-// A picture that gets pixels out of one in another file.
+// Some pixels in one line of a picture.
+struct PixelRun {
+    std::uint8_t x;
+    std::uint8_t y;
+    std::uint8_t count;
+};
+
+// A picture that gets pixels out of another one.
 struct PatchedPicture {
+    int row;                     // of original-bugs.md
     std::uint32_t picture;       // known by its sizes and pixels, as in row 120
     std::uint32_t source;        // the other one, likewise
     display::SpriteFileId file;  // the file that has it
@@ -79,14 +87,23 @@ struct PatchedPicture {
     // Where the patched picture's upper left corner lies on it.
     std::int8_t x;
     std::int8_t y;
+    // The pixels that it gets from there.  Row 123 goes by their colour.
+    PixelRun pixels[9] = {};
 };
 
 // Row 123: the head of the Santa Norn of slot 3, A003.spr, is that of the grown
 // male Horse Norn, A022.spr, in red and with a hat and a beard.  Two greens of
 // the iris are missing from the whole file, so the eyes have holes in ten of
-// its pictures.  Null for a picture that gets nothing.
-const PatchedPicture* find_patched_picture(const std::uint8_t* pixels,
-                                           int width, int height);
+// its pictures.
+// Row 124: the right thigh of the grown female Purple Mountain Norn from
+// behind, F424.spr 9, is narrower than the male's, F024.spr 9.  With the joints
+// of row 116 the background shows between it and the hand.  It gets nine pixels
+// of the male's outline.
+//
+// What a picture gets by the given rows, in the order in which it gets it.
+std::vector<const PatchedPicture*> find_patched_pictures(
+    const std::vector<int>& rows, const std::uint8_t* pixels, int width,
+    int height);
 
 // A pixel that a picture gets, by its place in the picture.
 struct PatchPixel {
@@ -94,9 +111,9 @@ struct PatchPixel {
     std::uint8_t colour;
 };
 
-// What a patched picture gets: the two greens of the other one, for its holes.
-// Empty if that is another picture than it should be, or has them where there
-// is no hole.
+// What a patched picture gets out of the other one: the pixels that are listed
+// or, in row 123, the two greens for its holes.  Empty if that is another
+// picture than it should be, or has a green where there is no hole.
 std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
                                       const std::uint8_t* pixels, int width,
                                       int height, const std::uint8_t* source,
