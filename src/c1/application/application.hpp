@@ -357,13 +357,45 @@ public:
 void force_age_selected_creature_one_stage(
     ForceAgeSelectedCreatureHost& host);
 
+// Row 114: what the main loop keeps to count the cycles it sleeps through,
+// all 0 without the row.  Times are in the unit of the host's clock.
+struct IdleSleepState {
+    // The time fifty polled cycles take, and the idle periods left until the
+    // loop times them again.
+    std::int64_t time_of_fifty = 0;
+    std::int32_t periods_until_timing = 0;
+    std::int64_t timing_start = 0;
+    std::int64_t timing_middle = 0;
+    // The time slept in this idle period, and the cycles that stands for.
+    std::int64_t slept_time = 0;
+    std::int32_t slept_cycles = 0;
+};
+
 struct IdleCadenceState {
     std::int32_t current_idle_cycle = 0;
     std::int32_t smoothed_idle_cycle = 0;
+    IdleSleepState sleep{};
 };
 
 void update_idle_cadence(IdleCadenceState& state,
                          std::int32_t idle_cycle_index);
+
+// What one idle cycle of the main loop needs from the framework and the
+// thread.
+class IdleCycleHost {
+public:
+    virtual ~IdleCycleHost() = default;
+
+    // CWinApp::OnIdle; true while the framework has more idle work to do.
+    virtual bool run_framework_idle_work(std::int32_t idle_cycle_index) = 0;
+    // Row 114: a steady clock in any unit, and a sleep that lasts until the
+    // thread has a message to look at.
+    virtual std::int64_t read_clock() = 0;
+    virtual void sleep_until_message() = 0;
+};
+
+void run_idle_cycle(IdleCadenceState& state, std::int32_t idle_cycle_index,
+                    IdleCycleHost& host);
 
 class FileCommandHost {
 public:

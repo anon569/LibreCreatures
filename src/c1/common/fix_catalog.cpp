@@ -104,6 +104,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {111, "hand lets go of what a script takes", "The hand and the interface", FixTier::locked},
     {112, "a script goes on after scrx", "Kit protocol and sound", FixTier::locked},
     {113, "kit command waits for the player's answer", "Kit protocol and sound", FixTier::locked},
+    {114, "waiting does not keep a processor core busy", "The hand and the interface", FixTier::default_on},
     {115, "a file dropped on the window is not opened", "The hand and the interface", FixTier::locked},
     {116, "creatures' heads and limbs joined where they belong", "Creatures", FixTier::default_on},
     {117, "misplaced pictures of three creatures shown in the right view", "Creatures", FixTier::default_on},

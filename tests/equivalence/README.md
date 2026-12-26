@@ -1207,6 +1207,43 @@ on a creature already infected.
   environment bacterium (004332af) before it tests the target's state
   (004332c0), LC took it after, so it was one roll short.
 
+## The main loop's idle cycle: `SFCApp::OnIdle` @0043f360 (CE 10.3)
+
+The original keeps the idle measure, which the infection roll above reads,
+in two numbers. A positive idle count is stored as the current one
+(@00472eb8); any other count takes that into the average (@00468d90). Both
+ways it then calls CWinApp::OnIdle (import 10383 of mfc140) with the count
+and returns TRUE whatever that answers, so the main loop never waits for a
+message.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_idle.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+- **Same counts:** each case starts both sides from the same two numbers
+  and gives them the counts of MFC's main loop: one to five idle periods of
+  0, 1, 2, ..., some with a jump to the large counts of a paused world, and
+  now and then the -1 of a socket's loop. The framework is a recorder that
+  answers the same on both sides: more work up to 0 and none above, as
+  MFC's, or any answer in a quarter of the cycles. After every cycle the
+  two numbers and the framework's call (its count, and the two numbers as
+  they were at that moment) must match, and the original must have returned
+  TRUE.
+- **Same free time:** both sides run MFC's loop through 80 idle periods per
+  case, on a machine that takes the same time for every cycle (0.1 to 50
+  microseconds), in worlds with plenty of free time, with next to none and
+  in between. The original runs one cycle after the other. LC does the same
+  or, with row 114, sleeps until the message and counts the cycles that
+  would have fit. After every period the two numbers must match.
+- Row 114 is the only switch in the code under test. The program checks
+  that LC never sleeps with framework work left, at a count of 0 or -1, or
+  in a period that leaves the average under 200, twice the limit under
+  which the infection roll's odds double.
+- On a real machine the cycles do not all take the same time, so there the
+  average can be a few percent off while the loop sleeps. Under 200 it
+  polls, and the average moves as the original's does.
+
+@FIRST_RUN@
+
 ## The status for kits: `Creature::FormatStatusForExternalQuery` @0040e520 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_status.sh \

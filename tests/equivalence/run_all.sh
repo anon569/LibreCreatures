@@ -90,6 +90,7 @@ selection 20000 1000 -
 locus 1 1 -
 bacterium 100000 5000 -
 infection 200000 10000 -
+idle 20000 1000 -
 voice 2000 100 i
 status 20000 1000 i
 status_bar 20000 1000 i

@@ -325,6 +325,9 @@
 #ifndef LC_FIX_95
 #define LC_FIX_95 LC_FIX_DEFAULT  // the hand keeps its hold while the view is dragged
 #endif
+#ifndef LC_FIX_114
+#define LC_FIX_114 LC_FIX_DEFAULT  // waiting does not keep a processor core busy
+#endif
 
 // Kit protocol and sound.
 #ifndef LC_FIX_35

@@ -1,8 +1,10 @@
 #include "application.hpp"
 
+#include "../common/compat.hpp"
 #include "../scripting/classifier_scripts.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
@@ -479,11 +481,93 @@ void force_age_selected_creature_one_stage(
 void update_idle_cadence(IdleCadenceState& state,
                          std::int32_t idle_cycle_index) {
     if (idle_cycle_index > 0) {
-        state.current_idle_cycle = idle_cycle_index;
+        state.current_idle_cycle = idle_cycle_index + state.sleep.slept_cycles;
         return;
     }
     state.smoothed_idle_cycle =
         (state.current_idle_cycle + state.smoothed_idle_cycle * 4) / 5;
+    state.sleep.slept_time = 0;
+    state.sleep.slept_cycles = 0;
+    if (state.sleep.periods_until_timing > 0) {
+        --state.sleep.periods_until_timing;
+    }
+}
+
+namespace {
+
+// Row 114: the loop sleeps only in an idle period that leaves the average at
+// this or more, twice the limit of the infection roll (world/tick.cpp).
+constexpr std::int64_t kSafeIdleAverage = 200;
+
+// Whether the average is safe even if the idle period ends with this cycle.
+bool idle_average_is_safe(const IdleCadenceState& state) {
+    return state.current_idle_cycle + std::int64_t{4} * state.smoothed_idle_cycle >=
+           5 * kSafeIdleAverage;
+}
+
+// Times fifty polled cycles twice, after the first fifty, and keeps the
+// shorter time: a repaint or another program may interrupt one of them.  If
+// both are interrupted, a sleep counts for too little until the next timing;
+// the average then reads low, but a sleep never leaves it under the safe one.
+void time_polled_cycles(IdleSleepState& sleep, std::int32_t idle_cycle_index,
+                        IdleCycleHost& host) {
+    constexpr std::int32_t kIdlePeriodsPerTiming = 64;
+    if (idle_cycle_index == 50) {
+        sleep.timing_start = host.read_clock();
+    } else if (idle_cycle_index == 100) {
+        sleep.timing_middle = host.read_clock();
+    } else if (idle_cycle_index == 150) {
+        const std::int64_t shorter =
+            std::min(sleep.timing_middle - sleep.timing_start,
+                     host.read_clock() - sleep.timing_middle);
+        if (shorter > 0) {
+            sleep.time_of_fifty = shorter;
+            sleep.periods_until_timing = kIdlePeriodsPerTiming;
+        }
+    }
+}
+
+// Sleeps until the next message and counts the cycles the loop would have
+// begun in that time.
+void sleep_through_idle_cycles(IdleCadenceState& state, IdleCycleHost& host) {
+    // The average adds five of these in 32 bits.
+    constexpr double kMostSleptCycles = 400'000'000.0;
+    IdleSleepState& sleep = state.sleep;
+    const std::int64_t start = host.read_clock();
+    host.sleep_until_message();
+    sleep.slept_time += host.read_clock() - start;
+    const double cycles = 50.0 * static_cast<double>(sleep.slept_time) /
+                          static_cast<double>(sleep.time_of_fifty);
+    const auto slept_cycles = static_cast<std::int32_t>(
+        std::ceil(std::clamp(cycles, 0.0, kMostSleptCycles)));
+    state.current_idle_cycle += slept_cycles - sleep.slept_cycles;
+    sleep.slept_cycles = slept_cycles;
+}
+
+} // namespace
+
+void run_idle_cycle(IdleCadenceState& state, std::int32_t idle_cycle_index,
+                    IdleCycleHost& host) {
+    update_idle_cadence(state, idle_cycle_index);
+    const bool framework_has_more =
+        host.run_framework_idle_work(idle_cycle_index);
+    // LibreCreatures deviation (original-bugs.md row 114): SFCApp::OnIdle
+    // @ 0x0043f360 asks for the next cycle at once whatever the framework
+    // reports, so the original looks for a message over and over and keeps a
+    // processor core busy even in a paused world.  Sleep until there is a
+    // message instead, and count the cycles that would have fit.  The
+    // infection roll's odds double while the average is under 100, in a world
+    // that leaves the machine hardly any free time.  There the loop polls as
+    // the original does, so the odds change when the original's do.  A cycle
+    // that is not positive starts an idle period and always has work.
+    if (!LC_FIX(114) || idle_cycle_index <= 0 || framework_has_more) {
+        return;
+    }
+    if (!idle_average_is_safe(state) || state.sleep.periods_until_timing == 0) {
+        time_polled_cycles(state.sleep, idle_cycle_index, host);
+        return;
+    }
+    sleep_through_idle_cycles(state, host);
 }
 
 namespace {

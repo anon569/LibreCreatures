@@ -478,6 +478,23 @@ for mode in fixed native; do
     $cxx $flags $define -o "$exe" "$here/infection_equivalence.cpp" "$here/native_image.cpp" \
         "$out/infection_traps_$mode.cpp" "$src/world/tick.cpp" $creature
 done
+# One idle cycle of the main loop: application.cpp; what the rest of it can
+# reach is trap stubs.  row114: native with that row fixed, to show that LC
+# as shipped sleeps because of that row alone.
+idle="$src/application/application.cpp $src/common/compat.cpp"
+for mode in fixed native row114; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+        row114) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_114=1" ;;
+    esac
+    exe="$out/idle_equivalence_$mode.exe"
+    $cxx $flags $define -Wl,--no-demangle -o "$exe" "$here/idle_equivalence.cpp" \
+        "$here/native_image.cpp" $idle > "$out/idle_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/idle_$mode.link" "$out/idle_traps_$mode.cpp"
+    $cxx $flags $define -o "$exe" "$here/idle_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/idle_traps_$mode.cpp" $idle
+done
 # A creature's bacterium: the creature closure.
 for mode in fixed native; do
     case $mode in

@@ -50,10 +50,10 @@ public:
         // cycle, a non-positive one folds it into the smoothed average, and
         // BOTH paths call the base and return TRUE regardless of what the
         // base reports -- which is what keeps idle processing running.
-        creatures1::application::update_idle_cadence(
+        IdleCycleAdapter host(*this);
+        creatures1::application::run_idle_cycle(
             app_state_.idle_cadence,
-            static_cast<std::int32_t>(idle_cycle_index));
-        CWinApp::OnIdle(idle_cycle_index);
+            static_cast<std::int32_t>(idle_cycle_index), host);
         return TRUE;
     }
 
@@ -79,6 +79,42 @@ public:
     afx_msg void OnFileOpenPausingWorld() { run_file_command(true); }
 
 private:
+    class IdleCycleAdapter final
+        : public creatures1::application::IdleCycleHost {
+    public:
+        explicit IdleCycleAdapter(C1Application& app) : app_(app) {}
+
+        bool run_framework_idle_work(std::int32_t idle_cycle_index) override {
+            return app_.CWinApp::OnIdle(idle_cycle_index) != FALSE;
+        }
+
+        std::int64_t read_clock() override {
+            LARGE_INTEGER reading{};
+            QueryPerformanceCounter(&reading);
+            return reading.QuadPart;
+        }
+
+        void sleep_until_message() override {
+            // QS_TOUCH and QS_POINTER: touch input has its own bits from
+            // Windows 8 on, and Windows 7 refuses them.
+            constexpr DWORD kTouchInput = 0x0800 | 0x1000;
+            if (!wait_for_input(QS_ALLINPUT | kTouchInput)) {
+                wait_for_input(QS_ALLINPUT & ~kTouchInput);
+            }
+        }
+
+    private:
+        // Returns true once the queue holds a message, seen before or not,
+        // and false at once if the mask is refused.
+        static bool wait_for_input(DWORD wake_mask) {
+            return MsgWaitForMultipleObjectsEx(0, nullptr, INFINITE, wake_mask,
+                                               MWMO_INPUTAVAILABLE) !=
+                   WAIT_FAILED;
+        }
+
+        C1Application& app_;
+    };
+
     class FileCommandAdapter final
         : public creatures1::application::FileCommandHost {
     public:

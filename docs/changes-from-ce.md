@@ -420,6 +420,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - One copy of the game per world: a world already open in another copy is
   refused with the reason, instead of the two saving over each other.
 - A maximised window is restored maximised.
+- The game no longer keeps a processor core busy while it waits for the
+  world's next step, the mouse or a key, nor while the world is paused.
+  (row 114)
 - Above 100% display scaling, the toolbar's pictures and buttons are
   enlarged by the whole multiple nearest the display scale (doubled from
   150%, tripled from 250%), with every pixel kept sharp, and the speech
