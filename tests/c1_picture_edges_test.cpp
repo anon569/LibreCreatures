@@ -4,8 +4,9 @@
 // (creatures/skeleton) and what is drawn again when the creature moves.  And
 // the pictures that get single pixels out of other ones: heads with holes in
 // the eyes, a thigh with gaps in its outline, a forearm with a patch in another
-// colour, heads with what is left of the open eyes on the lids and one with the
-// face of a younger norn (rows 123 to 127).
+// colour, heads with what is left of the open eyes on the lids, one with the
+// face of a younger norn and heads with another colour in the eyes (rows 123 to
+// 128).
 //
 //   c1_picture_edges_test [<game folder>]
 //
@@ -54,7 +55,7 @@ namespace {
 constexpr std::size_t kEyesShut = 13;
 
 // The rows of original-bugs.md that give a picture single pixels.
-const std::vector<int> kPatchRows{123, 124, 125, 126, 127};
+const std::vector<int> kPatchRows{123, 124, 125, 126, 127, 128};
 
 void check(bool ok, const std::string& what) {
     if (!ok) {
@@ -1207,6 +1208,32 @@ void check_angry_face() {
                "without her own face with the eyes open");
 }
 
+// Row 128: two pixels in the eyes of the happy grown female Ron Norn, A426.spr
+// 10, take the colours of those on their left and their right.
+void check_eye_colours() {
+    const Drawing before = with_run(
+        with_run(made_up(29, 23, 77, {7, 52, 225, 130, 184}), 21, 17,
+                 {117, 106}),
+        27, 21, {107, 118});
+    const Drawing after =
+        with_run(with_run(before, 21, 17, {117, 117}), 27, 21, {118, 118});
+    const Kind grown{GenomeSex::female, GenomeLifeStage::stage_two, 6};
+    check_head(grown, {{10, before}}, {{10, LC_FIX(128) ? after : before}}, {},
+               "the eyes of a female Ron Norn");
+
+    // One at the edge of her eye, A426.spr 1, goes.  The child's picture,
+    // A416.spr 1, has nothing there.
+    const Drawing side =
+        with_run(made_up(38, 21, 78, {65, 121, 1, 212, 94}), 36, 19, {107});
+    const Drawing child =
+        with_run(made_up(33, 18, 79, {200, 163, 4, 225, 134}), 31, 16, {0});
+    check_head(grown, {{1, side}},
+               {{1, LC_FIX(128) ? with_run(side, 36, 19, {0}) : side}},
+               {{"A416.SPR", {{1, child}}}}, "the edge of her eye");
+    check_head(grown, {{1, side}}, {{1, side}}, {},
+               "without the child's file it stays");
+}
+
 world::WorldRect area_of(const BodyPart& part, bool with_edge) {
     const display::Image& image =
         part.gallery()->images[part.current_image_index()];
@@ -1711,6 +1738,29 @@ void check_shipped_angry_face(const Files& files, const Drawing& aged) {
     }
 }
 
+// A pixel in a female Ron Norn's eye is the only one of its colour in the
+// picture.  The male of the same age has it in his.  It gets another colour of
+// the picture, or goes where it is at the edge.
+void check_shipped_eye_colour(const Drawing& female, const Drawing& male,
+                              const std::vector<PatchPixel>& patch) {
+    const std::uint8_t green = female.pixels.at(patch.at(0).at);
+    const int x = static_cast<int>(patch.at(0).at) % female.width;
+    const int y = static_cast<int>(patch.at(0).at) / female.width;
+    const bool at_edge =
+        pixel_at(female, x - 1, y) == 0 || pixel_at(female, x + 1, y) == 0;
+    const std::uint8_t colour = patch.at(0).colour;
+    check(at_edge ? colour == 0
+                  : colour != green &&
+                        std::count(female.pixels.begin(), female.pixels.end(),
+                                   colour) != 0,
+          "a colour of the picture, or nothing at its edge");
+    check(patch.size() == 1 &&
+              std::count(female.pixels.begin(), female.pixels.end(), green) ==
+                  1 &&
+              std::count(male.pixels.begin(), male.pixels.end(), green) != 0,
+          "the male's green");
+}
+
 // Which of them get single pixels out of another one.
 void check_shipped_patches(const Files& files) {
     // The pixels by row, file and picture.
@@ -1743,6 +1793,10 @@ void check_shipped_patches(const Files& files) {
                 } else if (patched->row == 126) {
                     open_eye += shipped_open_eye_pixels(
                         before, drawings.at(number - kEyesShut), patch);
+                } else if (patched->row == 128) {
+                    check_shipped_eye_colour(
+                        before, files.at("A0" + name.substr(2)).at(number),
+                        patch);
                 } else if (patched->row < 125) {
                     check_shipped_filling(files, name, number, source, patch);
                 }
@@ -1780,16 +1834,22 @@ void check_shipped_patches(const Files& files) {
                           {"A466",
                            {{14, 20}, {15, 17}, {16, 12}, {18, 20}, {19, 17},
                             {20, 12}}}}},
-                        {127, {{"A466", {{25, 159}}}}}},
-          "ten heads get 130 pixels, a thigh nine, a forearm six, 34 lids 195 "
-          "and a face 159");
+                        {127, {{"A466", {{25, 159}}}}},
+                        {128,
+                         {{"A406", {{10, 1}}},
+                          {"A416", {{10, 2}}},
+                          {"A426", {{1, 1}, {3, 1}, {5, 1}, {7, 1}, {10, 2}}},
+                          {"A466", {{10, 1}}}}}},
+          "ten heads get 130 pixels, a thigh nine, a forearm six, 34 lids 195, "
+          "a face 159 and eight heads ten");
     // The others are at the upper edge of six lids of Ron Norns that look up.
     check(open_eye == 183, "183 pixels on the lids are the open eye's");
     check(hashes == decltype(hashes){{123, 0xb427fbdf},
                                      {124, 0x39cd1474},
                                      {125, 0x6a982358},
                                      {126, 0xe6ef247c},
-                                     {127, 0xc5eab519}},
+                                     {127, 0xc5eab519},
+                                     {128, 0xc861753e}},
           "each picture gets just the pixels that it should");
     for (const auto& [row, of_row] : counts) {
         std::size_t pictures = 0;
@@ -1817,6 +1877,7 @@ int main(int argc, char** argv) {
     check_patched_pictures();
     check_shut_eyes();
     check_angry_face();
+    check_eye_colours();
     check_drawn_area();
     check_whole_creature();
     check_walk();
