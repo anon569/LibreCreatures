@@ -363,6 +363,7 @@ constexpr display::SpriteFileId sprite_file(const char (&name)[5]) {
 }
 
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
+constexpr display::SpriteFileId kAgedHead = sprite_file("A466");
 constexpr PatchedPicture kPatchedPictures[] = {
     // A003.spr 0 to 7, 16 and 20
     {123, 0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
@@ -458,6 +459,22 @@ constexpr PatchedPicture kPatchedPictures[] = {
      {{47, 24, 1}}},
     // A065.spr 24
     {126, 0x51fa99af, 0x0c189acc, sprite_file("A015"), 24, 0, 0, {{25, 25, 1}}},
+    // A466.spr 25
+    {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
+     {{0, 1, 2}, {33, 1, 2}, {0, 2, 3}, {33, 2, 2}, {0, 3, 2}, {3, 3, 1},
+      {34, 3, 1}, {0, 4, 2}, {31, 4, 2}}, kAgedHead},
+    {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
+     {{34, 4, 1}, {0, 5, 3}, {30, 5, 5}, {0, 6, 4}, {29, 6, 6}, {0, 7, 1},
+      {2, 7, 5}, {29, 7, 4}, {34, 7, 1}}, kAgedHead},
+    {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
+     {{0, 8, 1}, {2, 8, 7}, {27, 8, 5}, {34, 8, 1}, {0, 9, 1}, {3, 9, 1},
+      {5, 9, 5}, {26, 9, 4}, {0, 10, 1}}, kAgedHead},
+    {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
+     {{4, 10, 8}, {25, 10, 5}, {5, 11, 9}, {25, 11, 5}, {7, 12, 20},
+      {8, 13, 20}, {9, 14, 1}, {13, 14, 9}, {25, 14, 3}}, kAgedHead},
+    {127, 0x8d9a6b23, 0x364f6943, kAgedHead, 12, 0, 0,
+     {{9, 15, 1}, {17, 15, 2}, {27, 15, 1}, {29, 16, 1},
+      {8, 19, 1}}, kAgedHead},
 };
 
 // The two greens that the pictures of row 123 lack.
@@ -610,12 +627,13 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
 }
 
 std::vector<const PatchedPicture*> find_patched_pictures(
-    const std::vector<int>& rows, const std::uint8_t* pixels, int width,
-    int height) {
+    const std::vector<int>& rows, display::SpriteFileId file,
+    const std::uint8_t* pixels, int width, int height) {
     std::vector<const PatchedPicture*> found;
     for (const PatchedPicture* const patched :
          find_picture(kPatchedPictures, pixels, width, height)) {
-        if (std::find(rows.begin(), rows.end(), patched->row) != rows.end()) {
+        if (std::find(rows.begin(), rows.end(), patched->row) != rows.end() &&
+            (patched->only_in == 0 || patched->only_in == file)) {
             found.push_back(patched);
         }
     }
