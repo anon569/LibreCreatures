@@ -2,7 +2,7 @@
 
 This page tells how the game puts a creature's body together, what is wrong
 with the files it ships for that, how the faults were found, and what
-LibreFixes rows 116 to 118 and 120 to 125 change. It also lists what was found
+LibreFixes rows 116 to 118 and 120 to 128 change. It also lists what was found
 and left as it is, and what the correction does to the walk.
 
 The faults are in the shipped data, `Body Data/*.att` and `Images/*.spr`, not
@@ -87,7 +87,7 @@ So a joint is corrected when
    other one: the same limb on the other side, the colours where two parts lie
    on each other, the edges of two parts that hang side by side, both soles on
    the ground, the length of the whole leg, so that the roundings of its six
-   joints do not add up, or two equal steps (section 13).
+   joints do not add up, or two equal steps (section 14).
 
 Every correction by points 3 and 4 was then checked from the other side. What
 can be seen is not where a joint is counted but how two parts hang on each
@@ -575,22 +575,72 @@ own.
 The pictures are known by their sizes and all their pixels, and the list holds
 only which pixel goes where. The rest is as in section 10.
 
-## 12. What the rows do and do not do
+## 12. Eyelids and eyes: rows 126 to 128
+
+A head has thirteen pictures with the eyes open and the same thirteen with the
+eyes shut. The second set is shown when the creature blinks, as long as it
+sleeps and when it is dead. Rows 126 and 127 are about this set, row 128 is
+about the first one. For most of the pixels another picture shows what belongs
+there; for the others none does, and what they get is chosen. The angry face,
+pictures 12 and 25, is shown with row 88 only (section 7). While that row is
+off, row 127 and two of the pictures of row 126 make no difference on screen.
+
+- **The open eye on a shut lid, row 126.** In 34 pictures with the eyes shut the
+  lid leaves a part of the eye uncovered: 195 pixels of its colour, its white or
+  its glint. For 162 another picture shows the lid at this place, and they take
+  the pixel from there. For the other 33 none does. They take the pixel of the
+  lid next to them, which is a choice.
+
+  | Pictures | Pixels | Taken from |
+  | --- | --- | --- |
+  | `A466` 14 to 16 and 18 to 20, the senile Ron female to the sides | 98 | the child's, `A416`, the same pictures |
+  | `A016` and `A066` 16 and 20, the child and the senile Ron male, looking up | 40 | 32 from the grown one's lid, `A026` 16 and 20, and 8 from `A066` 3 and 7, where the lid of the open eye hangs lower |
+  | `A016` 25, the child Ron male's angry face | 16 | the senile one's, `A066` 25 |
+  | `A006` and `A406` 16 and 20, the baby Ron Norns, looking up | 14 | 8 from the grown ones' lids, `A026` and `A426` 16 and 20, and 6 from the lid next to them |
+  | `A026` and `A426` 16 and 20, the grown Ron Norns, looking up | 12 | the lid next to them |
+  | `A006` 24, `A065` 24, `A007` 25, and 16 and 20 of `A002`, `A402`, `A022`, `A062`, `A003` and `A007` | 15, one each | the lid next to them |
+
+- **A child's face on an old norn, row 127.** The angry face of the senile Ron
+  female with the eyes shut, `A466` 25, is the child's, `A416` 25, byte for
+  byte. Its ears are bright orange, while hers have greyed in the picture with
+  the eyes open, `A466` 12, so they flash up when she blinks. Her three other
+  pictures from the front with the eyes shut are her own ones with the eyes open
+  and the child's eyelids on them, but for 9 to 30 pixels. This one is now made
+  in the same way: 159 pixels, all that are different outside of the child's
+  eyelids, come from `A466` 12. As the child's file has the same picture and is
+  right, this one is known by the name of its file, too.
+- **Green in blue eyes, row 128.** The heads of the female Ron Norns are the
+  males' in other colours, with blue eyes for green ones. In eight pictures ten
+  pixels of the green are left: `A406` and `A466` 10, one each, `A416` and
+  `A426` 10, two each, the happy face, and `A426` 1, 3, 5 and 7, one each. Each
+  is the only one of its colour in its picture, and the male's picture of the
+  same age and view has that colour. No picture shows what was meant there. They
+  take the colour of a pixel close by in the same picture, which is a choice.
+
+The list is the one of sections 10 and 11, and all pixels are read from the
+pictures as they are in the files. Two pixels are in two of the rows: the Santa
+Norn's eyes in `A003` 16 and 20 have one hole each, and the green that row 123
+fills it with is itself one that is left on the Horse Norn's lid, in `A022` 16
+and 20. The lid's colour of row 126 goes over it. Pixels of the outline, the
+skin and the fur beside a lid stay as they are.
+
+## 13. What the rows do and do not do
 
 - The files on disk stay as they are.
 - A table is known by its numbers together with the sizes of its ten pictures,
   a head or an arm by the sizes of its pictures, not by the file's name. Other
   breeds, edited tables and replaced pictures are left alone; a copy of a
-  shipped breed under another name is corrected too.
+  shipped breed under another name is corrected too. Only the picture of row 127
+  is known by its file's name as well.
 - A body keeps its joints in the saved world. So row 116 reaches a creature
   when its body is built: at birth, at each new life stage, and each time a
   world opens. Its pictures are in a sprite file of its own that is written at
-  the same time, so this goes for rows 120 and 123 to 125 too, and the pixels of
+  the same time, so this goes for rows 120 and 123 to 128 too, and the pixels of
   row 122 are read then as well. Rows 117, 118 and 121 work at once.
 - The poses and the genes are not changed, but the walk depends on the joints
-  (section 13).
+  (section 14).
 
-## 13. The walk
+## 14. The walk
 
 A creature stands on the toes of one foot and changes to the other one as soon
 as that reaches lower, so how far it gets depends on the joints of its legs. In
@@ -654,7 +704,7 @@ with the standing one or a pixel above it. That is the sum of twelve joints of
 two legs, which the outlines tell only to a pixel or two, and moving a joint
 for it would bring other poses' soles out of level. So their joints stay.
 
-## 14. The tests
+## 15. The tests
 
 Without the game's files `tests/c1_joint_tables_test.cpp`,
 `tests/c1_part_pictures_test.cpp` and `tests/c1_picture_edges_test.cpp` test the
@@ -673,6 +723,7 @@ same joints at any age and that every face is drawn anew whole. The second
 checks what sections 6 and 8 say of the files, and that every picture with the
 eyes shut has more pixels in common with its open twin where row 118 puts it
 than at any other place, but for three of the eight that lie between two
-pixels. The third finds the 75 pictures of section 9, the ten of section 10 and
-the three of section 11 among all of them, counts what each gets and compares it
-with the drawing round it and, for the eyes, with the other Santa Norn's.
+pixels. The third finds the 75 pictures of section 9, the ten of section 10, the
+three of section 11 and the 43 of section 12 among all of them, counts what each
+gets and compares it with the drawing round it and, for the eyes, with the other
+Santa Norn's, with the same head's when they are open and with the male's.

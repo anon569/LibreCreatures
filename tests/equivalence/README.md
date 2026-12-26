@@ -1668,23 +1668,26 @@ control sets.
 - LC as shipped: 492 differing cases, the same cases as the build with
   only row 83 fixed. (The 8 refused cases stop before row 83 shows.)
 
-Run of 2026-12-26 (rows 88, 116 to 118, 120 and 122 to 125 added): 14 genomes,
+Run of 2026-12-26 (rows 88, 116 to 118, 120 and 122 to 128 added): 14 genomes,
 500 cases, 2,095 loads (9 refused by both sides), 25,032 body parts, 301 MB of
 sprite file.
 - LC native: 0 differing cases.
 - LC as shipped: 491 differing cases, the same cases as the build with only
-  rows 83, 88, 116 to 118, 120 and 122 to 125 fixed. (The 9 refused cases stop
+  rows 83, 88, 116 to 118, 120 and 122 to 128 fixed. (The 9 refused cases stop
   before row 83 shows.) A build with only rows 116 to 118 and 120 fixed
   differs in the same 491 cases.
 - A build with only row 122 fixed: 0 differing cases. What the row puts back
   is drawn beside the pictures and is not in the sprite file.
 - A build with only row 124 fixed: 28 differing cases, the females of `dad3.gen`
   and `mum3.gen`, the Purple Mountain Norns, from stage 2 on.
-- None of the 14 genomes is a Santa Norn's or a Forest Norn's. With `dad1.gen`,
-  `mum1.gen` and copies of the two with breed slot 3 in their appearance genes,
-  a build with only row 123 fixed differs in 131 of 500 cases, the males with
-  the head `A003.spr`. With slot 5 in the copies one with only row 125 fixed
-  differs in 116, the females from stage 1 on.
+- A build with only row 126 fixed: 77 differing cases, all with `dad6.gen` or
+  `mum5.gen`, the Horse Norns.
+- None of the 14 genomes is a Santa Norn's, a Forest Norn's or a Ron Norn's. So
+  the other rows were run with `dad1.gen`, `mum1.gen` and copies of the two with
+  breed slot 3, 5 or 6 in their appearance genes, one row at a time. Slot 3, row
+  123: 131 of 500 cases differ, the males with the head `A003.spr`. Slot 5, row
+  125: 116, the females from stage 1 on. Slot 6, row 127: 23, the females at
+  stage 6. Slot 6, row 128: 132, the females. LC native with slot 6: 0.
 - In all these cases the two sprite files have the same size and are equal up to
   the first of the pictures that the row repairs.
 
