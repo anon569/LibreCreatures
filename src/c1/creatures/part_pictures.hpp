@@ -11,7 +11,7 @@
 namespace creatures1::creatures {
 
 // LibreCreatures deviations (original-bugs.md rows 117, 118, 120 and 122 to
-// 126): how some of the shipped norns' and grendels' pictures are stored.
+// 127): how some of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -90,6 +90,9 @@ struct PatchedPicture {
     std::int8_t y;
     // The pixels that it gets from there.  Row 123 goes by their colour.
     PixelRun pixels[9] = {};
+    // The file where it gets them, if another one has the same picture and is
+    // right.
+    display::SpriteFileId only_in = 0;
 };
 
 // Row 123: the head of the Santa Norn of slot 3, A003.spr, is that of the grown
@@ -106,11 +109,15 @@ struct PatchedPicture {
 // Row 126: 34 pictures of heads with the eyes shut have pixels of the open eye
 // on the lids, most of them the Ron Norns'.  They take those of the lid that
 // another picture shows there or, where none does, the ones beside them.
+// Row 127: the angry face of the senile female Ron Norn with the eyes shut,
+// A466.spr 25, is the child's.  All but the eyelids comes from her own with the
+// eyes open, picture 12.
 //
-// What a picture gets by the given rows, in the order in which it gets it.
+// What a picture of this file gets by the given rows, in the order in which it
+// gets it.
 std::vector<const PatchedPicture*> find_patched_pictures(
-    const std::vector<int>& rows, const std::uint8_t* pixels, int width,
-    int height);
+    const std::vector<int>& rows, display::SpriteFileId file,
+    const std::uint8_t* pixels, int width, int height);
 
 // A pixel that a picture gets, by its place in the picture.
 struct PatchPixel {
