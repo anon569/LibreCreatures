@@ -1,13 +1,16 @@
 // The edges that are drawn beside creatures' pictures that were cut off
 // (original-bugs.md row 122): how a picture is drawn with one (display/image),
 // where it comes from (creatures/part_pictures), how a creature gets it
-// (creatures/skeleton) and what is drawn again when the creature moves.
+// (creatures/skeleton) and what is drawn again when the creature moves.  And
+// the holes in a Santa Norn's eyes, which are filled out of another picture,
+// too (row 123).
 //
 //   c1_picture_edges_test [<game folder>]
 //
 // Without an argument it needs no game files: the pictures are made up, some
 // of them with the hash of a shipped one.  With a game folder it checks which
-// of the shipped pictures get an edge and that it goes on with the drawing.
+// of the shipped pictures get an edge and that it goes on with the drawing,
+// and which have such holes and that what fills them belongs there.
 #include "common/compat.hpp"
 #include "creatures/genome.hpp"
 #include "creatures/part_pictures.hpp"
@@ -466,6 +469,67 @@ void check_missing_edge() {
           "a picture that is not cut off");
 }
 
+// A drawing with the pixels that it gets.
+Drawing with_patch(Drawing drawing, const std::vector<PatchPixel>& patch) {
+    for (const PatchPixel& pixel : patch) {
+        drawing.pixels.at(pixel.at) = pixel.colour;
+    }
+    return drawing;
+}
+
+void check_picture_patch() {
+    // What a picture of 3 x 2 gets out of another one that lies there.
+    const auto patch = [](const Pixels& pixels, const Drawing& source, int x,
+                          int y) {
+        return picture_patch({0, hash_of(source), 0, 0,
+                              static_cast<std::int8_t>(x),
+                              static_cast<std::int8_t>(y)},
+                             pixels.data(), 3, 2, source.pixels.data(),
+                             source.width, source.height);
+    };
+    const Drawing holes{3, 2, {1, 0, 2, 3, 0, 4}};
+    const Pixels& before = holes.pixels;
+    const Drawing eyes{5, 3, {9, 9, 9, 9, 9, 9, 7, 81, 5, 9, 9, 7, 86, 5, 9}};
+    check(with_patch(holes, patch(before, eyes, 1, 1)).pixels ==
+              Pixels{1, 81, 2, 3, 86, 4},
+          "the holes get the two greens and nothing else");
+
+    check(patch(before, eyes, 0, 1).empty() &&
+              patch(before, eyes, 2, 1).empty(),
+          "a green where the picture is drawn");
+    check(patch(before, eyes, 1, 2).empty() &&
+              patch(before, eyes, 1, 0).empty(),
+          "a green above or below the picture");
+    // Where the row before or the next one goes on with a hole.
+    const Pixels open{0, 1, 0, 0, 2, 0};
+    const Drawing green{1, 1, {81}};
+    check(patch(open, green, 1, -1).empty() &&
+              patch(open, green, -3, 0).empty(),
+          "a green beside the picture");
+    check(patch(before, {3, 2, {7, 7, 7, 7, 7, 7}}, 0, 0).empty(),
+          "no green at all");
+
+    // Another picture than it should be.
+    const PatchedPicture patched{0, hash_of(eyes), 0, 0, 1, 1};
+    Drawing changed = eyes;
+    changed.pixels[0] = 8;
+    check(picture_patch(patched, before.data(), 3, 2, changed.pixels.data(), 5,
+                        3)
+                  .empty() &&
+              picture_patch(patched, before.data(), 3, 2, eyes.pixels.data(), 3,
+                            5)
+                  .empty() &&
+              picture_patch(patched, before.data(), 3, 2, nullptr, 0, 0)
+                  .empty() &&
+              picture_patch(patched, nullptr, 3, 2, eyes.pixels.data(), 5, 3)
+                  .empty(),
+          "another picture than it should be fills nothing");
+    check(find_patched_picture(nullptr, 5, 3) == nullptr &&
+              find_patched_picture(eyes.pixels.data(), 0, 0) == nullptr &&
+              find_patched_picture(eyes.pixels.data(), 5, 3) == nullptr,
+          "a picture without holes");
+}
+
 // Pictures that are cut off and the ones that show what they lack, as they are
 // in the files.  Five pixels of a row give each the hash of a shipped picture:
 // A015.spr 17 and 0, B015.spr 4 and 0, C026.spr 6 and F026.spr 2, F006.spr 6
@@ -513,6 +577,30 @@ const Drawing kWholeRightThigh{10, 4, {
     71, 71, 71, 71, 71, 71, 73, 0, 0, 0,
     71, 71, 71, 71, 71, 71, 74, 0, 0, 0,
     1, 171, 25, 59, 63, 71, 75, 0, 0, 0}};
+
+// A head with holes in its eye and the one that it was made from, with the
+// hashes of A003.spr 0 and A022.spr 0.  The latter has a white pixel, which row
+// 120 takes out when a norn with that head is built, but it is known with it.
+const Drawing kHeadWithHoles{6, 5, {
+    0, 91, 91, 91, 91, 0,
+    91, 92, 0, 0, 93, 91,
+    91, 94, 0, 0, 95, 91,
+    91, 96, 0, 97, 98, 91,
+    91, 1, 208, 239, 189, 188}};
+const Drawing kFilledHead{6, 5, {
+    0, 91, 91, 91, 91, 0,
+    91, 92, 81, 86, 93, 91,
+    91, 94, 86, 81, 95, 91,
+    91, 96, 81, 97, 98, 91,
+    91, 1, 208, 239, 189, 188}};
+const Drawing kHeadWithoutHoles{12, 7, {
+    0, 0, 0, 255, 99, 99, 99, 0, 0, 0, 0, 0,
+    0, 0, 0, 99, 99, 99, 99, 99, 99, 99, 0, 0,
+    0, 99, 99, 99, 99, 91, 91, 91, 91, 99, 99, 0,
+    0, 99, 99, 99, 91, 92, 81, 86, 93, 91, 99, 0,
+    0, 99, 99, 99, 91, 94, 86, 81, 95, 91, 99, 0,
+    0, 99, 99, 99, 91, 96, 81, 97, 98, 91, 0, 0,
+    0, 0, 1, 135, 141, 77, 243, 91, 91, 91, 0, 0}};
 
 // The edges of a creature's pictures by part and number.
 using Edges = std::map<std::pair<std::size_t, std::size_t>,
@@ -803,6 +891,51 @@ void check_other_limbs() {
             check(has_edge(), "or else the game's");
         }
     }
+}
+
+// The holes in a Santa Norn's eyes are filled in its own file, out of A022.spr
+// in the world's folder or else in the game's.
+void check_filled_eyes() {
+    const auto is_filled = [](const std::vector<Drawing>& game_file,
+                              const std::vector<Drawing>& world_file = {},
+                              const Drawing& head = kHeadWithHoles,
+                              std::uint32_t in_cache = 0) {
+        Norn norn;
+        norn.store.cache.bytes_used = in_cache;
+        if (!game_file.empty()) {
+            norn.store.disk.files["IMAGES\\A022.SPR"] = sprite_file(game_file);
+        }
+        if (!world_file.empty()) {
+            norn.store.disk.files["OWN\\A022.SPR"] = sprite_file(world_file);
+        }
+        norn.parts[0][5] = head;
+        norn.grow();
+        check(norn.edges().size() == (LC_FIX(122) ? 4 : 0) &&
+                  norn.store.runtime.gallery_count() == 1,
+              "the norn is built as ever");
+        std::vector<std::vector<Drawing>> filled = norn.parts;
+        filled[0][5].pixels = kFilledHead.pixels;
+        const bool is = norn.wrote(filled);
+        check(is || norn.wrote(norn.parts), "nothing else changes");
+        return is;
+    };
+    std::vector<Drawing> horse(26, Drawing{1, 1, {5}});
+    horse[0] = kHeadWithoutHoles;
+    std::vector<Drawing> changed = horse;
+    changed[0].pixels[0] = 1;
+    check(is_filled(horse) == LC_FIX(123), "the holes are filled");
+    check(is_filled(changed, horse) == LC_FIX(123), "the world's file counts");
+    check(!is_filled(horse, changed), "and before the game's");
+    // The cache holds 200 MB.  With room for one of the two heads it lets go of
+    // the one when the other is read.
+    check(is_filled(horse, {}, kHeadWithHoles, 0x0c800000 - 100) ==
+              LC_FIX(123),
+          "a full cache makes no difference");
+    check(!is_filled({}), "without the other head the holes stay");
+    check(!is_filled({horse[0]}), "or if it has too few pictures");
+    Drawing other_head = kHeadWithHoles;
+    other_head.pixels[1] = 90;
+    check(!is_filled(horse, {}, other_head), "a changed head is left alone");
 }
 
 world::WorldRect area_of(const BodyPart& part, bool with_edge) {
@@ -1227,14 +1360,73 @@ void check_shipped_pictures(const Files& files) {
                 pixels);
 }
 
+// Which of them have holes in the eyes: ten of A003.spr, the head of the Santa
+// Norn of slot 3.  The head that they are filled from lies where the two have
+// the most pixels in common, and all round a hole there is something drawn.
+// The head of the other Santa Norn, A007.spr, has the same pixels there.
+void check_shipped_eyes(const Files& files) {
+    std::set<std::size_t> numbers;
+    int pixels = 0;
+    for (const auto& [name, drawings] : files) {
+        for (std::size_t number = 0; number < drawings.size(); ++number) {
+            const Drawing& before = drawings[number];
+            const PatchedPicture* const holed = find_patched_picture(
+                before.pixels.data(), before.width, before.height);
+            if (holed == nullptr) {
+                continue;
+            }
+            const std::string what = name + " picture " +
+                                     std::to_string(number);
+            check(name == "A003" && holed->number == number,
+                  what + " is one of the Santa Norn's head");
+            numbers.insert(number);
+            const Drawing& whole = files.at("A022").at(number);
+            check(best_place(before, whole) ==
+                      std::pair<int, int>(holed->x, holed->y),
+                  what + " fits the whole one best where it lies");
+            const Drawing filled = with_patch(
+                before,
+                picture_patch(*holed, before.pixels.data(), before.width,
+                              before.height, whole.pixels.data(), whole.width,
+                              whole.height));
+
+            const Drawing& other = files.at("A007").at(number);
+            const auto [left, top] = best_place(before, other);
+            for (int y = 0; y < filled.height; ++y) {
+                for (int x = 0; x < filled.width; ++x) {
+                    const std::uint8_t pixel = pixel_at(filled, x, y);
+                    if (pixel == pixel_at(before, x, y)) {
+                        continue;
+                    }
+                    ++pixels;
+                    check(pixel_at(filled, x - 1, y) != 0 &&
+                              pixel_at(filled, x + 1, y) != 0 &&
+                              pixel_at(filled, x, y - 1) != 0 &&
+                              pixel_at(filled, x, y + 1) != 0,
+                          what + "'s holes are in the drawing");
+                    check(pixel == pixel_at(other, x + left, y + top),
+                          what + " has the same pixel in the other head");
+                }
+            }
+        }
+    }
+    check(numbers == std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 16, 20} &&
+              pixels == 130,
+          "ten pictures get 130 pixels");
+    std::printf("shipped pictures: %d have holes in the eyes, %d pixels\n",
+                static_cast<int>(numbers.size()), pixels);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     check_picture_with_edge();
     check_kept_galleries();
     check_missing_edge();
+    check_picture_patch();
     check_built_body();
     check_other_limbs();
+    check_filled_eyes();
     check_drawn_area();
     check_whole_creature();
     check_walk();
@@ -1242,6 +1434,7 @@ int main(int argc, char** argv) {
         const Files files =
             read_files(std::filesystem::path(argv[1]) / "Images");
         check_shipped_pictures(files);
+        check_shipped_eyes(files);
     }
     std::printf("picture edges: PASS\n");
 }

@@ -354,6 +354,47 @@ constexpr CutPicture kCutPictures[] = {
     {0xa395d8e2, 0x70da87d8, 3, true, 4, 0},  // L426.spr 7
 };
 
+// A sprite file by the first four letters of its name.
+constexpr display::SpriteFileId sprite_file(const char (&name)[5]) {
+    return static_cast<display::SpriteFileId>(name[0]) |
+           static_cast<display::SpriteFileId>(name[1]) << 8 |
+           static_cast<display::SpriteFileId>(name[2]) << 16 |
+           static_cast<display::SpriteFileId>(name[3]) << 24;
+}
+
+// The pictures of row 123, A003.spr 0 to 7, 16 and 20, and the two greens that
+// they lack.
+constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
+constexpr PatchedPicture kPatchedPictures[] = {
+    {0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
+    {0xf22ceec8, 0x68fa0cca, kHorseHead, 1, 4, 1},
+    {0xe3eaeee4, 0x69015f3b, kHorseHead, 2, 3, 3},
+    {0x41333bcd, 0x1c160534, kHorseHead, 3, 2, 3},
+    {0xe26610a0, 0x6887e228, kHorseHead, 4, 3, 1},
+    {0x19520d11, 0x726a4802, kHorseHead, 5, 3, 1},
+    {0x19440f3d, 0x99f2b05e, kHorseHead, 6, 1, 1},
+    {0x22330921, 0xdb3dab36, kHorseHead, 7, -4, 1},
+    {0x2d232063, 0x8a7423b6, kHorseHead, 16, 4, 2},
+    {0xf43c7dc3, 0xa403057a, kHorseHead, 20, -4, 2},
+};
+constexpr std::uint8_t kLostGreens[] = {81, 86};
+
+// What a list says of a picture, or null if it is not in it.
+template <typename Entry, std::size_t kCount>
+const Entry* find_picture(const Entry (&list)[kCount],
+                          const std::uint8_t* pixels, int width, int height) {
+    if (pixels == nullptr || width <= 0 || height <= 0) {
+        return nullptr;
+    }
+    const std::uint32_t hash = picture_hash(pixels, width, height);
+    for (const Entry& entry : list) {
+        if (entry.picture == hash) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 void show_misplaced_pictures(LimbPart* head, LimbPart* left_arm,
@@ -430,16 +471,7 @@ void clear_stray_marks(std::uint8_t* pixels, int width, int height) {
 
 const CutPicture* find_cut_picture(const std::uint8_t* pixels, int width,
                                    int height) {
-    if (pixels == nullptr || width <= 0 || height <= 0) {
-        return nullptr;
-    }
-    const std::uint32_t hash = picture_hash(pixels, width, height);
-    for (const CutPicture& cut : kCutPictures) {
-        if (cut.picture == hash) {
-            return &cut;
-        }
-    }
-    return nullptr;
+    return find_picture(kCutPictures, pixels, width, height);
 }
 
 display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
@@ -487,6 +519,40 @@ display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
         }
     }
     return edge;
+}
+
+const PatchedPicture* find_patched_picture(const std::uint8_t* pixels,
+                                           int width, int height) {
+    return find_picture(kPatchedPictures, pixels, width, height);
+}
+
+std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
+                                      const std::uint8_t* pixels, int width,
+                                      int height, const std::uint8_t* source,
+                                      int source_width, int source_height) {
+    if (pixels == nullptr || source == nullptr || source_width <= 0 ||
+        source_height <= 0 ||
+        picture_hash(source, source_width, source_height) != patched.source) {
+        return {};
+    }
+    std::vector<PatchPixel> patch;
+    for (int row = 0; row < source_height; ++row) {
+        for (int column = 0; column < source_width; ++column) {
+            const std::uint8_t pixel = source[row * source_width + column];
+            if (std::find(std::begin(kLostGreens), std::end(kLostGreens),
+                          pixel) == std::end(kLostGreens)) {
+                continue;
+            }
+            const int x = column - patched.x;
+            const int y = row - patched.y;
+            if (x < 0 || x >= width || y < 0 || y >= height ||
+                pixels[y * width + x] != 0) {
+                return {};
+            }
+            patch.push_back({static_cast<std::size_t>(y * width + x), pixel});
+        }
+    }
+    return patch;
 }
 
 } // namespace creatures1::creatures
