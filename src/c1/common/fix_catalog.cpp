@@ -111,6 +111,13 @@ const FixCatalogEntry kFixCatalog[] = {
     {119, "the Tools menu lists each kit once", "The hand and the interface", FixTier::locked},
     {120, "stray marks beside some creatures' pictures taken out", "Creatures", FixTier::default_on},
     {121, "a face wider than the head is drawn whole", "Creatures", FixTier::default_on},
+    {122, "cut-off edges of some creatures' pictures put back", "Creatures", FixTier::default_on},
+    {123, "holes in a Santa Norn's eyes filled in", "Creatures", FixTier::default_on},
+    {124, "a gap beside a Purple Mountain Norn's hand closed", "Creatures", FixTier::default_on},
+    {125, "a bright blue patch on a Forest Norn's arm toned down", "Creatures", FixTier::default_on},
+    {126, "open-eye pixels on Norns' closed eyelids removed", "Creatures", FixTier::default_on},
+    {127, "a senile Ron Norn female's angry closed-eye face aged", "Creatures", FixTier::default_on},
+    {128, "green pixels in a Ron Norn female's blue eyes removed", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

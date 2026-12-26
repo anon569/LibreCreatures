@@ -30,7 +30,8 @@ here still loads in the original game.
 - A creature's body file is made at run time from its body-part files
   (`a006.spr` and so on), recoloured by its genome's pigment. Its S32 tiers
   come from those parts' own tier files (`a006@2x.s32`), put through the
-  same recolouring per pixel.
+  same recolouring per pixel. A column or row that is put back beside a cut-off
+  picture (`original-bugs.md` row 122) is drawn with its 1x pixels only.
 - With no `.s32` files, at 1x, the picture is pixel-identical to the
   8-bit renderer.
 - The snapshot command still writes an 8-bit `temp.spr`.
