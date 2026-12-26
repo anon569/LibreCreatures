@@ -11,7 +11,7 @@
 namespace creatures1::creatures {
 
 // LibreCreatures deviations (original-bugs.md rows 117, 118, 120 and 122 to
-// 124): how some of the shipped norns' and grendels' pictures are stored.
+// 125): how some of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -87,7 +87,7 @@ struct PatchedPicture {
     // Row 123: where the patched picture's upper left corner lies on it.
     std::int8_t x;
     std::int8_t y;
-    // Row 124: the pixels.
+    // Rows 124 and 125: the pixels.
     const TakenPixel* pixels = nullptr;
     std::size_t pixel_count = 0;
 };
@@ -100,6 +100,9 @@ struct PatchedPicture {
 // F424.spr 9, is narrower than the male's, F024.spr 9.  With the joints of row
 // 116 the background shows between it and the hand.  It gets nine pixels of the
 // male's outline.
+// Row 125: the left forearm of the child and the senile female Forest Norn from
+// behind, J415.spr 9 and J465.spr 9, has a patch of six bright blue pixels.
+// They take the colours that the grown one's, J425.spr 9, has there.
 // Null for a picture that gets nothing.
 const PatchedPicture* find_patched_picture(const std::uint8_t* pixels,
                                            int width, int height);

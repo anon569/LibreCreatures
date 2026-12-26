@@ -368,7 +368,14 @@ constexpr TakenPixel kThighOutline[] = {
     {12, 20, 11, 19}, {12, 21, 11, 20}, {12, 22, 11, 21},
 };
 
-// The pictures of row 123, A003.spr 0 to 7, 16 and 20, then the one of row 124.
+// Of the one of row 125, J415.spr 9 and J465.spr 9: the patch on the forearm.
+constexpr TakenPixel kForearmPatch[] = {
+    {3, 1, 3, 1}, {4, 1, 4, 1}, {3, 2, 4, 2},
+    {4, 2, 5, 2}, {3, 3, 4, 3}, {4, 3, 5, 3},
+};
+
+// The pictures of row 123, A003.spr 0 to 7, 16 and 20, then those of rows 124
+// and 125.
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
 constexpr PatchedPicture kPatchedPictures[] = {
     {0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
@@ -383,6 +390,8 @@ constexpr PatchedPicture kPatchedPictures[] = {
     {0xf43c7dc3, 0xa403057a, kHorseHead, 20, -4, 2},
     {0x344df8fe, 0xe27bf7f9, sprite_file("F024"), 9, 0, 0, kThighOutline,
      std::size(kThighOutline)},
+    {0xb31de09c, 0x95aefc45, sprite_file("J425"), 9, 0, 0, kForearmPatch,
+     std::size(kForearmPatch)},
 };
 
 // The two greens that the pictures of row 123 lack.
