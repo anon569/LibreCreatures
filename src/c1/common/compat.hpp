@@ -164,6 +164,9 @@
 #ifndef LC_FIX_125
 #define LC_FIX_125 LC_FIX_DEFAULT  // a bright blue patch on a Forest Norn's arm toned down
 #endif
+#ifndef LC_FIX_126
+#define LC_FIX_126 LC_FIX_DEFAULT  // open-eye pixels on Norns' closed eyelids removed
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
