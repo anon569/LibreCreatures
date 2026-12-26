@@ -1,4 +1,5 @@
 #include "sound.hpp"
+#include "pitch.hpp"
 #include "../common/compat.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <utility>
 
 namespace creatures1::sound {
 namespace {
@@ -151,6 +153,20 @@ bool equals_ignore_case(std::string_view left, std::string_view right) {
         }
     }
     return true;
+}
+
+// A sound's id with its letters in lower case.  The id names a file, and
+// the file is found whatever the case of its name.
+SoundId lower_case_sound_id(SoundId sound_id) {
+    SoundId folded = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        std::uint32_t letter = (sound_id >> shift) & 0xffU;
+        if (letter >= 'A' && letter <= 'Z') {
+            letter += 'a' - 'A';
+        }
+        folded |= letter << shift;
+    }
+    return folded;
 }
 
 int normalize_effect_volume(std::int32_t raw_value) {
@@ -315,6 +331,23 @@ void SoundManager::destroy_cached_sound(CachedSound* cached_sound) {
         }
         host_.release_audio_buffer(cached_sound->directsound_buffer);
         cached_sound->directsound_buffer = nullptr;
+    }
+}
+
+void SoundManager::forget_cached_sound(SoundId sound_id) {
+    if (!backend_ready_flag_) {
+        return;
+    }
+    const SoundId wanted = lower_case_sound_id(sound_id);
+    for (std::size_t index = sound_cache_.size(); index-- > 0;) {
+        CachedSound* entry = sound_cache_[index].get();
+        if (lower_case_sound_id(entry->sound_descriptor) != wanted) {
+            continue;
+        }
+        sound_cache_total_bytes_ -= entry->byte_size;
+        destroy_cached_sound(entry);
+        sound_cache_.erase(sound_cache_.begin() +
+                           static_cast<std::ptrdiff_t>(index));
     }
 }
 
@@ -540,6 +573,18 @@ CachedSound* SoundManager::load_cached_sound(SoundId sound_id) {
         return nullptr;
     }
 
+    // LibreCreatures deviation (docs/original-bugs.md row 130): a fix to
+    // the shipped sound data, made when the sound is loaded.  The female
+    // norn voice's boh1.wav is a byte-for-byte copy of Beh1.wav, so a
+    // female says "beh" wherever a male says "boh".  Native
+    // (SoundManager::LoadCachedSound @004407d0) plays the file as it is.
+    // The fix makes the missing syllable from the male one.
+    if (LC_FIX(130) && lower_case_sound_id(sound_id) == kFemaleBohSound &&
+        make_female_boh(file_bytes)) {
+        trace("MADE %s from %s (row 130)", sound_name(sound_id).c_str(),
+              sound_name(kMaleBohSound).c_str());
+    }
+
     SoundFormat format{};
     std::size_t pcm_offset = 0;
     std::uint32_t pcm_size = 0;
@@ -584,6 +629,49 @@ CachedSound* SoundManager::load_cached_sound(SoundId sound_id) {
     CachedSound* result = cached_sound.get();
     sound_cache_.push_back(std::move(cached_sound));
     return result;
+}
+
+// Replaces the female "boh" just read by one made from the male "boh"
+// (row 130).  Every other female syllable of the game is its male one half
+// an octave higher at the same speed, so the missing one is made the same
+// way, from the player's own file.  Only the fault itself is repaired: the
+// female "boh" must hold the same bytes as the female "beh", and the male
+// file must be plain 8-bit mono sound that the cache has room for.
+// Otherwise `file_bytes` stays as it is and the result is false.
+bool SoundManager::make_female_boh(std::vector<std::uint8_t>& file_bytes) {
+    std::vector<std::uint8_t> other_bytes;
+    if (!host_.read_sound_file(kFemaleBehSound, other_bytes) ||
+        other_bytes != file_bytes) {
+        return false;
+    }
+
+    std::vector<std::uint8_t> male_bytes;
+    SoundFormat format{};
+    std::size_t pcm_offset = 0;
+    std::uint32_t pcm_size = 0;
+    if (!host_.read_sound_file(kMaleBohSound, male_bytes) ||
+        !parse_wave_file(male_bytes, format, pcm_offset, pcm_size) ||
+        format.format_tag != 1 || format.channel_count != 1 ||
+        format.bits_per_sample != 8 || pcm_size == 0) {
+        return false;
+    }
+
+    // The cache has made room for the file just read.  A longer male file
+    // needs room of its own.
+    if (male_bytes.size() > file_bytes.size() &&
+        ensure_sound_cache_capacity(static_cast<int>(male_bytes.size())) !=
+            kSoundCacheCapacityOk) {
+        return false;
+    }
+
+    // The male file with its samples raised: its header already says what
+    // the new sound is.
+    const std::vector<std::uint8_t> raised =
+        raise_pitch_half_octave(male_bytes.data() + pcm_offset, pcm_size);
+    std::copy(raised.begin(), raised.end(),
+              male_bytes.begin() + static_cast<std::ptrdiff_t>(pcm_offset));
+    file_bytes = std::move(male_bytes);
+    return true;
 }
 
 CachedSound* SoundManager::find_or_load_cache_entry(SoundId sound_id) {

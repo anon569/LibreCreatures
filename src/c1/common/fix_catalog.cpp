@@ -118,6 +118,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {126, "open-eye pixels on Norns' closed eyelids removed", "Creatures", FixTier::default_on},
     {127, "a senile Ron Norn female's angry closed-eye face aged", "Creatures", FixTier::default_on},
     {128, "green pixels in a Ron Norn female's blue eyes removed", "Creatures", FixTier::default_on},
+    {129, "action phrases are voiced once", "Creatures", FixTier::default_on},
+    {130, "female norns say \"boh\", not \"beh\"", "Kit protocol and sound", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

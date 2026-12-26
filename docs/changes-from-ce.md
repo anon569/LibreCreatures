@@ -201,6 +201,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   computer is pushed.  CE emptied the typed text on every push, by a
   creature too, while the hand's bubble still showed it, so Enter said
   nothing or only what was typed after the push.  (row 96)
+- A creature that says what it is doing ("push toy") is voiced once.  CE
+  played every syllable of such a phrase twice at the same moment, so it
+  was twice as loud as any other speech and its loud syllables clipped.
+  The speech bubbles are as in CE.  (row 129)
 
 ### Scripts (CAOS)
 
@@ -328,6 +332,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   sounds without an error.  (row 36)
 - Looping sounds come back after Mute is turned off and after the game
   window gets focus again.  (row 62)
+- A female norn says "boh" where a male does.  The game's female "boh"
+  file is a copy of the female "beh", so females began "come", "cold" and
+  many other words with another syllable than males.  The missing syllable
+  is made in memory from the male one, half an octave higher like every
+  other female syllable.  No file is changed, and a `boh1.wav` that is not
+  that copy is played as it is.  (row 130)
 
 ### World data
 

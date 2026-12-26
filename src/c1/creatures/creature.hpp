@@ -742,6 +742,11 @@ public:
     public:
         virtual ~CreatureSpeechHost() = default;
         virtual void speak(Creature& creature, std::string_view phrase) = 0;
+        // Speak's bubble without its voice: what the end of an action
+        // phrase asks for once the phrase has been voiced
+        // (docs/original-bugs.md row 129).
+        virtual void show_speech_bubble(Creature& creature,
+                                        std::string_view phrase) = 0;
     };
 
     // Phrase assembly stays Creature-owned. Voice timing, Object identity,

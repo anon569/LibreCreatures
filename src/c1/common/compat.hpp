@@ -173,6 +173,9 @@
 #ifndef LC_FIX_128
 #define LC_FIX_128 LC_FIX_DEFAULT  // green pixels in a Ron Norn female's blue eyes removed
 #endif
+#ifndef LC_FIX_129
+#define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
@@ -341,6 +344,9 @@
 #endif
 #ifndef LC_FIX_113
 #define LC_FIX_113 LC_FIX_DEFAULT  // kit command waits for the player's answer
+#endif
+#ifndef LC_FIX_130
+#define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
 #endif
 
 namespace creatures1::common {

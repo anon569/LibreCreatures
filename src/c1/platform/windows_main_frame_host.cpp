@@ -1311,12 +1311,18 @@ void C1MainFrame::OnLibreFixes() {
     creatures1::common::lab_trace(creatures1::common::LabTrace::timing,
                                   "OnLibreFixes: command handler entered");
     const bool spinning_top_repaired = LC_FIX(107);
+    const bool female_boh_made = LC_FIX(130);
     creatures1::platform::show_fixes_dialog(this);
     if (LC_FIX(107) != spinning_top_repaired) {
         if (auto* document =
                 DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument())) {
             document->reload_spinning_top();
         }
+    }
+    // The cached female "boh" is the one the row's old setting loaded.
+    if (LC_FIX(130) != female_boh_made && g_active_sound_manager != nullptr) {
+        g_active_sound_manager->forget_cached_sound(
+            creatures1::sound::kFemaleBohSound);
     }
 #else
     AfxMessageBox(

@@ -155,6 +155,8 @@ public:
 
     void speak(creatures1::creatures::Creature& creature,
                std::string_view phrase) override;
+    void show_speech_bubble(creatures1::creatures::Creature& creature,
+                            std::string_view phrase) override;
 
 private:
     C1WindowsDocument& document_;
