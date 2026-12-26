@@ -132,6 +132,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   computer is pushed.  CE emptied the typed text on every push, by a
   creature too, while the hand's bubble still showed it, so Enter said
   nothing or only what was typed after the push.  (row 96)
+- A creature that says what it is doing ("push toy") is voiced once.  CE
+  played every syllable of such a phrase twice at the same moment, so it
+  was twice as loud as any other speech and its loud syllables clipped.
+  The speech bubbles are as in CE.  (row 129)
 
 ### Scripts (CAOS)
 
