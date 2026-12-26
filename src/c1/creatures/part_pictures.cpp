@@ -249,6 +249,38 @@ constexpr StrayMark kStrayMarks[] = {
     {0x69623cf2, 8, 33, 1, 1},  // A462.spr 9 and 22
     {0xf3d99798, 52, 11, 1, 1},  // A462.spr 23
     {0x7b6948eb, 0, 3, 1, 1},  // A500.spr 2
+    {0xfdbebe84, 1, 11, 1, 1},  // B401.spr 0
+    {0x3183a0c5, 12, 37, 1, 1},  // B401.spr 3
+    {0x78cfb9ab, 18, 14, 1, 1},  // C401.spr 3
+    {0xa2d02910, 3, 11, 1, 1},  // D402.spr 0
+    {0xa2d02910, 3, 12, 2, 1},  // D402.spr 0
+    {0xa1f4264c, 21, 9, 1, 2},  // D412.spr 4
+    {0xa1f4264c, 6, 10, 1, 1},  // D412.spr 4
+    {0x3afd62c5, 3, 18, 1, 1},  // G402.spr 2
+    {0x3afd62c5, 3, 19, 2, 1},  // G402.spr 2
+    {0x9d5f3898, 7, 12, 1, 1},  // G411.spr 2
+    {0x61367e9c, 5, 12, 1, 1},  // G411.spr 3
+    {0x61367e9c, 19, 13, 1, 1},  // G411.spr 3
+    {0x61367e9c, 18, 19, 1, 1},  // G411.spr 3
+    {0x61367e9c, 12, 20, 1, 1},  // G411.spr 3
+    {0xe17299b3, 17, 8, 1, 1},  // H401.spr 7
+    {0x6c30e4a9, 9, 5, 1, 1},  // I004.spr 5
+    {0x8fc972db, 1, 1, 1, 1},  // I401.spr 2
+    {0x46ff3b3a, 2, 7, 1, 1},  // J002.spr and J402.spr 6
+    {0xa5eb43eb, 14, 18, 1, 1},  // J414.spr and J464.spr 4
+    {0xa5eb43eb, 14, 20, 1, 1},  // J414.spr and J464.spr 4
+    {0xd19994f9, 20, 0, 4, 1},  // J414.spr 6
+    {0xbe96fa82, 20, 0, 4, 1},  // J464.spr 6
+    {0x44b961af, 0, 5, 1, 1},  // K004.spr 1
+    {0x86f5a80b, 15, 20, 1, 1},  // L402.spr 7
+    {0x86f5a80b, 14, 21, 2, 1},  // L402.spr 7
+    {0x1c5d0930, 8, 15, 1, 1},  // L402.spr 8
+    {0xa622bab0, 1, 18, 1, 1},  // L414.spr 0
+    {0xa622bab0, 1, 20, 1, 1},  // L414.spr 0
+    {0x7af66911, 3, 0, 4, 1},  // L414.spr 2
+    {0x748bfdf8, 0, 18, 1, 1},  // L464.spr 0
+    {0x748bfdf8, 0, 20, 1, 1},  // L464.spr 0
+    {0x50e1e541, 4, 1, 4, 1},  // L464.spr 2
 };
 
 // The pictures that keep some of the sheet they were drawn on at the edge of
@@ -279,6 +311,8 @@ constexpr std::uint32_t kSheetPictures[] = {
     // A462.spr 8 to 12 and 21 to 25
     0xa2546942, 0x69623cf2, 0xe0ec313d, 0xf47316a5, 0xc5d2bad0, 0xb2b3d1ac,
     0xf3d99798, 0xabebf732, 0x296cd488,
+    // G411.spr 2 and 3
+    0x9d5f3898, 0x61367e9c,
 };
 
 // The pictures of row 122.
@@ -477,6 +511,22 @@ constexpr EdgePiece kEdgePieces[] = {
 constexpr display::SpriteFileId kHorseHead = sprite_file("A022");
 constexpr display::SpriteFileId kAgedHead = sprite_file("A466");
 constexpr PatchedPicture kPatchedPictures[] = {
+    // K411.spr 5, 6 and 7
+    {120, 0x7c6d1065, 0xa92f74ac, sprite_file("I411"), 1, 2, -3,
+     {{6, 6, 1}, {12, 6, 1}, {5, 8, 1}, {11, 11, 1}, {11, 12, 1}, {10, 13, 1},
+      {10, 14, 1}, {9, 16, 1}, {9, 17, 1}}, 0, true},
+    {120, 0x7c6d1065, 0xa92f74ac, sprite_file("I411"), 1, 2, -3,
+     {{8, 18, 2}, {8, 19, 1}, {8, 20, 1}}, 0, true},
+    {120, 0x55eef1a7, 0x175afd4c, sprite_file("I411"), 2, 0, -1,
+     {{12, 6, 2}, {17, 6, 1}, {11, 7, 1}, {10, 8, 1}, {18, 8, 1}, {9, 9, 1},
+      {18, 9, 1}, {7, 10, 1}, {6, 11, 1}}, 0, true},
+    {120, 0x55eef1a7, 0x175afd4c, sprite_file("I411"), 2, 0, -1,
+     {{14, 12, 2}, {12, 13, 2}, {10, 14, 2}, {8, 15, 2}}, 0, true},
+    {120, 0x1b833e7f, 0x2c7d9323, sprite_file("I411"), 3, 1, 0,
+     {{11, 5, 1}, {12, 6, 1}, {13, 7, 1}, {7, 8, 1}, {14, 8, 1}, {7, 9, 1},
+      {15, 9, 1}, {7, 10, 1}, {16, 10, 1}}, 0, true},
+    {120, 0x1b833e7f, 0x2c7d9323, sprite_file("I411"), 3, 1, 0,
+     {{8, 11, 1}, {16, 11, 1}, {9, 12, 1}, {17, 12, 1}}, 0, true},
     // A003.spr 0 to 7, 16 and 20
     {123, 0x4d3bf69f, 0xb4172d84, kHorseHead, 0, 4, 2},
     {123, 0xf22ceec8, 0x68fa0cca, kHorseHead, 1, 4, 1},
@@ -810,7 +860,9 @@ std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
     std::vector<PatchPixel> patch;
     for (const PixelRun& run : patched.pixels) {
         for (int x = run.x; x < run.x + run.count; ++x) {
-            const int from_x = x + patched.x;
+            const int turned_x = x + patched.x;
+            const int from_x =
+                patched.mirrored ? source_width - 1 - turned_x : turned_x;
             const int from_y = run.y + patched.y;
             if (x >= width || run.y >= height || from_x < 0 ||
                 from_x >= source_width || from_y < 0 ||

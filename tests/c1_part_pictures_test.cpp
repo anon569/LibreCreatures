@@ -434,6 +434,13 @@ Files files_in(const std::filesystem::path& folder) {
     return files;
 }
 
+// Whether a file has the pictures of a body part.
+bool is_part_file(const std::string& name) {
+    return name.size() == 8 && name[0] >= 'A' && name[0] <= 'L' &&
+           std::isdigit(static_cast<unsigned char>(name[1])) &&
+           name.substr(4) == ".SPR";
+}
+
 struct Picture {
     Size size;
     std::string pixels;
@@ -710,17 +717,55 @@ void check_sheet_files(const Files& images,
     }
 }
 
-// The marks touch no picture but the 103.  On the bodies and the limbs they are
-// in one of the colours of the frame.  Five heads have some of the sheet, the
-// others an equal without the marks: with the eyes shut a head is the mirror
-// image of the same view to the other side, and the grendel's has the outline
-// of the one with the eyes shut.
+// Without their marks these pictures of limbs and a body are the mirror images
+// of the same view to the other side, a limb's of the other limb of the pair.
+// One is from the front and has none, but the male's is the same.  The marks of
+// the Purple Mountain Norns are pink, those of the Horse Norns green, and no
+// other picture of the breed but the heads has that colour.
+void check_marked_limbs(const Files& images,
+                        const std::map<std::string, int>& marked) {
+    for (const auto& [picture, pixels] : marked) {
+        const std::string name = picture.substr(0, 4);
+        const std::size_t number = static_cast<std::size_t>(picture[5] - '0');
+        std::string other = name;
+        std::size_t other_number = number ^ 4;
+        if (number == 8) {
+            other[1] = '0';
+            other_number = 8;
+        } else if (name[0] >= 'C') {
+            other[0] = "FGHCDEKLIJ"[name[0] - 'C'];
+        }
+        const Picture one = drawing_of(
+            cleared(read_pictures(images.at(name + ".SPR"))[number]));
+        const Picture twin = drawing_of(
+            cleared(read_pictures(images.at(other + ".SPR"))[other_number]));
+        check(number == 8 ? one.size.width == twin.size.width &&
+                                one.pixels == twin.pixels
+                          : is_mirrored(one, twin, false),
+              picture + " looks like " + other);
+    }
+    for (const auto& [name, path] : images) {
+        if (!is_part_file(name) || name[0] == 'A' ||
+            (name[3] != '2' && name[3] != '4')) {
+            continue;
+        }
+        const char colour = static_cast<char>(name[3] == '2' ? 81 : 153);
+        for (const Picture& picture : read_pictures(path)) {
+            check(cleared(picture).pixels.find(colour) == std::string::npos,
+                  name + " has none of the marks' colour left");
+        }
+    }
+}
+
+// The marks touch no picture but the 127.  On the bodies and the limbs they are
+// in one of the colours of the frame, pink or green, but on a shin with some of
+// the sheet.  Five heads have some of it, too, the others an equal without the
+// marks: with the eyes shut a head is the mirror image of the same view to the
+// other side, and the grendel's has the outline of the one with the eyes shut.
 void check_marked_files(const Files& images) {
     std::map<std::string, int> found;
     for (const auto& [name, path] : images) {
-        if (name.size() != 8 || name[0] < 'A' || name[0] > 'L' ||
-            name.substr(4) != ".SPR" ||
-            !std::isdigit(static_cast<unsigned char>(name[1]))) {
+        if (!is_part_file(name)) {
             continue;
         }
         const std::vector<Picture> pictures = read_pictures(path);
@@ -732,8 +777,10 @@ void check_marked_files(const Files& images) {
                     continue;
                 }
                 const int colour = static_cast<std::uint8_t>(before[at]);
-                check(after[at] == 0 && (name[0] == 'A' || colour == 48 ||
-                                         colour == 144 || colour == 151),
+                check(after[at] == 0 &&
+                          (name[0] == 'A' || name == "G411.SPR" ||
+                           colour == 48 || colour == 144 || colour == 151 ||
+                           colour == 81 || colour == 153),
                       name + " loses only the marks");
                 ++found[name.substr(0, 4) + " " + std::to_string(number)];
             }
@@ -745,11 +792,21 @@ void check_marked_files(const Files& images) {
         {"D011 3", 12}, {"E004 8", 6},  {"F011 9", 3},  {"G011 7", 12},
         {"G011 9", 3},  {"I011 8", 2},  {"I400 0", 1},  {"J011 4", 19},
         {"L011 0", 19}};
+    const std::map<std::string, int> marked_limbs{
+        {"B401 0", 1}, {"B401 3", 1}, {"C401 3", 1}, {"D402 0", 3},
+        {"D412 4", 3}, {"G402 2", 3}, {"G411 2", 12}, {"G411 3", 14},
+        {"H401 7", 1}, {"I004 5", 1}, {"I401 2", 1}, {"J002 6", 1},
+        {"J402 6", 1}, {"J414 4", 2}, {"J414 6", 4}, {"J464 4", 2},
+        {"J464 6", 4}, {"K004 1", 1}, {"L402 7", 3}, {"L402 8", 1},
+        {"L414 0", 2}, {"L414 2", 4}, {"L464 0", 2}, {"L464 2", 4}};
     check_sheet_files(images, found);
-    check(found.size() == marked.size() + 86 &&
+    check_marked_limbs(images, marked_limbs);
+    check(found.size() == marked.size() + marked_limbs.size() + 86 &&
               std::includes(found.begin(), found.end(), marked.begin(),
-                            marked.end()),
-          "the marks of 103 pictures go");
+                            marked.end()) &&
+              std::includes(found.begin(), found.end(), marked_limbs.begin(),
+                            marked_limbs.end()),
+          "the marks of 127 pictures go");
 
     for (const auto& [name, picture] :
          {std::pair{"A002.SPR", 13}, std::pair{"A061.SPR", 14},

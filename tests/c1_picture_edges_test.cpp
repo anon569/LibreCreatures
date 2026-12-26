@@ -2,11 +2,11 @@
 // (original-bugs.md row 122): how a picture is drawn with one (display/image),
 // where it comes from (creatures/part_pictures), how a creature gets it
 // (creatures/skeleton) and what is drawn again when the creature moves.  And
-// the pictures that get single pixels out of other ones: heads with holes in
-// the eyes, a thigh with gaps in its outline, a forearm with a patch in another
-// colour, heads with what is left of the open eyes on the lids, one with the
-// face of a younger norn and heads with another colour in the eyes (rows 123 to
-// 128).
+// the pictures that get single pixels out of other ones: an upper arm with some
+// of the sheet at its outline, heads with holes in the eyes, a thigh with gaps
+// in its outline, a forearm with a patch in another colour, heads with what is
+// left of the open eyes on the lids, one with the face of a younger norn and
+// heads with another colour in the eyes (rows 120 and 123 to 128).
 //
 //   c1_picture_edges_test [<game folder>]
 //
@@ -55,7 +55,7 @@ namespace {
 constexpr std::size_t kEyesShut = 13;
 
 // The rows of original-bugs.md that give a picture single pixels.
-const std::vector<int> kPatchRows{123, 124, 125, 126, 127, 128};
+const std::vector<int> kPatchRows{120, 123, 124, 125, 126, 127, 128};
 
 void check(bool ok, const std::string& what) {
     if (!ok) {
@@ -573,11 +573,12 @@ void check_picture_patch() {
           "no green at all");
 
     // The pixels that are listed, whatever is there.
-    const auto listed = [&](int x, int y, const PixelRun& run) {
+    const auto listed = [&](int x, int y, const PixelRun& run,
+                            bool mirrored = false) {
         return picture_patch({124, 0, hash_of(eyes), 0, 0,
                               static_cast<std::int8_t>(x),
                               static_cast<std::int8_t>(y),
-                              {{0, 1, 1}, run}},
+                              {{0, 1, 1}, run}, 0, mirrored},
                              before.data(), 3, 2, eyes.pixels.data(), 5, 3);
     };
     check(with_patch(holes, listed(1, 1, {0, 0, 3})).pixels ==
@@ -592,6 +593,15 @@ void check_picture_patch() {
               listed(0, 2, {0, 0, 1}).empty() &&
               listed(0, -2, {0, 0, 1}).empty(),
           "a place beside the other one");
+    check(with_patch(holes, listed(1, 1, {0, 0, 3}, true)).pixels ==
+              Pixels{5, 81, 7, 5, 0, 4},
+          "out of one that faces the other way");
+    check(with_patch(holes, listed(2, 0, {2, 1, 1}, true)).pixels ==
+              Pixels{1, 0, 2, 81, 0, 9},
+          "where the picture lies on it once it is turned");
+    check(listed(3, 0, {2, 0, 1}, true).empty() &&
+              listed(-1, 0, {1, 0, 1}, true).empty(),
+          "a place beside that one");
 
     // Another picture than it should be.
     const PatchedPicture patched{123, 0, hash_of(eyes), 0, 0, 1, 1};
@@ -726,6 +736,7 @@ constexpr std::size_t kLeftThigh = 2;
 constexpr std::size_t kRightThigh = 5;
 constexpr std::size_t kRightFoot = 7;
 constexpr std::size_t kLeftForearm = 9;
+constexpr std::size_t kRightUpperArm = 10;
 
 std::string part_file(std::size_t part) {
     return "IMAGES\\" + std::string(1, static_cast<char>('A' + part)) +
@@ -1136,13 +1147,41 @@ Patched thigh_with_gaps() {
     return patched;
 }
 
+// The right upper arm of a norn with some of the sheet at its outline.  The
+// left one, which faces the other way, has nothing at three of these places.
+// They have the hashes of K411.spr 7 and I411.spr 3.
+Patched arm_with_sheet() {
+    const Drawing arm = made_up(18, 14, 71, {88, 191, 5, 196, 160});
+    Patched patched{LC_FIX(120), kRightUpperArm, "I411.SPR", 3, arm, arm,
+                    made_up(19, 14, 72, {124, 214, 1, 108, 19})};
+    struct Cell {
+        int x;
+        int y;
+        std::uint8_t before;
+        std::uint8_t after;
+    };
+    for (const Cell& cell :
+         {Cell{11, 5, 0, 101}, {12, 6, 151, 102}, {13, 7, 151, 103},
+          {7, 8, 110, 104}, {14, 8, 151, 105}, {7, 9, 151, 106},
+          {15, 9, 151, 107}, {7, 10, 151, 0}, {16, 10, 151, 108},
+          {8, 11, 151, 0}, {16, 11, 115, 109}, {9, 12, 151, 0},
+          {17, 12, 0, 110}}) {
+        const std::size_t at = static_cast<std::size_t>(cell.y * 18 + cell.x);
+        patched.before.pixels[at] = cell.before;
+        patched.after.pixels[at] = cell.after;
+        patched.source.pixels[static_cast<std::size_t>(cell.y * 19 + 17 -
+                                                       cell.x)] = cell.after;
+    }
+    return patched;
+}
+
 // Some pictures get their pixels in the norn's own file, out of a file in the
 // world's folder or else in the game's.
 void check_patched_pictures() {
     for (const Patched& patched :
          {Patched{LC_FIX(123), 0, "A022.SPR", 0, kHeadWithHoles, kFilledHead,
                   kHeadWithoutHoles},
-          thigh_with_gaps(),
+          thigh_with_gaps(), arm_with_sheet(),
           Patched{LC_FIX(125), kLeftForearm, "J425.SPR", 9, kForearmWithPatch,
                   kForearmWithoutPatch, kLongForearm}}) {
         const auto is_patched = [&patched](
@@ -1715,6 +1754,15 @@ Drawing with_edge(const Drawing& drawing, const ImageEdge& edge) {
     return both;
 }
 
+// The mirror image of a drawing.
+Drawing turned(Drawing drawing) {
+    for (int y = 0; y < drawing.height; ++y) {
+        const auto row = drawing.pixels.begin() + y * drawing.width;
+        std::reverse(row, row + drawing.width);
+    }
+    return drawing;
+}
+
 // How many pixels an edge has.  Each of them goes on with the drawing.
 int edge_pixels(const Drawing& drawing, const ImageEdge& edge,
                 const std::string& what) {
@@ -1772,7 +1820,7 @@ void check_shipped_pictures(const Files& files) {
                 drawing.pixels.data(), drawing.width, drawing.height);
             if (cut != nullptr) {
                 check(edge.pixels.empty(), what + " has one source only");
-                Drawing whole = files.at(other).at(cut->number);
+                const Drawing& whole = files.at(other).at(cut->number);
                 check(find_cut_picture(whole.pixels.data(), whole.width,
                                        whole.height) == nullptr,
                       what + " has its edge from a whole one");
@@ -1781,13 +1829,8 @@ void check_shipped_pictures(const Files& files) {
                                     whole.height);
                 check(!edge.pixels.empty(), what + " gets an edge");
                 cuts.insert(cut);
-                if (cut->mirrored) {
-                    for (int y = 0; y < whole.height; ++y) {
-                        const auto row = whole.pixels.begin() + y * whole.width;
-                        std::reverse(row, row + whole.width);
-                    }
-                }
-                check(best_place(drawing, whole) ==
+                check(best_place(drawing, cut->mirrored ? turned(whole)
+                                                        : whole) ==
                           std::pair<int, int>(cut->x, cut->y),
                       what + " fits the whole one best where it lies");
             }
@@ -1807,6 +1850,20 @@ void check_shipped_pictures(const Files& files) {
     check(hash == 0xe44b9bf0, "each gets just those that it should");
     std::printf("shipped pictures: %d get an edge, %d pixels\n", pictures,
                 pixels);
+}
+
+// The right upper arm of the child female Pixie Norn is the mirror image of the
+// left one, pixel for pixel.
+void check_shipped_arm(const Drawing& right, const Drawing& left) {
+    const Drawing other = turned(left);
+    const auto [left_on, top_on] = best_place(right, other);
+    for (int y = -8; y < right.height + 8; ++y) {
+        for (int x = -8; x < right.width + 8; ++x) {
+            check(pixel_at(right, x, y) ==
+                      pixel_at(other, x + left_on, y + top_on),
+                  "the arm looks the same to both sides");
+        }
+    }
 }
 
 // The holes in the eyes and the gap at the thigh get what lies there where the
@@ -1948,9 +2005,14 @@ void check_shipped_patches(const Files& files) {
                     check_shipped_eye_colour(
                         before, files.at("A0" + name.substr(2)).at(number),
                         patch);
-                } else if (patched->row < 125) {
+                } else if (patched->row == 123 || patched->row == 124) {
                     check_shipped_filling(files, name, number, source, patch);
                 }
+            }
+            if (by_row.count(120) != 0) {
+                check_shipped_arm(
+                    by_row.at(120),
+                    files.at("I" + name.substr(1)).at(number - 4));
             }
             for (const auto& [row, drawing] : by_row) {
                 std::uint32_t& hash = hashes[row];
@@ -1962,6 +2024,7 @@ void check_shipped_patches(const Files& files) {
         }
     }
     check(counts == decltype(counts){
+                        {120, {{"K411", {{5, 13}, {6, 18}, {7, 13}}}}},
                         {123,
                          {{"A003",
                            {{0, 13}, {1, 18}, {2, 16}, {3, 17}, {4, 13},
@@ -1991,11 +2054,12 @@ void check_shipped_patches(const Files& files) {
                           {"A416", {{10, 2}}},
                           {"A426", {{1, 1}, {3, 1}, {5, 1}, {7, 1}, {10, 2}}},
                           {"A466", {{10, 1}}}}}},
-          "ten heads get 130 pixels, a thigh nine, a forearm six, 34 lids 195, "
-          "a face 159 and eight heads ten");
+          "an upper arm gets 44 pixels in three views, ten heads 130, a thigh "
+          "nine, a forearm six, 34 lids 195, a face 159 and eight heads ten");
     // The others are at the upper edge of six lids of Ron Norns that look up.
     check(open_eye == 183, "183 pixels on the lids are the open eye's");
-    check(hashes == decltype(hashes){{123, 0xb427fbdf},
+    check(hashes == decltype(hashes){{120, 0xb3085170},
+                                     {123, 0xb427fbdf},
                                      {124, 0x39cd1474},
                                      {125, 0x6a982358},
                                      {126, 0xe6ef247c},

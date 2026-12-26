@@ -38,10 +38,10 @@ struct HeadPictureShift {
 HeadPictureShift head_picture_shift(const LimbPart& head,
                                     std::uint8_t picture);
 
-// Row 120: 103 pictures have stray pixels beside the drawing or at its edge:
+// Row 120: 127 pictures have stray pixels beside the drawing or at its edge:
 // remains of the frame they were cut out with, of the sheet they were drawn on
-// or, on some heads, single pixels.  Makes them transparent.  The pictures are
-// known by their pixels, as they are in the .spr file.
+// or, on some heads and limbs, single pixels.  Makes them transparent.  The
+// pictures are known by their pixels, as they are in the .spr file.
 void clear_stray_marks(std::uint8_t* pixels, int width, int height);
 
 // A picture that is cut off, and another one that has the whole drawing.
@@ -125,8 +125,15 @@ struct PatchedPicture {
     // The file where it gets them, if another one has the same picture and is
     // right.
     display::SpriteFileId only_in = 0;
+    // The other one faces the other way.  The patched picture lies on it like
+    // that once it is turned to the same side.
+    bool mirrored = false;
 };
 
+// Row 120: some of the sheet is left on three more pictures, 5 to 7 of the
+// right upper arm of the child female Pixie Norn, K411.spr, and pixels of their
+// outline have other colours or are missing.  The left arm's, I411.spr 1 to 3,
+// are the same drawings and have none of this.
 // Row 123: the head of the Santa Norn of slot 3, A003.spr, is that of the grown
 // male Horse Norn, A022.spr, in red and with a hat and a beard.  Two greens of
 // the iris are missing from the whole file, so the eyes have holes in ten of
