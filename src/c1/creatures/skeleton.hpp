@@ -42,17 +42,7 @@ public:
     virtual ~BodySpriteFileHost() = default;
     virtual std::string body_sprite_path(std::string_view image_directory,
                                          std::uint32_t genome_filename) const = 0;
-    virtual bool read_sprite_header(std::string_view path,
-                                    std::uint16_t& image_count,
-                                    std::uint32_t& first_frame_offset,
-                                    std::uint16_t& first_frame_width,
-                                    std::uint16_t& first_frame_height) = 0;
-    // One frame of a sprite file, as its record gives it.
-    virtual bool read_sprite_frame(std::string_view path,
-                                   std::uint16_t frame_index,
-                                   std::uint16_t& width,
-                                   std::uint16_t& height,
-                                   std::vector<std::uint8_t>& pixels) = 0;
+    virtual bool sprite_file_opens(std::string_view path) = 0;
 };
 
 // The native LoadGenome render-plane scan reads the creature registry and
@@ -197,11 +187,6 @@ public:
     // decompiler's local buffers.
     bool build_creature_sprite_gallery(
         Genome& genome, const SkeletonSpriteBuildServices& services);
-    // Not native (neorender).  Tells services.image_tiers where this
-    // creature's body file came from, without writing it: for a body file a
-    // loaded world already has up to date.
-    void describe_body_tiers(Genome& genome,
-                             const SkeletonSpriteBuildServices& services) const;
     // Runs the recovered Skeleton-owned LoadGenome stages in native order.
     // Creature's stimulus/pose/gait/instinct consumers remain its own caller
     // stages; this operation owns only identity, appearance, sprite, and
@@ -255,12 +240,11 @@ public:
     // True when the creature, as it stands now, reaches up to the object it
     // is aiming at (original-bugs.md row 93).
     bool motion_target_is_within_reach() const;
-    // True when the creature's generated <moniker>.spr disagrees with the
-    // gallery built from its genome, which is native's cue to write the file
-    // again (ValidateBodySprites @00408080).  A file that cannot be opened at
-    // all is not a mismatch: native leaves BL clear on that path.
-    bool body_sprites_are_stale(std::string_view image_directory,
-                                BodySpriteFileHost& file_host) const;
+    // True when the creature's own <moniker>.spr is written again from its
+    // genome as a world opens (ValidateBodySprites @00408080): every file
+    // that can be opened, whether or not it fits the gallery.
+    bool body_sprites_are_rebuilt_at_load(std::string_view image_directory,
+                                          BodySpriteFileHost& file_host) const;
 
     bool references_object(objects::Object* object) const override;
     void clear_references_to(objects::Object* object) override;
@@ -363,8 +347,8 @@ public:
     int normal_render_plane = 100;
     // The creature's composite sprite gallery is the Object one native
     // keeps at +0x40: the world save restores it there, and
-    // ValidateBodySprites compares the generated .spr against it.  A
-    // second Skeleton-local copy left that restored pointer unread.
+    // ValidateBodySprites reads it.  A second Skeleton-local copy left that
+    // restored pointer unread.
 
     // The native record stores Body separately from the Object base and keeps
     // its six Limb chains as linked allocations.  Those ownership facts are
