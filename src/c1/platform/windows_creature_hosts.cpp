@@ -408,6 +408,13 @@ void WindowsCreatureSpeechHost::speak(
     create_speech_bubble(document_, speaker, phrase, 0x14);
 }
 
+void WindowsCreatureSpeechHost::show_speech_bubble(
+    creatures1::creatures::Creature& creature, std::string_view phrase) {
+    // Speak's bubble, with its lifetime, and no voice (row 129).
+    create_speech_bubble(document_, document_.object_for_creature(creature),
+                         phrase, 0x14);
+}
+
 void create_speech_bubble(C1WindowsDocument& document,
                           creatures1::objects::Object& speaker,
                           std::string_view text,
