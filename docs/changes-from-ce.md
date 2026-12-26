@@ -177,6 +177,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   Norn keeps her greyed ears when she blinks.  Her picture with the eyes shut is
   the child's, whose ears are bright orange.  All of it but the eyelids now
   comes from her own angry face with the eyes open.  (row 127)
+- The blue eyes of the female Ron Norns have no green pixels any more.  Their
+  heads are the males' in other colours, and in eight pictures ten pixels of the
+  males' green eyes were left.  They take the colour of a pixel close by.  No
+  picture shows what was meant there, so this is a choice.  (row 128)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
