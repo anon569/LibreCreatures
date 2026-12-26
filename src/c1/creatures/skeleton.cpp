@@ -848,10 +848,11 @@ bool Skeleton::build_creature_sprite_gallery(
     std::vector<display::ImageEdge> edges(expected_frame_count);
 
     // LibreCreatures deviations: some pictures get pixels out of another norn's
-    // file (part_pictures), heads for the holes in their eyes (row 123) and a
-    // thigh for its outline (row 124).
-    const std::pair<int, bool> patch_switches[] = {{123, LC_FIX(123)},
-                                                   {124, LC_FIX(124)}};
+    // file (part_pictures), heads for the holes in their eyes (row 123), a thigh
+    // for its outline (row 124) and a forearm for a patch in another colour (row
+    // 125).
+    const std::pair<int, bool> patch_switches[] = {
+        {123, LC_FIX(123)}, {124, LC_FIX(124)}, {125, LC_FIX(125)}};
     std::vector<int> patch_rows;
     for (const auto& [row, fixed] : patch_switches) {
         if (fixed) {
