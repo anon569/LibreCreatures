@@ -545,7 +545,8 @@ Creature, Body and Limb blocks with the same state. These are random:
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
 - the current and target poses and the 100-entry pose table;
-- the motion link (none, an object, or an object the creature carries),
+- the motion link (none, an object, an object the creature carries, or
+  another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
   target);
 - a room table.

@@ -87,6 +87,16 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   target (gait 7).
   CE tested one byte of the target's address, so for some objects, by
   where they sat in memory, it did not.  (row 99)
+- A creature does not keep turning round at a thing at its own place.  A
+  pose that faces the creature's target, or away from it, takes its side
+  from the target's aim point against the standing foot, tick by tick.
+  With the target in the creature's own hand, under its foot or, for
+  another creature, on the same spot, that side changes with the turn
+  itself: CE's creature turns round and round, and its sneeze or cough,
+  which waits for such a pose, can go on for minutes.  The creature now
+  keeps its side while the target is in its hand or less than 16 pixels
+  from its standing foot, and another creature counts by its standing
+  foot.  (row 131)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the

@@ -2178,23 +2178,55 @@ void Creature::advance_pose_animation(
     char pose_head = pose_buffer[0];
     const bool has_motion_link = skeleton_.motion_link != nullptr;
     bool in_locomotion_mode = false;
+    const char facing = skeleton_.current_pose.characters[0];
+    const bool faces_side = facing == '2' || facing == '3';
+
+    // LibreCreatures deviation (original-bugs.md row 131).
+    // AdvancePoseAnimation @0043bb20 gives a pose that faces the motion
+    // link ('?') or away from it ('!') its side by comparing the link's aim
+    // point with the standing foot, every tick and with no dead zone.  A
+    // link at the creature's own place has no side: the comparison then
+    // turns on a few pixels that the turn itself moves.  An object the
+    // creature carries hangs on its hand and so changes sides with every
+    // turn; the standing foot shifts under a link that lies at it; another
+    // creature on the same spot is aimed at by its head, which changes
+    // sides when that creature turns in its own turn.  The creature turns
+    // round and round, and a script that waits for such a pose, as the
+    // sneeze and the cough do, cannot end while it does.
+    //
+    // With the row on, a creature that faces a side keeps facing it while
+    // the link is in its own hand (the test of SelectTargetPoseForMotion
+    // @0043bf73) or less than 16 pixels from its standing foot, the
+    // distance within which the head rule below already looks at the
+    // camera or away instead of to a side.  Another creature's place is its
+    // standing foot instead of its aim point.
+    int link_x = skeleton_.motion_target_x;
+    bool link_at_own_place = false;
+    if (LC_FIX(131) && has_motion_link) {
+        if (const auto* other =
+                dynamic_cast<const Skeleton*>(skeleton_.motion_link)) {
+            link_x = other->down_foot_x;
+        }
+        link_at_own_place =
+            faces_side &&
+            (skeleton_.motion_link->bounds_reference_object() == &skeleton_ ||
+             std::abs(link_x - skeleton_.down_foot_x) < 16);
+    }
 
     // '?' and '!' are the two native relative-head selectors.  They first
     // resolve to the side of the motion link, while no link resolves to X.
     if (pose_head == '?' || pose_head == '!') {
         if (!has_motion_link) {
             pose_head = 'X';
+        } else if (link_at_own_place) {
+            pose_head = facing;
         } else if (pose_head == '?') {
             in_locomotion_mode = true;
-            pose_head = skeleton_.motion_target_x < skeleton_.down_foot_x
-                            ? '3'
-                            : '2';
+            pose_head = link_x < skeleton_.down_foot_x ? '3' : '2';
         } else {
             // Native 0043bbd7: '!' resolves the side but, unlike '?', leaves
             // EDI (the locomotion flag) clear.
-            pose_head = skeleton_.down_foot_x <= skeleton_.motion_target_x
-                            ? '3'
-                            : '2';
+            pose_head = skeleton_.down_foot_x <= link_x ? '3' : '2';
         }
     }
 
