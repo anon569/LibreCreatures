@@ -226,8 +226,9 @@ std::vector<std::vector<PatchPixel>> read_picture_patches(
                                         services.sprite_files, paths,
                                         services.binary_files);
         };
-        for (const PatchedPicture* const patched : find_patched_pictures(
-                 rows, pixels(), image.width(), image.height())) {
+        for (const PatchedPicture* const patched :
+             find_patched_pictures(rows, pictures.sprite_file_id, pixels(),
+                                   image.width(), image.height())) {
             PartPicture source;
             try {
                 source = read_part_picture(
@@ -850,11 +851,11 @@ bool Skeleton::build_creature_sprite_gallery(
     // LibreCreatures deviations: some pictures get pixels out of other ones
     // (part_pictures), heads for the holes in their eyes (row 123), a thigh for
     // its outline (row 124), a forearm for a patch in another colour (row 125)
-    // and heads for what their lids show of the open eyes (row 126).
-    const std::pair<int, bool> patch_switches[] = {{123, LC_FIX(123)},
-                                                   {124, LC_FIX(124)},
-                                                   {125, LC_FIX(125)},
-                                                   {126, LC_FIX(126)}};
+    // and heads for what their lids show of the open eyes (row 126) and for a
+    // younger norn's face (row 127).
+    const std::pair<int, bool> patch_switches[] = {
+        {123, LC_FIX(123)}, {124, LC_FIX(124)}, {125, LC_FIX(125)},
+        {126, LC_FIX(126)}, {127, LC_FIX(127)}};
     std::vector<int> patch_rows;
     for (const auto& [row, fixed] : patch_switches) {
         if (fixed) {
