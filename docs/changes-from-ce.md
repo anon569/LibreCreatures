@@ -173,6 +173,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   its eyelids.  34 pictures of heads with the eyes shut had some, most of them
   the Ron Norns'.  They take the lid's pixels out of another picture that shows
   them or, where none does, the ones beside them.  (row 126)
+- With LibreFixes row 88 on (it is off by default), an angry senile female Ron
+  Norn keeps her greyed ears when she blinks.  Her picture with the eyes shut is
+  the child's, whose ears are bright orange.  All of it but the eyelids now
+  comes from her own angry face with the eyes open.  (row 127)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
