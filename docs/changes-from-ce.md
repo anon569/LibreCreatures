@@ -255,6 +255,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   sounds without an error.  (row 36)
 - Looping sounds come back after Mute is turned off and after the game
   window gets focus again.  (row 62)
+- A female norn says "boh" where a male does.  The game's female "boh"
+  file is a copy of the female "beh", so females began "come", "cold" and
+  many other words with another syllable than males.  The missing syllable
+  is made in memory from the male one, half an octave higher like every
+  other female syllable.  No file is changed, and a `boh1.wav` that is not
+  that copy is played as it is.  (row 130)
 
 ### World data
 
