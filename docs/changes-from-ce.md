@@ -107,6 +107,15 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   on under such a pose.  A creature loaded in the front or back view
   turns to the side of its target, east without one, unless one of its
   own poses asks for that view.  (row 132)
+- The pose for reaching a thing 18 to 35 pixels ahead and 36 to 53 pixels
+  above the foot (pose 6) is one character short in every shipped genome,
+  so the digits after the gap sit one place early: CE's creature reaches
+  with one foot on tiptoe, its other arm a step out of place, and the
+  forearm of the reaching arm left as it was.  The pose is now played with
+  the missing digit back, which puts every part between the reaching
+  poses for lower and for higher things.  The genome, the pose table and
+  saved worlds keep the shipped text, and a pose 6 that differs from it
+  is played as it is.  (row 133)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the

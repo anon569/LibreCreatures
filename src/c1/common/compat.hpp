@@ -143,6 +143,9 @@
 #ifndef LC_FIX_132
 #define LC_FIX_132 LC_FIX_DEFAULT  // a creature finishes the turn it has begun
 #endif
+#ifndef LC_FIX_133
+#define LC_FIX_133 LC_FIX_DEFAULT  // the reaching pose that lost a character is whole again
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

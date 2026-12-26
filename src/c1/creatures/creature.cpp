@@ -2466,11 +2466,10 @@ void Creature::update(CreatureUpdateHost& world,
             if (pose_table_index >= 0 &&
                 static_cast<std::size_t>(pose_table_index) <
                     kPoseTableEntryCount) {
+                const PoseString pose = skeleton_.pose_from_table(
+                    static_cast<std::size_t>(pose_table_index));
                 skeleton_.set_target_pose_string(std::string_view(
-                    skeleton_.pose_string_table[
-                        static_cast<std::size_t>(pose_table_index)]
-                        .characters.data(),
-                    kPoseStringLength));
+                    pose.characters.data(), kPoseStringLength));
             }
         }
     }
@@ -3034,9 +3033,9 @@ void Creature::select_walk_gait() {
             static_cast<std::size_t>(selected[0] - '0') * 10 +
             static_cast<std::size_t>(selected[1] - '0');
         if (pose_index < kPoseTableEntryCount) {
+            const PoseString pose = skeleton_.pose_from_table(pose_index);
             skeleton_.set_target_pose_string(std::string_view(
-                skeleton_.pose_string_table[pose_index].characters.data(),
-                kPoseStringLength));
+                pose.characters.data(), kPoseStringLength));
         }
     }
 }

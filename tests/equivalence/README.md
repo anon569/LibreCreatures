@@ -546,7 +546,8 @@ Creature, Body and Limb blocks with the same state. These are random:
 - facing, down foot, eyes, expression and movement bounds;
 - the current and target poses and the 100-entry pose table (in half of
   the cases its poses name no facing but east and west, as the shipped
-  creatures' do);
+  creatures' do; in a quarter pose 6 is the shipped one, and in half of
+  those the link starts where that pose reaches);
 - the motion link (none, an object, an object the creature carries, or
   another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
