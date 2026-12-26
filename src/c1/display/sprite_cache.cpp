@@ -123,7 +123,8 @@ bool SpriteIndexWriter::append_gallery_frames(
     const SpriteFileSearchPaths& paths,
     BinaryResourceFileSystem& files,
     const std::vector<std::uint32_t>* background_repair_frames,
-    void (*clean_picture)(std::uint8_t* pixels, int width, int height)) {
+    const std::function<void(std::uint32_t number, std::uint8_t* pixels,
+                             int width, int height)>& repair_picture) {
     if (!started_ || gallery.image_count > expected_frame_count_ - frame_count_ ||
         (gallery.image_count != 0 && gallery.images == nullptr)) {
         return false;
@@ -141,9 +142,11 @@ bool SpriteIndexWriter::append_gallery_frames(
             // The remap below marks the pixels changed.
             clear_opaque_black_background(raw, image.width(), image.height());
         }
-        if (clean_picture != nullptr) {
-            clean_picture(image.get_pixel_data(cache, sprite_files, paths, files),
-                          image.width(), image.height());
+        if (repair_picture) {
+            repair_picture(
+                image_index,
+                image.get_pixel_data(cache, sprite_files, paths, files),
+                image.width(), image.height());
         }
         if (!image.remap_palette_indices(palette, cache, sprite_files, paths,
                                          files)) {

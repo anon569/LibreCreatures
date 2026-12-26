@@ -210,6 +210,43 @@ PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
                                   static_cast<std::size_t>(image.height())}};
 }
 
+// Row 123: what each picture of a body part's file gets out of another file, in
+// the colours of the files.  Such files have `count` pictures.
+std::vector<std::vector<PatchPixel>> read_picture_patches(
+    display::Gallery& pictures, std::uint32_t count,
+    const display::SpriteFileSearchPaths& paths,
+    const SkeletonSpriteBuildServices& services) {
+    std::vector<std::vector<PatchPixel>> patches(pictures.image_count);
+    for (std::uint32_t number = 0; number < pictures.image_count; ++number) {
+        display::Image& image = pictures.images[number];
+        const auto pixels = [&] {
+            return image.get_pixel_data(services.pixel_cache,
+                                        services.sprite_files, paths,
+                                        services.binary_files);
+        };
+        const PatchedPicture* const patched =
+            find_patched_picture(pixels(), image.width(), image.height());
+        if (patched == nullptr) {
+            continue;
+        }
+        PartPicture source;
+        try {
+            source = read_part_picture(patched->file, count, patched->number,
+                                       {services.secondary_image_directory,
+                                        services.primary_image_directory},
+                                       services);
+        } catch (const std::exception&) {
+            // The creature itself does not need that file.
+            break;
+        }
+        // The cache may have let go of the first picture for the other one.
+        patches[number] = picture_patch(
+            *patched, pixels(), image.width(), image.height(),
+            source.pixels.data(), source.width, source.height);
+    }
+    return patches;
+}
+
 // These two tables are the executable's 0045ac50/0045ac30 data referenced by
 // Skeleton::ApplyPoseString.  They describe the six limb chains in pose-string
 // order; they are not compiler-generated decompiler temporaries.
@@ -860,16 +897,38 @@ bool Skeleton::build_creature_sprite_gallery(
             static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
             const bool repair_angry_frames =
                 LC_FIX(88) && part == BodyPartIndex::head;
+            // LibreCreatures deviation (row 123): the eyes of a Santa Norn
+            // have holes, which are filled out of another norn's file.
+            std::vector<std::vector<PatchPixel>> patches;
+            if (LC_FIX(123) && part == BodyPartIndex::head &&
+                source_gallery != nullptr) {
+                patches = read_picture_patches(
+                    *source_gallery, kBodyPartSpriteFrameCounts[part_number],
+                    source_paths, services);
+            }
             // LibreCreatures deviation (row 120): some shipped pictures have
-            // stray pixels beside the drawing (part_pictures); the creature's
-            // own sprite file is written without them.
+            // stray pixels beside the drawing (part_pictures).  The creature's
+            // own sprite file is written without them, and with the pixels of
+            // row 123.
+            const auto repair_picture = [&patches](std::uint32_t number,
+                                                   std::uint8_t* pixels,
+                                                   int width, int height) {
+                if (LC_FIX(120)) {
+                    clear_stray_marks(pixels, width, height);
+                }
+                if (pixels != nullptr && number < patches.size()) {
+                    for (const PatchPixel& pixel : patches[number]) {
+                        pixels[pixel.at] = pixel.colour;
+                    }
+                }
+            };
             append_succeeded =
                 source_gallery != nullptr && writer.append_gallery_frames(
                     *source_gallery, palette_remap, services.pixel_cache,
                     services.sprite_files, source_paths,
                     services.binary_files,
                     repair_angry_frames ? &kAngryHeadFrames : nullptr,
-                    LC_FIX(120) ? &clear_stray_marks : nullptr);
+                    repair_picture);
         } catch (const std::exception&) {
             if (source_gallery != nullptr) {
                 services.gallery_lifetime_host.release_gallery(*source_gallery);
