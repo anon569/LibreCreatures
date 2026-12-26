@@ -2,9 +2,10 @@
 // (original-bugs.md row 122): how a picture is drawn with one (display/image),
 // where it comes from (creatures/part_pictures), how a creature gets it
 // (creatures/skeleton) and what is drawn again when the creature moves.  And
-// the pictures that get single pixels out of another norn's file: heads with
-// holes in the eyes, a thigh with gaps in its outline and a forearm with a
-// patch in another colour (rows 123 to 125).
+// the pictures that get single pixels out of other ones: heads with holes in
+// the eyes, a thigh with gaps in its outline, a forearm with a patch in another
+// colour and heads with what is left of the open eyes on the lids (rows 123 to
+// 126).
 //
 //   c1_picture_edges_test [<game folder>]
 //
@@ -49,8 +50,11 @@ using Pixels = std::vector<std::uint8_t>;
 
 namespace {
 
+// A head's pictures with the eyes shut come after as many with them open.
+constexpr std::size_t kEyesShut = 13;
+
 // The rows of original-bugs.md that give a picture single pixels.
-const std::vector<int> kPatchRows{123, 124, 125};
+const std::vector<int> kPatchRows{123, 124, 125, 126};
 
 void check(bool ok, const std::string& what) {
     if (!ok) {
@@ -672,6 +676,20 @@ std::string part_file(std::size_t part) {
            "000.SPR";
 }
 
+// What a norn is.  Its head has a file of its own, the other parts have the
+// same ones for all.
+struct Kind {
+    GenomeSex sex = GenomeSex::male;
+    GenomeLifeStage stage = GenomeLifeStage::stage_zero;
+    std::uint8_t breed = 0;
+
+    std::string head_file() const {
+        return {'A', sex == GenomeSex::male ? '0' : '4',
+                static_cast<char>('0' + static_cast<int>(stage)),
+                static_cast<char>('0' + breed), '.', 'S', 'P', 'R'};
+    }
+};
+
 // A norn whose body is built from files in memory.  When it stands to the left,
 // its head with the eyes shut, its body and both its thighs are cut off.  The
 // head reaches farthest to the left, the body to the right and the left thigh
@@ -683,6 +701,7 @@ struct Norn final : SkeletonLifetimeHost,
     PictureStore store;
     display::PaletteDtaBuffer palette{};
     std::uint32_t palette_builds = 0;
+    Kind kind;
     std::vector<std::vector<Drawing>> parts;
     std::vector<world::WorldRect> redrawn;
     Skeleton skeleton;
@@ -744,12 +763,16 @@ struct Norn final : SkeletonLifetimeHost,
     // Its body is built, as at a birth, a new life stage or a world's load.
     void grow() {
         for (std::size_t part = 0; part < kPartCount; ++part) {
-            store.disk.files[part_file(part)] = sprite_file(parts[part]);
+            store.disk.files[part == 0 ? "IMAGES\\" + kind.head_file()
+                                       : part_file(part)] =
+                sprite_file(parts[part]);
         }
-        Genome genome(kMoniker, GenomeSex::male, GenomeLifeStage::stage_zero);
-        // One gene, for the pigment: all the red there can be.
-        genome.payload() = {'g', 'e', 'n', 'e', 2,   6,   1,   0,
-                            0,   0,   0,   255, 'g', 'e', 'n', 'd'};
+        Genome genome(kMoniker, kind.sex, kind.stage);
+        // Two genes, for the breed of the head and for the pigment: all the red
+        // there can be.
+        genome.payload() = {'g', 'e', 'n', 'e', 2, 2, 1, 0, 0, 0, 0, kind.breed,
+                            'g', 'e', 'n', 'e', 2, 6, 1, 0, 0, 0, 0, 255,
+                            'g', 'e', 'n', 'd'};
         check(skeleton.load_genome(genome, services(), *this, *this),
               "the body is built");
     }
@@ -960,19 +983,22 @@ struct Patched {
     Drawing source;
 };
 
+// A picture in one colour but for the last five pixels, which give it the hash
+// of a shipped one.
+Drawing made_up(int width, int height, std::uint8_t colour,
+                const std::array<std::uint8_t, 5>& last) {
+    Pixels pixels(static_cast<std::size_t>(width * height), colour);
+    std::copy(last.begin(), last.end(), pixels.end() - 5);
+    return {width, height, pixels};
+}
+
 // The right thigh of a norn from behind with nine gaps in its outline.  The one
-// that they are closed from lies a pixel further up and to the left.  The last
-// five pixels give the two the hashes of F424.spr 9 and F024.spr 9.
+// that they are closed from lies a pixel further up and to the left.  They have
+// the hashes of F424.spr 9 and F024.spr 9.
 Patched thigh_with_gaps() {
-    const auto drawing = [](int width, int height, std::uint8_t colour,
-                            const std::array<std::uint8_t, 5>& last) {
-        Pixels pixels(static_cast<std::size_t>(width * height), colour);
-        std::copy(last.begin(), last.end(), pixels.end() - 5);
-        return Drawing{width, height, pixels};
-    };
-    const Drawing thigh = drawing(14, 24, 71, {3, 81, 239, 79, 109});
+    const Drawing thigh = made_up(14, 24, 71, {3, 81, 239, 79, 109});
     Patched patched{LC_FIX(124), kRightThigh, "F024.SPR", 9, thigh, thigh,
-                    drawing(13, 23, 72, {3, 169, 145, 186, 14})};
+                    made_up(13, 23, 72, {3, 169, 145, 186, 14})};
     std::uint8_t colour = 101;
     for (const auto& [x, y] :
          {std::pair{13, 8}, {13, 9}, {13, 15}, {13, 16}, {13, 17}, {12, 19},
@@ -1047,6 +1073,97 @@ void check_patched_pictures() {
         other.pixels[1] = 90;
         check(!is_patched(file, {}, other), "a changed picture is left alone");
     }
+}
+
+// A run of pixels in a line of a picture, in these colours.
+Drawing with_run(Drawing drawing, int x, int y, const Pixels& colours) {
+    std::copy(colours.begin(), colours.end(),
+              drawing.pixels.begin() + y * drawing.width + x);
+    return drawing;
+}
+
+// Some of a head's 26 pictures by their numbers.
+using Pictures = std::map<std::size_t, Drawing>;
+
+// A norn of this kind gets these pictures of its head when its file has these
+// and the files of other heads have those.
+void check_head(const Kind& kind, const Pictures& before, const Pictures& after,
+                const std::map<std::string, Pictures>& others,
+                const std::string& what) {
+    Norn norn;
+    norn.kind = kind;
+    for (const auto& [number, picture] : before) {
+        norn.parts[0][number] = picture;
+    }
+    for (const auto& [name, pictures] : others) {
+        std::vector<Drawing> file(kBodyPartSpriteFrameCounts[0],
+                                  Drawing{1, 1, {5}});
+        for (const auto& [number, picture] : pictures) {
+            file[number] = picture;
+        }
+        norn.store.disk.files["IMAGES\\" + name] = sprite_file(file);
+    }
+    norn.grow();
+    std::vector<std::vector<Drawing>> parts = norn.parts;
+    for (const auto& [number, picture] : after) {
+        parts[0][number] = picture;
+    }
+    check(norn.wrote(parts), what);
+}
+
+// Row 126: pixels of the open eye on a shut eyelid.  The pictures have the hash
+// of the shipped ones that are named.
+void check_shut_eyes() {
+    // A baby Ron Norn looks up, A006.spr 16.  Three pixels come from the line
+    // below and two from the picture of the grown one, A026.spr 16.
+    const Kind baby{GenomeSex::male, GenomeLifeStage::stage_zero, 6};
+    const Drawing before = with_run(
+        with_run(made_up(30, 8, 71, {1, 42, 96, 213, 21}), 25, 5,
+                 {101, 102, 103}),
+        25, 6, {111, 112, 113, 104, 105});
+    const Drawing grown = with_run(made_up(42, 10, 72, {1, 7, 21, 129, 254}),
+                                   40, 8, {114, 115});
+    const Drawing half =
+        LC_FIX(126) ? with_run(before, 25, 5, {111, 112, 113}) : before;
+    const Drawing whole =
+        LC_FIX(126) ? with_run(half, 28, 6, {114, 115}) : before;
+    check_head(baby, {{16, before}}, {{16, whole}},
+               {{"A026.SPR", {{16, grown}}}},
+               "the lid of a norn that looks up");
+    check_head(baby, {{16, before}}, {{16, half}}, {},
+               "without the grown one's file");
+    check_head(baby, {{16, before}}, {{16, half}},
+               {{"A026.SPR", {{16, with_run(grown, 0, 0, {1})}}}},
+               "with another grown one's");
+
+    // The Santa Norn's, A003.spr 16, has a hole there, which row 123 fills with
+    // a green out of the Horse Norn's, A022.spr 16.  The lid goes over that.
+    const Drawing santa = with_run(made_up(39, 28, 73, {4, 32, 22, 20, 90}),
+                                   37, 26, {116, 0});
+    const Drawing horse = with_run(
+        with_run(made_up(43, 30, 74, {3, 137, 217, 184, 135}), 0, 0, {255}),
+        42, 28, {81});
+    check_head({GenomeSex::male, GenomeLifeStage::stage_zero, 3}, {{16, santa}},
+               {{16, LC_FIX(126)   ? with_run(santa, 38, 26, {116})
+                     : LC_FIX(123) ? with_run(santa, 38, 26, {81})
+                                   : santa}},
+               {{"A022.SPR", {{16, horse}}}}, "a Santa Norn's lid");
+    const auto entries = [&santa](const std::vector<int>& rows) {
+        return find_patched_pictures(rows, santa.pixels.data(), santa.width,
+                                     santa.height)
+            .size();
+    };
+    check(entries({123, 126}) == 2 && entries({123}) == 1 &&
+              entries({126}) == 1 && entries({124}) == 0 && entries({}) == 0,
+          "each row on its own");
+    // The green goes from the Horse Norn's own lid, and with row 120 a white
+    // pixel of the sheet from the edge of the picture.
+    Drawing lid = LC_FIX(126) ? with_run(horse, 42, 28, {74}) : horse;
+    if (LC_FIX(120)) {
+        lid.pixels[0] = 0;
+    }
+    check_head({GenomeSex::male, GenomeLifeStage::stage_two, 2}, {{16, horse}},
+               {{16, lid}}, {}, "a Horse Norn's lid");
 }
 
 world::WorldRect area_of(const BodyPart& part, bool with_edge) {
@@ -1523,14 +1640,33 @@ void check_shipped_forearm(const Files& files, const Drawing& forearm,
     check(in_breed == 2 * 6, "the breed has this colour there only");
 }
 
+// How many pixels on a shut eyelid the same head with the eyes open has, too.
+std::size_t shipped_open_eye_pixels(const Drawing& shut, const Drawing& open,
+                                    const std::vector<PatchPixel>& patch) {
+    const auto [left, top] = best_place(shut, open);
+    std::size_t in_both = 0;
+    for (const PatchPixel& pixel : patch) {
+        const int x = static_cast<int>(pixel.at) % shut.width;
+        const int y = static_cast<int>(pixel.at) / shut.width;
+        const std::uint8_t before = shut.pixels.at(pixel.at);
+        check(pixel.colour != before, "the lid has another colour there");
+        in_both += pixel_at(open, x + left, y + top) == before;
+    }
+    return in_both;
+}
+
 // Which of them get single pixels out of another one.
 void check_shipped_patches(const Files& files) {
     // The pixels by row, file and picture.
     std::map<int, std::map<std::string, std::map<std::size_t, std::size_t>>>
         counts;
+    // By row the pictures with its pixels, as the hash of their hashes.
+    std::map<int, std::uint32_t> hashes;
+    std::size_t open_eye = 0;
     for (const auto& [name, drawings] : files) {
         for (std::size_t number = 0; number < drawings.size(); ++number) {
             const Drawing& before = drawings[number];
+            std::map<int, Drawing> by_row;
             for (const PatchedPicture* const patched : find_patched_pictures(
                      kPatchRows, before.pixels.data(), before.width,
                      before.height)) {
@@ -1543,11 +1679,21 @@ void check_shipped_patches(const Files& files) {
                     before.height, source.pixels.data(), source.width,
                     source.height);
                 counts[patched->row][name][number] += patch.size();
+                Drawing& with_row =
+                    by_row.try_emplace(patched->row, before).first->second;
+                with_row = with_patch(with_row, patch);
                 if (patched->row == 125) {
                     check_shipped_forearm(files, before, patch);
+                } else if (patched->row == 126) {
+                    open_eye += shipped_open_eye_pixels(
+                        before, drawings.at(number - kEyesShut), patch);
                 } else {
                     check_shipped_filling(files, name, number, source, patch);
                 }
+            }
+            for (const auto& [row, drawing] : by_row) {
+                std::uint32_t& hash = hashes[row];
+                hash = (hash ^ hash_of(drawing)) * 0x01000193;
             }
         }
     }
@@ -1557,8 +1703,33 @@ void check_shipped_patches(const Files& files) {
                            {{0, 13}, {1, 18}, {2, 16}, {3, 17}, {4, 13},
                             {5, 18}, {6, 16}, {7, 17}, {16, 1}, {20, 1}}}}},
                         {124, {{"F424", {{9, 9}}}}},
-                        {125, {{"J415", {{9, 6}}}, {"J465", {{9, 6}}}}}},
-          "ten heads get 130 pixels, a thigh nine and a forearm six");
+                        {125, {{"J415", {{9, 6}}}, {"J465", {{9, 6}}}}},
+                        {126,
+                         {{"A002", {{16, 1}, {20, 1}}},
+                          {"A003", {{16, 1}, {20, 1}}},
+                          {"A006", {{16, 5}, {20, 5}, {24, 1}}},
+                          {"A007", {{16, 1}, {20, 1}, {25, 1}}},
+                          {"A016", {{16, 10}, {20, 10}, {25, 16}}},
+                          {"A022", {{16, 1}, {20, 1}}},
+                          {"A026", {{16, 3}, {20, 3}}},
+                          {"A062", {{16, 1}, {20, 1}}},
+                          {"A065", {{24, 1}}},
+                          {"A066", {{16, 10}, {20, 10}}},
+                          {"A402", {{16, 1}, {20, 1}}},
+                          {"A406", {{16, 2}, {20, 2}}},
+                          {"A426", {{16, 3}, {20, 3}}},
+                          {"A466",
+                           {{14, 20}, {15, 17}, {16, 12}, {18, 20}, {19, 17},
+                            {20, 12}}}}}},
+          "ten heads get 130 pixels, a thigh nine, a forearm six and 34 lids "
+          "195");
+    // The others are at the upper edge of six lids of Ron Norns that look up.
+    check(open_eye == 183, "183 pixels on the lids are the open eye's");
+    check(hashes == decltype(hashes){{123, 0xb427fbdf},
+                                     {124, 0x39cd1474},
+                                     {125, 0x6a982358},
+                                     {126, 0x63fa0935}},
+          "each picture gets just the pixels that it should");
     for (const auto& [row, of_row] : counts) {
         std::size_t pictures = 0;
         std::size_t pixels = 0;
@@ -1583,6 +1754,7 @@ int main(int argc, char** argv) {
     check_built_body();
     check_other_limbs();
     check_patched_pictures();
+    check_shut_eyes();
     check_drawn_area();
     check_whole_creature();
     check_walk();
