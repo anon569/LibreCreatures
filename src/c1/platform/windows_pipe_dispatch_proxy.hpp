@@ -46,6 +46,8 @@ private:
     std::size_t tool_index_ = 0;
     std::array<char, 0x40> pipe_name_{};
     mutable bool shutdown_requested_ = false;
+    // Not native: whether a message has reached the kit yet.
+    mutable bool kit_has_answered_ = false;
 };
 
 } // namespace creatures1::platform

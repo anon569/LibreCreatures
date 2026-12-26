@@ -134,6 +134,11 @@ bool WindowsPipeDispatchProxy::send_to_kit(std::uint32_t first_word,
             }
         }
     }
+    // Until the kit has answered once it may still be starting.  On a slow
+    // machine (an emulated x86 on a phone, say) that takes longer than the
+    // second above, so wait for as long as its process lives, within reason.
+    // One that ends early still fails at once, below.
+    const DWORD budget = kit_has_answered_ ? 1000 : 20000;
     const DWORD started = GetTickCount();
     while (LC_FIX(76) && pipe == INVALID_HANDLE_VALUE) {
         pipe = CreateFileA(pipe_name_.data(), GENERIC_WRITE, 0, nullptr,
@@ -149,7 +154,7 @@ bool WindowsPipeDispatchProxy::send_to_kit(std::uint32_t first_word,
             request_shutdown_of_exited_kit();
             return false;
         }
-        if (GetTickCount() - started >= 1000) {
+        if (GetTickCount() - started >= budget) {
             if (error == ERROR_FILE_NOT_FOUND) {
                 OutputDebugStringA(
                     "CPipeDispatchProxy::SendToKit: Pipe not found - kit has "
@@ -179,6 +184,7 @@ bool WindowsPipeDispatchProxy::send_to_kit(std::uint32_t first_word,
     if (ok != FALSE && written == sizeof(payload)) {
         FlushFileBuffers(pipe);
         CloseHandle(pipe);
+        kit_has_answered_ = true;
         return true;
     }
     OutputDebugStringA("CPipeDispatchProxy::SendToKit: WriteFile failed\n");
