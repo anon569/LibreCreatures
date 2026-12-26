@@ -210,39 +210,41 @@ PartPicture read_part_picture(display::SpriteFileId file, std::uint32_t count,
                                   static_cast<std::size_t>(image.height())}};
 }
 
-// Row 123: what each picture of a body part's file gets out of another file, in
-// the colours of the files.  Such files have `count` pictures.
+// What each picture of a body part's file gets out of other files by these rows
+// of original-bugs.md, in the colours of the files.  Such files have `count`
+// pictures.
 std::vector<std::vector<PatchPixel>> read_picture_patches(
-    display::Gallery& pictures, std::uint32_t count,
-    const display::SpriteFileSearchPaths& paths,
+    const std::vector<int>& rows, display::Gallery& pictures,
+    std::uint32_t count, const display::SpriteFileSearchPaths& paths,
     const SkeletonSpriteBuildServices& services) {
     std::vector<std::vector<PatchPixel>> patches(pictures.image_count);
     for (std::uint32_t number = 0; number < pictures.image_count; ++number) {
         display::Image& image = pictures.images[number];
+        // The cache may let go of the picture when another one is read.
         const auto pixels = [&] {
             return image.get_pixel_data(services.pixel_cache,
                                         services.sprite_files, paths,
                                         services.binary_files);
         };
-        const PatchedPicture* const patched =
-            find_patched_picture(pixels(), image.width(), image.height());
-        if (patched == nullptr) {
-            continue;
+        for (const PatchedPicture* const patched : find_patched_pictures(
+                 rows, pixels(), image.width(), image.height())) {
+            PartPicture source;
+            try {
+                source = read_part_picture(
+                    patched->file, count, patched->number,
+                    {services.secondary_image_directory,
+                     services.primary_image_directory},
+                    services);
+            } catch (const std::exception&) {
+                // The creature itself does not need that file.
+                continue;
+            }
+            const std::vector<PatchPixel> patch = picture_patch(
+                *patched, pixels(), image.width(), image.height(),
+                source.pixels.data(), source.width, source.height);
+            patches[number].insert(patches[number].end(), patch.begin(),
+                                   patch.end());
         }
-        PartPicture source;
-        try {
-            source = read_part_picture(patched->file, count, patched->number,
-                                       {services.secondary_image_directory,
-                                        services.primary_image_directory},
-                                       services);
-        } catch (const std::exception&) {
-            // The creature itself does not need that file.
-            break;
-        }
-        // The cache may have let go of the first picture for the other one.
-        patches[number] = picture_patch(
-            *patched, pixels(), image.width(), image.height(),
-            source.pixels.data(), source.width, source.height);
     }
     return patches;
 }
@@ -845,6 +847,18 @@ bool Skeleton::build_creature_sprite_gallery(
     display::DerivedGallery derived;
     std::vector<display::ImageEdge> edges(expected_frame_count);
 
+    // LibreCreatures deviations: some pictures get pixels out of another norn's
+    // file (part_pictures), heads for the holes in their eyes (row 123) and a
+    // thigh for its outline (row 124).
+    const std::pair<int, bool> patch_switches[] = {{123, LC_FIX(123)},
+                                                   {124, LC_FIX(124)}};
+    std::vector<int> patch_rows;
+    for (const auto& [row, fixed] : patch_switches) {
+        if (fixed) {
+            patch_rows.push_back(row);
+        }
+    }
+
     for (std::size_t part_number = 0; part_number < part_count;
          ++part_number) {
         const BodyPartIndex part = static_cast<BodyPartIndex>(part_number);
@@ -897,19 +911,17 @@ bool Skeleton::build_creature_sprite_gallery(
             static const std::vector<std::uint32_t> kAngryHeadFrames{12, 25};
             const bool repair_angry_frames =
                 LC_FIX(88) && part == BodyPartIndex::head;
-            // LibreCreatures deviation (row 123): the eyes of a Santa Norn
-            // have holes, which are filled out of another norn's file.
             std::vector<std::vector<PatchPixel>> patches;
-            if (LC_FIX(123) && part == BodyPartIndex::head &&
-                source_gallery != nullptr) {
+            if (source_gallery != nullptr && !patch_rows.empty()) {
                 patches = read_picture_patches(
-                    *source_gallery, kBodyPartSpriteFrameCounts[part_number],
-                    source_paths, services);
+                    patch_rows, *source_gallery,
+                    kBodyPartSpriteFrameCounts[part_number], source_paths,
+                    services);
             }
             // LibreCreatures deviation (row 120): some shipped pictures have
             // stray pixels beside the drawing (part_pictures).  The creature's
-            // own sprite file is written without them, and with the pixels of
-            // row 123.
+            // own sprite file is written without them, and with the pixels
+            // that it gets.
             const auto repair_picture = [&patches](std::uint32_t number,
                                                    std::uint8_t* pixels,
                                                    int width, int height) {

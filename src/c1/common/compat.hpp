@@ -158,6 +158,9 @@
 #ifndef LC_FIX_123
 #define LC_FIX_123 LC_FIX_DEFAULT  // holes in a Santa Norn's eyes filled in
 #endif
+#ifndef LC_FIX_124
+#define LC_FIX_124 LC_FIX_DEFAULT  // a gap beside a Purple Mountain Norn's hand closed
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
