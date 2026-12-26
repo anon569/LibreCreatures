@@ -11,7 +11,7 @@
 namespace creatures1::creatures {
 
 // LibreCreatures deviations (original-bugs.md rows 117, 118, 120 and 122 to
-// 127): how some of the shipped norns' and grendels' pictures are stored.
+// 128): how some of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -112,6 +112,9 @@ struct PatchedPicture {
 // Row 127: the angry face of the senile female Ron Norn with the eyes shut,
 // A466.spr 25, is the child's.  All but the eyelids comes from her own with the
 // eyes open, picture 12.
+// Row 128: the female Ron Norns' heads are the males' in other colours.  In
+// eight pictures ten pixels of the males' green eyes are left in the blue ones.
+// They take the colour of a pixel close by.
 //
 // What a picture of this file gets by the given rows, in the order in which it
 // gets it.

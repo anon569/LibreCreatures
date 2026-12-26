@@ -170,6 +170,9 @@
 #ifndef LC_FIX_127
 #define LC_FIX_127 LC_FIX_DEFAULT  // an old Ron Norn female's angry closed-eye face aged
 #endif
+#ifndef LC_FIX_128
+#define LC_FIX_128 LC_FIX_DEFAULT  // green pixels in a Ron Norn female's blue eyes recoloured
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
