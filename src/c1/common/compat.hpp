@@ -324,6 +324,10 @@
 
 namespace creatures1::common {
 
+// Rows run from 1 to kRowLimit - 1.  A fix with a higher number could not be
+// switched off.
+constexpr int kRowLimit = 256;
+
 // Runtime build: whether `row` runs its fix. The other builds never call
 // this; LC_FIX(row) is LC_FIX_##row's compile-time value there instead.
 bool compat_fixed(int row);
