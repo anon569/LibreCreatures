@@ -176,6 +176,15 @@
 #ifndef LC_FIX_129
 #define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
 #endif
+#ifndef LC_FIX_131
+#define LC_FIX_131 LC_FIX_DEFAULT  // a creature does not keep turning round at a thing at its own place
+#endif
+#ifndef LC_FIX_132
+#define LC_FIX_132 LC_FIX_DEFAULT  // a creature finishes the turn it has begun
+#endif
+#ifndef LC_FIX_133
+#define LC_FIX_133 LC_FIX_DEFAULT  // the reaching pose that lost a character is whole again
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

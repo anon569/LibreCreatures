@@ -544,8 +544,12 @@ Creature, Body and Limb blocks with the same state. These are random:
   byte image index is in range);
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
-- the current and target poses and the 100-entry pose table;
-- the motion link (none, an object, or an object the creature carries),
+- the current and target poses and the 100-entry pose table (in half of
+  the cases its poses name no facing but east and west, as the shipped
+  creatures' do; in a quarter pose 6 is the shipped one, and in half of
+  those the link starts where that pose reaches);
+- the motion link (none, an object, an object the creature carries, or
+  another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
   target);
 - a room table.
@@ -603,6 +607,19 @@ operations, 24,961 steps.
   rectangles. Rows 117 and 118 are in the code under test but do not act
   here: they know the shipped pictures by their sizes, and the sizes are
   random.
+
+Run of 2026-12-26 (rows 131 to 133 added; another creature as the motion
+link, pose tables that name only east and west, the shipped pose 6):
+20,000 cases, 320,000 operations, 25,115 steps, 811 poses facing a link at
+the creature's own place, 2,510 keeping a front or back view that no pose
+of the creature names, 550 readings of the shipped pose 6.
+- LC native: 0 differing cases.
+- LC as shipped: 11,235 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109 and 131 to 133 fixed.
+- A build with only row 131 fixed differs in 364 cases and one with only
+  row 132 in 2,345, each first in AdvancePoseAnimation. One with only row
+  133 differs in 414 cases, each at its first reading of the shipped
+  pose 6 (361 selections for the motion, 53 by the table index).
 
 ## Message maps: what each window handles
 

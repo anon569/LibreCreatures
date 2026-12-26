@@ -1208,16 +1208,13 @@ std::uint32_t Skeleton::select_target_pose_for_motion(
     animation_sequence[0] = '\0';
     animation_cursor = 0;
 
-    PoseString forced_pose{};
-    const PoseString* source = &pose_string_table[
-        static_cast<std::size_t>(pose_column * 4 + pose_row)];
+    PoseString pose =
+        pose_from_table(static_cast<std::size_t>(pose_column * 4 + pose_row));
     if (force_interaction_pose) {
-        forced_pose = *source;
-        forced_pose.characters[1] = '4';
-        source = &forced_pose;
+        pose.characters[1] = '4';
     }
     return set_target_pose_string(std::string_view(
-               source->characters.data(), kPoseStringLength))
+               pose.characters.data(), kPoseStringLength))
         ? 1U
         : 0U;
 }
@@ -1407,18 +1404,52 @@ bool Skeleton::set_relative_image_index(objects::CaosValue relative_index,
 
     animation_sequence[0] = '\0';
     animation_cursor = 0;
-    return set_target_pose_string(std::string_view(
-        pose_string_table[static_cast<std::size_t>(pose_table_index)]
-            .characters.data(),
-        kPoseStringLength));
+    const PoseString pose =
+        pose_from_table(static_cast<std::size_t>(pose_table_index));
+    return set_target_pose_string(
+        std::string_view(pose.characters.data(), kPoseStringLength));
 }
 
 void Skeleton::set_target_pose_from_table_index(std::size_t pose_table_index) {
     animation_sequence[0] = '\0';
     animation_cursor = 0;
+    const PoseString pose = pose_from_table(pose_table_index);
     set_target_pose_string(
-        std::string_view(pose_string_table[pose_table_index].characters.data(),
-                         kPoseStringLength));
+        std::string_view(pose.characters.data(), kPoseStringLength));
+}
+
+namespace {
+
+// Pose 6 as every shipped genome has it, and with its lost character back.
+constexpr char kShippedPose6[] = "?12112110123XXX";
+constexpr char kRestoredPose6[] = "?121121120123XX";
+
+} // namespace
+
+PoseString Skeleton::pose_from_table(std::size_t pose_table_index) const {
+    PoseString pose = pose_string_table[pose_table_index];
+    // LibreCreatures deviation (original-bugs.md row 133).  Poses 4 to 7 are
+    // the reaching poses for a link 18 to 35 pixels from the standing foot
+    // (SelectTargetPoseForMotion @0043bf40); pose 6 is the one for a link 36
+    // to 53 pixels above it.  In every shipped genome it is fourteen
+    // characters and a fill: the last digit of the second leg is missing,
+    // so each digit after it sits one place early.  That leg's foot takes
+    // the first digit of the arms, the first arm the next two, and the
+    // forearm of the second, the reaching arm, is left as it was: the only
+    // pose of the hundred with an undriven part other than the tail.  The
+    // creature reaches with a foot on tiptoe and its body lifted by it.
+    //
+    // With the digit back the pose lies between poses 5 and 7 in every
+    // part.  Only this exact text is replaced, and only as it is read: the
+    // table, the genome and saved worlds keep the shipped text, and a pose 6
+    // that differs from it is the creature's own.
+    if (LC_FIX(133) && pose_table_index == 6 &&
+        std::equal(pose.characters.begin(), pose.characters.end(),
+                   kShippedPose6)) {
+        std::copy_n(kRestoredPose6, kPoseStringLength,
+                    pose.characters.begin());
+    }
+    return pose;
 }
 
 bool Skeleton::set_target_pose_string(std::string_view target_pose_text) {

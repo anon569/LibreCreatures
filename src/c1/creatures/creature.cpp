@@ -2174,6 +2174,22 @@ void Creature::update_goal_direction(const CreatureGoalDirectionHost& world) {
         static_cast<std::uint8_t>(drive_baseline), world);
 }
 
+namespace {
+
+// Whether one of the creature's poses asks for a facing other than east or
+// west: the front or the back view.
+bool pose_table_names_another_view(const Skeleton& skeleton) {
+    for (const PoseString& pose : skeleton.pose_string_table) {
+        const char facing = pose.characters[0];
+        if (facing >= '0' && facing <= '9' && facing != '2' && facing != '3') {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void Creature::advance_pose_animation(
     CreaturePoseAnimationHost& world,
     objects::ObjectSoundPlaybackHost& sound_host) {
@@ -2192,25 +2208,103 @@ void Creature::advance_pose_animation(
     char pose_head = pose_buffer[0];
     const bool has_motion_link = skeleton_.motion_link != nullptr;
     bool in_locomotion_mode = false;
+    const char facing = skeleton_.current_pose.characters[0];
+    const bool faces_side = facing == '2' || facing == '3';
+
+    // LibreCreatures deviation (original-bugs.md row 131).
+    // AdvancePoseAnimation @0043bb20 gives a pose that faces the motion
+    // link ('?') or away from it ('!') its side by comparing the link's aim
+    // point with the standing foot, every tick and with no dead zone.  A
+    // link at the creature's own place has no side: the comparison then
+    // turns on a few pixels that the turn itself moves.  An object the
+    // creature carries hangs on its hand and so changes sides with every
+    // turn; the standing foot shifts under a link that lies at it; another
+    // creature on the same spot is aimed at by its head, which changes
+    // sides when that creature turns in its own turn.  The creature turns
+    // round and round, and a script that waits for such a pose, as the
+    // sneeze and the cough do, cannot end while it does.
+    //
+    // With the row on, a creature that faces a side keeps facing it while
+    // the link is in its own hand (the test of SelectTargetPoseForMotion
+    // @0043bf73) or less than 16 pixels from its standing foot, the
+    // distance within which the head rule below already looks at the
+    // camera or away instead of to a side.  Another creature's place is its
+    // standing foot instead of its aim point.
+    int link_x = skeleton_.motion_target_x;
+    bool link_at_own_place = false;
+    if (LC_FIX(131) && has_motion_link) {
+        if (const auto* other =
+                dynamic_cast<const Skeleton*>(skeleton_.motion_link)) {
+            link_x = other->down_foot_x;
+        }
+        link_at_own_place =
+            faces_side &&
+            (skeleton_.motion_link->bounds_reference_object() == &skeleton_ ||
+             std::abs(link_x - skeleton_.down_foot_x) < 16);
+    }
 
     // '?' and '!' are the two native relative-head selectors.  They first
     // resolve to the side of the motion link, while no link resolves to X.
     if (pose_head == '?' || pose_head == '!') {
         if (!has_motion_link) {
             pose_head = 'X';
+        } else if (link_at_own_place) {
+            pose_head = facing;
         } else if (pose_head == '?') {
             in_locomotion_mode = true;
-            pose_head = skeleton_.motion_target_x < skeleton_.down_foot_x
-                            ? '3'
-                            : '2';
+            pose_head = link_x < skeleton_.down_foot_x ? '3' : '2';
         } else {
             // Native 0043bbd7: '!' resolves the side but, unlike '?', leaves
             // EDI (the locomotion flag) clear.
-            pose_head = skeleton_.down_foot_x <= skeleton_.motion_target_x
-                            ? '3'
-                            : '2';
+            pose_head = skeleton_.down_foot_x <= link_x ? '3' : '2';
         }
     }
+
+    // LibreCreatures deviation (original-bugs.md row 132).  A turn takes
+    // three ticks: the head to the camera or away, the body into the front
+    // or back view, the other side.  AdvancePoseAnimation @0043bb20 takes
+    // the next step only while the target pose names a side, and
+    // IsPoseAtTarget @0043be70 takes a '?' for reached whatever the facing,
+    // so a gait or a script goes on to its next pose in the middle of a
+    // turn.  When that pose keeps the facing ('X', or '?' and '!' with no
+    // link), as the walk poses 14 to 16 of the grown creatures, rest, sleep
+    // and most others do, the creature is left where the turn stood: after
+    // the first step it turns its head back and walks the wrong way, after
+    // the second it stays in the front or back view, where each part shows
+    // one picture whatever its pose and the standing foot does not move,
+    // until a pose names a side again.
+    //
+    // With the row on, a turn in progress goes on to its side under a pose
+    // that keeps the facing.  A creature in the front or back view with no
+    // turn to go on with, as one loaded from a world saved in that state,
+    // turns to the side its link is on, east without one; the load makes
+    // the frozen view its target pose, which keeps the facing too.  A
+    // creature one of whose own poses asks for the front or back view is
+    // left in that view and its target obeyed: there the view may be meant.
+    bool continues_turn = false;
+    if (LC_FIX(132)) {
+        const bool to_front_or_back = pose_head == '0' || pose_head == '1';
+        if ((to_front_or_back || (pose_head == 'X' && !faces_side)) &&
+            !pose_table_names_another_view(skeleton_)) {
+            if (to_front_or_back) {
+                pose_head = 'X';
+            }
+            if (!faces_side && pose_turn_side_ == '\0') {
+                pose_head = has_motion_link && link_x < skeleton_.down_foot_x
+                                ? '3'
+                                : '2';
+            }
+        }
+        if (pose_head == 'X' && pose_turn_side_ != '\0') {
+            pose_head = pose_turn_side_;
+            continues_turn = true;
+        }
+    }
+    // Kept in every build, so that switching the row on finds no stale side.
+    pose_turn_side_ =
+        (pose_head == '2' || pose_head == '3') && pose_head != facing
+            ? pose_head
+            : '\0';
 
     char transformed_tail = pose_buffer[1];
     // Native 0043bcbe: a locomotion '4' tail demoted to '5' jumps straight to
@@ -2252,6 +2346,17 @@ void Creature::advance_pose_animation(
                 world.render_plane(skeleton_)) {
             transformed_tail = '5';
             skip_tail_resolution = true;
+        }
+        // Row 132: a turn that began with the head turned away goes on
+        // through the back view, as native takes it there for a link behind
+        // the creature.
+        if (continues_turn && skeleton_.current_pose.characters[1] == '5') {
+            if (pose_head == '1') {
+                pose_head = '0';
+            }
+            if (transformed_tail == '4') {
+                transformed_tail = '5';
+            }
         }
     }
 
@@ -2375,11 +2480,10 @@ void Creature::update(CreatureUpdateHost& world,
             if (pose_table_index >= 0 &&
                 static_cast<std::size_t>(pose_table_index) <
                     kPoseTableEntryCount) {
+                const PoseString pose = skeleton_.pose_from_table(
+                    static_cast<std::size_t>(pose_table_index));
                 skeleton_.set_target_pose_string(std::string_view(
-                    skeleton_.pose_string_table[
-                        static_cast<std::size_t>(pose_table_index)]
-                        .characters.data(),
-                    kPoseStringLength));
+                    pose.characters.data(), kPoseStringLength));
             }
         }
     }
@@ -2935,9 +3039,9 @@ void Creature::select_walk_gait() {
             static_cast<std::size_t>(selected[0] - '0') * 10 +
             static_cast<std::size_t>(selected[1] - '0');
         if (pose_index < kPoseTableEntryCount) {
+            const PoseString pose = skeleton_.pose_from_table(pose_index);
             skeleton_.set_target_pose_string(std::string_view(
-                skeleton_.pose_string_table[pose_index].characters.data(),
-                kPoseStringLength));
+                pose.characters.data(), kPoseStringLength));
         }
     }
 }
