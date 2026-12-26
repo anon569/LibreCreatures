@@ -7552,6 +7552,8 @@ void write_field_dump(const char* path,
 // environment and off when unset:
 //   C1_HEADLESS_REPAIR=1       run repair_world_data after the load, as an
 //                              ordinary open does
+//   C1_HEADLESS_BODY_SPRITES=1 make the creatures' own sprite files again
+//                              after the load, as an ordinary open does
 //   C1_HEADLESS_SWEEP=<ticks>  every <ticks> ticks do what a save does before
 //                              it writes (free the objects `kill` parked);
 //                              the wall-clock autosave is then off
@@ -7926,6 +7928,13 @@ bool C1WindowsDocument::round_trip_world_for_test(const CString& in_path,
         if (const char* repair = std::getenv("C1_HEADLESS_REPAIR");
             repair != nullptr && repair[0] == '1') {
             repair_world_data();
+        }
+        // An ordinary open makes every creature's own sprite file again.
+        if (const char* rebuild = std::getenv("C1_HEADLESS_BODY_SPRITES");
+            rebuild != nullptr && rebuild[0] == '1') {
+            for (std::size_t index = 0; index < creature_count(); ++index) {
+                validate_creature_body_sprites(index);
+            }
         }
         set_headless_hand(std::getenv("C1_HEADLESS_HAND"));
         const char* sweep_text = std::getenv("C1_HEADLESS_SWEEP");
