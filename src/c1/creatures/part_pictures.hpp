@@ -4,12 +4,14 @@
 
 #include "../display/image.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace creatures1::creatures {
 
-// LibreCreatures deviations (original-bugs.md rows 117, 118, 120 and 122): how
-// some of the shipped norns' and grendels' pictures are stored.
+// LibreCreatures deviations (original-bugs.md rows 117, 118, 120, 122 and 123):
+// how some of the shipped norns' and grendels' pictures are stored.
 //
 // A body part has ten pictures, the views the .att file has a line for.  A
 // head has 26: the ten views, the happy, the sad and the angry face, all seen
@@ -67,5 +69,37 @@ const CutPicture* find_cut_picture(const std::uint8_t* pixels, int width,
 display::ImageEdge missing_edge(const CutPicture& cut, int width, int height,
                                 const std::uint8_t* whole, int whole_width,
                                 int whole_height);
+
+// A picture that gets pixels out of one in another file.
+struct PatchedPicture {
+    std::uint32_t picture;       // known by its sizes and pixels, as in row 120
+    std::uint32_t source;        // the other one, likewise
+    display::SpriteFileId file;  // the file that has it
+    std::uint8_t number;         // and its place there
+    // Where the patched picture's upper left corner lies on it.
+    std::int8_t x;
+    std::int8_t y;
+};
+
+// Row 123: the head of the Santa Norn of slot 3, A003.spr, is that of the grown
+// male Horse Norn, A022.spr, in red and with a hat and a beard.  Two greens of
+// the iris are missing from the whole file, so the eyes have holes in ten of
+// its pictures.  Null for a picture that gets nothing.
+const PatchedPicture* find_patched_picture(const std::uint8_t* pixels,
+                                           int width, int height);
+
+// A pixel that a picture gets, by its place in the picture.
+struct PatchPixel {
+    std::size_t at;
+    std::uint8_t colour;
+};
+
+// What a patched picture gets: the two greens of the other one, for its holes.
+// Empty if that is another picture than it should be, or has them where there
+// is no hole.
+std::vector<PatchPixel> picture_patch(const PatchedPicture& patched,
+                                      const std::uint8_t* pixels, int width,
+                                      int height, const std::uint8_t* source,
+                                      int source_width, int source_height);
 
 } // namespace creatures1::creatures

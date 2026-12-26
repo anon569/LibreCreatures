@@ -156,6 +156,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   side or, for a head, the one with the eyes open or shut.  They are only
   drawn: the pictures' sizes, the creature's file and the saved world stay
   CE's.  (row 122)
+- The eyes of the Santa Norn in breed slot 3 have no holes any more.  Two of the
+  greens of the iris are missing from the pictures of its head, so the
+  background showed through.  They come from the pictures that the head was made
+  from, the grown male Horse Norn's.  (row 123)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
