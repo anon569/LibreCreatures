@@ -325,6 +325,54 @@ views.
 - **The mouth of the faces.** A face and a head with shut eyes keep the mouth
   and the bounds of the view they share the line with, as in the original.
 
+### Joint marks in the drawings
+
+Some pictures still have the marks by which their makers placed the joints:
+pixels of one colour, exactly where the shipped tables have a joint.
+
+- **The Forest Norns.** Each file has three groups of views: to the right, to
+  the left, and from the front and from behind. In 129 of the breed's 288 groups
+  one colour lies on 60 percent or more of the shipped joints. In 168 pictures
+  there are no more than eight pixels of that colour, and 319 of the 336 joints
+  of these pictures lie on one. Counted in the same way, any other breed has at
+  most eight such pictures. In the baby the far limbs are marked with colour 50
+  and the near ones with 118 (male) or 120 (female); from the front and from
+  behind the arms have the colour of the near limbs, and the legs 38 or 50. The
+  thigh and the shin of the grown male's right leg have colour 44 in the views
+  to the right and 16 in the views to the left, those of the female 54 and 16.
+- **Tries at the Forest Norns' ankles.** Around the ankle of the grown shins and
+  feet there are more such pixels, which the mirror image has in another colour:
+  104 in the 64 pictures to the sides. 97 of them lie in the box between the
+  ankle of the table and the one that the Purple Mountain Norns have on the same
+  outline, or one pixel beside it. They look like earlier tries; then the breed
+  was given an ankle of its own on purpose.
+- **The Banana Norns.** In the grown pictures 26 of the 508 joints lie in a
+  square of 2 by 2 pixels of one colour that stands alone. Of the points picked
+  at random in all drawings only 30 of 11,802 do.
+
+So the marks are where the numbers of the tables come from. They are not a
+second measurement: a mark does not tell whether its joint is right. That shows
+only between two pictures, as in section 2: whether the two marks of a joint
+meet, and whether the same drawing is marked at the same place.
+
+The young Forest and Ron Norns are the grown ones with rows and columns left
+out: pixel (x, y) of the young picture is pixel (floor(s x + a), floor(s y + b))
+of the grown one, with s, a and b of its own for every picture. In the median
+picture this gives 98 to 99 percent of the pixels of the Forest child (s = 1.16)
+and 98 of the Ron child (1.17), 94 to 95 percent of those of the Forest baby
+(1.41) and all of those of the Ron baby (1.425). In the Banana, Pixie, Horse and
+Purple Mountain Norns the best such rule gives 30 to 65 percent. A mark was kept
+only where its row and its column were, and these are not the same ones in the
+mirror image. Therefore the mirror images of the child and the old Forest Norns
+are marked at different places in 92 of the 198 joints that can be compared,
+those of the grown ones in 12 of 200. Where at least 80 percent of a picture's
+pixels follow the rule, it also carries the joint: 754 of 782 corrected joints
+of the young Forest Norns lie within one pixel of the grown one's, 659 of the
+shipped ones did.
+
+The marks stay in the pictures. They are single pixels in fur that is dithered
+anyway.
+
 ## 6. Pictures stored in the wrong place: row 117
 
 All 5,580 pictures were compared with those of the same view in the other
