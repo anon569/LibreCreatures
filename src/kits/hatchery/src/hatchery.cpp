@@ -591,12 +591,12 @@ void DesignerPage::create_controls() {
 void DesignerPage::layout(int width, int height) {
     const int line = button_height();
     int y = kMargin;
-    place(faces_, kMargin, y, width - 2 * kMargin, 2 * kFaceTile + kFaceGap);
-    y += 2 * kFaceTile + kFaceGap + kMargin;
+    place(faces_, kMargin, y, width - 2 * kMargin, kFaceRows);
+    y += kFaceRows + kMargin;
     place(labels_[2], kMargin, y + 4, 30, text_height());
     place(sex_, kMargin + 32, y, 90, line * 8);
     place(colour_, kMargin + 140, y, 200, line);
-    place(randomise_, kMargin + 350, y, 90, line);
+    place(randomise_, kMargin + kRandomiseLeft, y, kRandomiseWidth, line);
     y += line + 2;
     const int slider_left = kMargin + 90;
     const int swatch_size = 5 * (line - 2);
@@ -617,6 +617,29 @@ void DesignerPage::layout(int width, int height) {
           2 * text_height() + 4);
     place(make_egg_, width - kMargin - 84 - kMargin - 120, buttons, 120, button_height());
     place_close(width, height);
+}
+
+// layout()'s rows added up, with a margin between the switches and the
+// status: a smaller page would put the status over the switches.
+CSize DesignerPage::smallest_size(CWnd& shown) const {
+    const int text = measure_text_height(shown);
+    const int line = button_height(text);
+    const int controls = kMargin + kFaceRows + kMargin + line + 2 + kSliders * (line - 2) +
+                         kMargin + 4 * (line - 4);
+    const int below = kMargin + 2 * text + 8 + line + kMargin;
+
+    const c1kit::ParentSet parents = sheet_.available_parents();
+    const int most = static_cast<int>((std::max)(parents.mums.size(), parents.dads.size()));
+    int width = (std::max)(kRandomiseLeft + kRandomiseWidth,
+                           kFaceLabelWidth + most * (kFaceTileWidth + kFaceGap) - kFaceGap);
+    CClientDC dc(&shown);
+    CFont* previous_font = dc.SelectObject(shown.GetFont());
+    const int box = GetSystemMetrics(SM_CXMENUCHECK) + 8;  // the check box and its gap
+    for (const TCHAR* name : kGeneticsNames) {
+        width = (std::max)(width, box + static_cast<int>(dc.GetTextExtent(name).cx));
+    }
+    dc.SelectObject(previous_font);
+    return CSize(width + 2 * kMargin, controls + below);
 }
 
 void DesignerPage::load_settings() {
@@ -1041,7 +1064,8 @@ BOOL HatcherySheet::OnInitDialog() {
     if (classic_) {
         set_up_classic_window();
     } else {
-        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu));
+        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu),
+                        designer_page_.smallest_size(nest_page_));
     }
     SetWindowText(c1kitshell::load_string(kStringToolName));
     install_options(registry_, classic_ != nullptr);

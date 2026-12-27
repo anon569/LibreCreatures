@@ -124,6 +124,9 @@ private:
 class BrainPage : public SciencePage {
 public:
     explicit BrainPage(ScienceSheet& sheet);
+    // The smallest page everything on this one fits, measured on `shown`, a
+    // page of the same font that is already there.
+    static CSize smallest_size(const CWnd& shown);
     void poll() override;
     void subject_changed() override;
 
@@ -266,6 +269,8 @@ private:
 class InjectionsPage : public SciencePage {
 public:
     explicit InjectionsPage(ScienceSheet& sheet);
+    // As BrainPage's.
+    static CSize smallest_size(const CWnd& shown);
     void poll() override;
 
 protected:
