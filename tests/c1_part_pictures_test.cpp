@@ -26,7 +26,6 @@
 #include <iterator>
 #include <map>
 #include <memory>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -374,18 +373,24 @@ struct MarkedPicture {
     std::vector<std::array<int, 4>> marks;
 };
 
-void check_cutting_marks() {
-    // In place of E004.spr 8 and of D011.spr 3.
+std::vector<std::uint8_t> pixels_of(const MarkedPicture& marked) {
+    std::vector<std::uint8_t> pixels(
+        static_cast<std::size_t>(marked.width * marked.height), 7);
+    std::copy(
+        marked.last.begin(), marked.last.end(),
+        pixels.end() - static_cast<std::ptrdiff_t>(marked.last.size()));
+    return pixels;
+}
+
+void check_stray_marks() {
+    // In place of E004.spr 8, of D011.spr 3 and of L402.spr 7.
     const std::vector<MarkedPicture> all{
         {16, 6, {8, 116, 229, 22, 194}, {{0, 0, 1, 6}}},
         {36, 28, {8, 66, 225, 100, 70}, {{8, 23, 9, 1}, {20, 23, 3, 1}}},
+        {20, 24, {124, 208, 1, 125, 215}, {{15, 20, 1, 1}, {14, 21, 2, 1}}},
     };
     for (const MarkedPicture& marked : all) {
-        std::vector<std::uint8_t> pixels(
-            static_cast<std::size_t>(marked.width * marked.height), 7);
-        std::copy(marked.last.begin(), marked.last.end(),
-                  pixels.end() - static_cast<std::ptrdiff_t>(
-                                     marked.last.size()));
+        std::vector<std::uint8_t> pixels = pixels_of(marked);
         std::vector<std::uint8_t> clean = pixels;
         for (const auto& [left, top, width, height] : marked.marks) {
             for (int y = top; y < top + height; ++y) {
@@ -397,15 +402,27 @@ void check_cutting_marks() {
         std::vector<std::uint8_t> other = pixels;
         ++other[1];
         const std::vector<std::uint8_t> other_before = other;
-        clear_cutting_marks(other.data(), marked.width, marked.height);
+        clear_stray_marks(other.data(), marked.width, marked.height);
         check(other == other_before, "a picture not listed is left alone");
         std::vector<std::uint8_t> turned = pixels;
-        clear_cutting_marks(turned.data(), marked.height, marked.width);
+        clear_stray_marks(turned.data(), marked.height, marked.width);
         check(turned == pixels, "the sizes count too");
-        clear_cutting_marks(pixels.data(), marked.width, marked.height);
+        clear_stray_marks(pixels.data(), marked.width, marked.height);
         check(pixels == clean, "the marks are made transparent");
     }
-    clear_cutting_marks(nullptr, 16, 6);
+    clear_stray_marks(nullptr, 16, 6);
+
+    // Two that have the hash of I011.spr 8, but its mark would be beside the
+    // one and below the other.
+    for (const MarkedPicture& small :
+         {MarkedPicture{2, 8, {76, 174, 3, 76, 195}, {}},
+          MarkedPicture{8, 2, {179, 233, 3, 140, 185}, {}}}) {
+        std::vector<std::uint8_t> pixels = pixels_of(small);
+        pixels.resize(100, 7);
+        const std::vector<std::uint8_t> before = pixels;
+        clear_stray_marks(pixels.data(), small.width, small.height);
+        check(pixels == before, "a mark has to be inside of the picture");
+    }
 }
 
 // The files of a folder by their names in capital letters.
@@ -421,6 +438,13 @@ Files files_in(const std::filesystem::path& folder) {
         files[name] = entry.path();
     }
     return files;
+}
+
+// Whether a file has the pictures of a body part.
+bool is_part_file(const std::string& name) {
+    return name.size() == 8 && name[0] >= 'A' && name[0] <= 'L' &&
+           std::isdigit(static_cast<unsigned char>(name[1])) &&
+           name.substr(4) == ".SPR";
 }
 
 struct Picture {
@@ -585,41 +609,134 @@ void check_shut_eyes(const Files& images) {
                 pairs, elsewhere);
 }
 
-// The marks touch no picture but the ten, and there they are in one of the
-// colours of the frame.
-void check_marked_files(const Files& images) {
-    std::set<std::string> found;
-    int cleared = 0;
+Picture cleared(Picture picture) {
+    clear_stray_marks(reinterpret_cast<std::uint8_t*>(picture.pixels.data()),
+                      picture.size.width, picture.size.height);
+    return picture;
+}
+
+// The pixels beside the pictures of heads touch nothing of the drawing, and the
+// same view has none there when the eyes are open or shut.
+void check_marked_heads(const Files& images) {
+    struct Twin {
+        const char* name;
+        std::size_t picture;
+        std::size_t other;
+    };
+    for (const Twin& twin : {Twin{"A061.SPR", 14, 1}, Twin{"A061.SPR", 18, 5},
+                             Twin{"A500.SPR", 2, 15}}) {
+        const std::vector<Picture> head = read_pictures(images.at(twin.name));
+        const Picture& before = head[twin.picture];
+        const Picture after = cleared(before);
+        for (int y = 0; y < before.size.height; ++y) {
+            for (int x = 0; x < before.size.width; ++x) {
+                if (after.at(x, y) == before.at(x, y)) {
+                    continue;
+                }
+                int drawn = 0;
+                for (int by = y - 1; by <= y + 1; ++by) {
+                    for (int bx = x - 1; bx <= x + 1; ++bx) {
+                        drawn += before.at(bx, by) != 0;
+                    }
+                }
+                check(drawn == 1 && head[twin.other].at(x, y) == 0,
+                      std::string(twin.name) + " loses a pixel that is alone");
+            }
+        }
+    }
+    const std::vector<Picture> grendel = read_pictures(images.at("A500.SPR"));
+    const Picture open = drawing_of(cleared(grendel[2]));
+    const Picture shut = drawing_of(grendel[15]);
+    check(open.size.width == shut.size.width &&
+              open.size.height == shut.size.height &&
+              std::equal(open.pixels.begin(), open.pixels.end(),
+                         shut.pixels.begin(),
+                         [](char one, char other) {
+                             return (one != 0) == (other != 0);
+                         }),
+          "A500 has the same outline with the eyes open and shut");
+}
+
+// Without their marks these pictures of limbs are the mirror images of the same
+// view of the other limb of the pair to the other side.  One is from the front
+// and has none, but the male's is the same.  The marks of the Purple Mountain
+// Norns are pink, those of the Horse Norns green, and no other picture of the
+// breed but the heads has that colour.
+void check_marked_limbs(const Files& images,
+                        const std::map<std::string, int>& marked) {
+    for (const auto& [picture, pixels] : marked) {
+        const std::string name = picture.substr(0, 4);
+        const std::size_t number = static_cast<std::size_t>(picture[5] - '0');
+        std::string other = name;
+        std::size_t other_number = number ^ 4;
+        if (number == 8) {
+            other[1] = '0';
+            other_number = 8;
+        } else {
+            other[0] = "FGHCDEKLIJ"[name[0] - 'C'];
+        }
+        const Picture one = drawing_of(
+            cleared(read_pictures(images.at(name + ".SPR"))[number]));
+        const Picture twin = drawing_of(
+            cleared(read_pictures(images.at(other + ".SPR"))[other_number]));
+        check(number == 8 ? one.size.width == twin.size.width &&
+                                one.pixels == twin.pixels
+                          : is_mirrored(one, twin, false),
+              picture + " looks like " + other);
+    }
     for (const auto& [name, path] : images) {
-        if (name.size() != 8 || name[0] < 'A' || name[0] > 'L' ||
-            name.substr(4) != ".SPR" ||
-            !std::isdigit(static_cast<unsigned char>(name[1]))) {
+        if (!is_part_file(name) || name[0] == 'A' ||
+            (name[3] != '2' && name[3] != '4')) {
+            continue;
+        }
+        const char colour = static_cast<char>(name[3] == '2' ? 81 : 153);
+        for (const Picture& picture : read_pictures(path)) {
+            check(cleared(picture).pixels.find(colour) == std::string::npos,
+                  name + " has none of the marks' colour left");
+        }
+    }
+}
+
+// The marks touch no picture but the 30.  On the bodies and the limbs they are
+// in one of the colours of the frame, pink or green.
+void check_marked_files(const Files& images) {
+    std::map<std::string, int> found;
+    for (const auto& [name, path] : images) {
+        if (!is_part_file(name)) {
             continue;
         }
         const std::vector<Picture> pictures = read_pictures(path);
         for (std::size_t number = 0; number < pictures.size(); ++number) {
             const std::string& before = pictures[number].pixels;
-            std::string after = before;
-            clear_cutting_marks(reinterpret_cast<std::uint8_t*>(after.data()),
-                                pictures[number].size.width,
-                                pictures[number].size.height);
+            const std::string after = cleared(pictures[number]).pixels;
             for (std::size_t at = 0; at < before.size(); ++at) {
                 if (after[at] == before[at]) {
                     continue;
                 }
                 const int colour = static_cast<std::uint8_t>(before[at]);
-                check(after[at] == 0 &&
-                          (colour == 48 || colour == 144 || colour == 151),
-                      name + " loses only the frame's pixels");
-                found.insert(name.substr(0, 4) + " " + std::to_string(number));
-                ++cleared;
+                check(after[at] == 0 && (name[0] == 'A' || colour == 48 ||
+                                         colour == 144 || colour == 151 ||
+                                         colour == 81 || colour == 153),
+                      name + " loses only the marks");
+                ++found[name.substr(0, 4) + " " + std::to_string(number)];
             }
         }
     }
-    const std::set<std::string> marked{
-        "C011 9", "D011 3", "E004 8", "F011 9", "G011 7",
-        "G011 9", "I011 8", "I400 0", "J011 4", "L011 0"};
-    check(found == marked && cleared == 78, "the marks of ten pictures go");
+    std::map<std::string, int> marked{
+        {"A061 14", 1}, {"A061 18", 1}, {"A500 2", 1},  {"C011 9", 1},
+        {"D011 3", 12}, {"E004 8", 6},  {"F011 9", 3},  {"G011 7", 12},
+        {"G011 9", 3},  {"I011 8", 2},  {"I400 0", 1},  {"J011 4", 19},
+        {"L011 0", 19}};
+    const std::map<std::string, int> marked_limbs{
+        {"D402 0", 3}, {"D412 4", 3}, {"G402 2", 3}, {"I004 5", 1},
+        {"J002 6", 1}, {"J402 6", 1}, {"J414 4", 2}, {"J414 6", 4},
+        {"J464 4", 2}, {"J464 6", 4}, {"K004 1", 1}, {"L402 7", 3},
+        {"L402 8", 1}, {"L414 0", 2}, {"L414 2", 4}, {"L464 0", 2},
+        {"L464 2", 4}};
+    check_marked_heads(images);
+    check_marked_limbs(images, marked_limbs);
+    marked.insert(marked_limbs.begin(), marked_limbs.end());
+    check(found == marked, "the marks of 30 pictures go");
 }
 
 } // namespace
@@ -630,7 +747,7 @@ int main(int argc, char** argv) {
     check_exchanged_hand();
     check_shifted_heads();
     check_wide_face();
-    check_cutting_marks();
+    check_stray_marks();
     if (argc > 1) {
         const Files images =
             files_in(std::filesystem::path(argv[1]) / "Images");
