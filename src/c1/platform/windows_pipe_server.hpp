@@ -76,6 +76,7 @@ public:
         scripting::PipeServerCommandHandle* posted) override;
     scripting::CommandWaitResult wait_for_pipe_command(
         std::uint32_t timeout_milliseconds) override;
+    bool question_open() const override;
 
     bool debug_console_exists() const override;
     void log(std::string_view message) override;

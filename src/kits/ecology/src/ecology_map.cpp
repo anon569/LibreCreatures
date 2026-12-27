@@ -125,13 +125,27 @@ void MapPage::create_controls() {
     describe();
 }
 
+namespace {
+
+constexpr int kLegendLeft = 222;   // from the margin, beside the layer box
+constexpr int kCloseRoom = 90;     // Close, with its gap
+constexpr int kLegendWidth = 420;  // where its two lines hold the longest text
+
+} // namespace
+
+// The legend beside the layer box, or over it where that is too narrow.
 void MapPage::layout(int width, int height) {
     const int row = button_height();
     const int controls_top = height - kMargin - row;
-    place(map_, kMargin, kMargin, width - 2 * kMargin, controls_top - 2 * kMargin);
+    const int beside = width - kMargin - kLegendLeft - kCloseRoom;
+    const bool over = beside < kLegendWidth;
+    const int legend_top = over ? controls_top - 2 * text_height() : controls_top + 4;
+    place(map_, kMargin, kMargin, width - 2 * kMargin,
+          (over ? legend_top : controls_top) - 2 * kMargin);
     place(layer_label_, kMargin, controls_top + 4, 40, text_height());
     place(layer_box_, kMargin + 42, controls_top, 170, row + 200);
-    place(legend_, kMargin + 222, controls_top + 4, width - kMargin - 222 - 90, text_height() * 2);
+    place(legend_, over ? kMargin : kMargin + kLegendLeft, legend_top,
+          over ? width - 2 * kMargin : beside, text_height() * 2);
     place_close(width, height);
 }
 

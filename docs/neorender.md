@@ -157,10 +157,10 @@ file and frame range each block of the body file came from
 `.s32`/`@2x.s32`, recoloured per pixel by `apply_creature_colour_transform`:
 the same arithmetic as the remap (`CreatureColourTransform`), without the
 snap to the nearest palette colour. A part whose tier file is missing or
-the wrong size is drawn from the body file, so a creature can mix tiers. A
-world that is opened reuses up-to-date body files without rebuilding them;
-`Skeleton::describe_body_tiers` gives the tier store the same information
-for those. The tier files are looked for where the part's `.spr` was found.
+the wrong size is drawn from the body file, so a creature can mix tiers.
+Every body file is built again when a world opens, so the tier store knows
+the sources of each creature in it. The tier files are looked for where the
+part's `.spr` was found.
 
 With `C1_FRAME_DUMP_DIR` set, `sys: cmnd 32941` writes `tiers.txt` there:
 each loaded gallery and its tiers, then any tier file refused and why.
