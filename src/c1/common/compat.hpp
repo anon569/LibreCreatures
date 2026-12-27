@@ -137,6 +137,9 @@
 #ifndef LC_FIX_93
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
+#ifndef LC_FIX_129
+#define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
+#endif
 #ifndef LC_FIX_116
 #define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
 #endif
@@ -321,8 +324,15 @@
 #ifndef LC_FIX_113
 #define LC_FIX_113 LC_FIX_DEFAULT  // kit command waits for the player's answer
 #endif
+#ifndef LC_FIX_130
+#define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
+#endif
 
 namespace creatures1::common {
+
+// Rows run from 1 to kRowLimit - 1.  A fix with a higher number could not be
+// switched off.
+constexpr int kRowLimit = 256;
 
 // Runtime build: whether `row` runs its fix. The other builds never call
 // this; LC_FIX(row) is LC_FIX_##row's compile-time value there instead.
