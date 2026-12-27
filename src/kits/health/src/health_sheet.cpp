@@ -164,7 +164,8 @@ int HealthSheet::OnCreate(LPCREATESTRUCT create) {
 BOOL HealthSheet::OnInitDialog() {
     const BOOL result = c1kitshell::KitSheet::OnInitDialog();
     if (!classic_) {
-        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu));
+        enable_resizing(CSize(kDefaultPageWidthDlu, kDefaultPageHeightDlu),
+                        BrainPage::smallest_size(fitness_page_));
     }
     install_options(registry_, classic());
     enable_ambience(kAmbience, kAmbienceVolume);

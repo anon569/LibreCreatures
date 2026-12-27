@@ -646,6 +646,39 @@ The sweep of 2026-10-18 searched the exe for every constant table in
 Three earlier copy defects were found by the function tests (the goal
 interaction scores and the motion pose table, see above).
 
+## Body sprite files at a world's load: `Skeleton::ValidateBodySprites` @00408080 (CE 10.3)
+
+When a world opens, the original goes through its creatures and makes each
+one's own sprite file again from the genome.
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_body_sprites.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The function looks like a check that keeps a file which fits the gallery in
+the save: it compares the number of frames and the first frame's size. But it
+reads that size as words into two dwords it never clears, and compares the
+dwords. In the game they hold palette colours that `InitializeGamePalette`
+@00430b10 left on the stack just before, so the comparison always fails.
+Measured in a run of CE 10.3 on a world of 25 creatures: 0x00808080 and
+0x00a4a0a0 at the first creature, upper halves 0x0080 and 0x00a4 at the
+others; all 25 files were written again at every load, also those the load
+before had written.
+
+The original's creature is a byte block with its gallery and genome name.
+CFile works on a sprite file in memory. `CGenome::CGenome` and
+`Skeleton::LoadGenome` are stand-ins that record that the file is made again.
+Each case is a gallery of 0 to 20 frames and a file: the gallery's own, one
+with another size for one frame or another number of frames, or an unrelated
+one. The stack below the call holds the two measured values. Both sides must
+decide the same. A missing file (row 16) is not generated; the original
+leaves by a C++ exception.
+
+First run (2026-12-24): 200,000 cases.
+- LC native and as shipped: 0 differing cases.
+- With the stack cleared, so that the comparison works, the original keeps
+  101,773 files, and 58,647 of them have another offset or size for a frame
+  than the gallery. LC kept those files before L88 was fixed.
+
 ## Vehicles, lifts and call buttons (CE 10.3)
 
 | Function | Address | LC |
@@ -1149,7 +1182,7 @@ First run (2026-11-09):
 - Controls: the display name and genome moniker swapped make every case
   differ; the age at 0x83c makes 1,560 of 2,000 differ.
 
-## The status bar: `CEventBar::UpdateStatusPanes` @004168b0 (CE 10.3)
+## The status bar: `CEventBar::UpdateStatusPanes` @004168b0, `DefWindowProc` @00416b80 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_status_bar.sh \
         <CE 10.3 Creatures.exe> <cases> <build-dir> <install-dir>
@@ -1180,6 +1213,22 @@ minute; 11,779 with ten hours or more).
   dead creatures ("DEATH" where the original shows "Life Force: 0%"); with
   only L55 fixed, the 5,316 one-digit minutes ("0h:7m" where the original
   shows "0h:07m").
+
+The pane layout runs next, with the same number of cases. CStatusBar sends
+the panes' right edges with SB_SETPARTS straight to `DefWindowProc`, which
+CEventBar overrides (vtable slot 73; the inventory lists the function as
+`CEventBar::WindowProc`): it takes the room of the hidden panes away and
+pulls the panes back inside the window. `GetPaneInfo`, the window's style,
+client rectangle, parent and the size grip's width are stubs both sides
+share; the message and the edges that reach the default procedure must be
+the same. The test covers the rule, not that the game calls it: which
+function the control bar calls is MFC's, and the lab shows it (L86).
+
+First run (2026-12-24): 20,000 layouts (15,484 with a hidden pane, 10,189
+longer than the window; 2,677 messages passed on unchanged).
+- LC native and LC as shipped: 0 differing cases.
+- Before L86: 1,092 cases differ, all with a pane of negative width, which
+  the original leaves alone and LC took into the shrinking. The game never sets one.
 
 ## The runtime reset: `Creature::InitializeRuntimeState` @00408520 (CE 10.3)
 

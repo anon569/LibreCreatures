@@ -2513,13 +2513,21 @@ MacroControlFlowResult Macro::execute_script_extended_command(
         return MacroControlFlowResult::not_control_flow;
     }
 
-    // Native `scrx` parses family, genus, species, and event in that order,
-    // removes the exact classifier record, and returns directly from the
-    // interpreter rather than joining ordinary command finalization. Keep
-    // that early-return result explicit for the eventual dispatcher.
+    // Native `scrx` (00420a1d) parses family, genus, species, and event in
+    // that order and removes the exact classifier record.
     system.remove_script_definition(
         parse_script_classifier_operands(runtime, diagnostics));
-    return MacroControlFlowResult::interpreter_returned;
+    if (LC_FIX(112)) {
+        // LibreCreatures deviation (original-bugs.md row 112).  The script
+        // goes on with its next command, as after any other command.
+        return MacroControlFlowResult::iteration_complete;
+    }
+    // Native then jumps to the interpreter's epilogue (0041dd30) instead of
+    // the common finalization join (00420c6f).  Unlike `scrp` it does not
+    // leave the scheduler: a scheduled script goes on at its next turn, and
+    // one that runs only once, or whose holder is destroyed when the command
+    // returns, ends here.
+    return MacroControlFlowResult::left_scheduled;
 }
 
 MacroControlFlowResult Macro::execute_pointer_command(
@@ -4876,6 +4884,13 @@ MacroControlFlowResult Macro::execute_interpreter(
             }
             remove_from_running_scheduler_and_destroy();
             return result;
+        }
+        if (result == MacroControlFlowResult::left_scheduled) {
+            if (bindings.trace != nullptr) {
+                bindings.trace->scheduler_action(
+                    *this, MacroInterpreterFinalization::return_to_caller);
+            }
+            return MacroControlFlowResult::interpreter_returned;
         }
         if (result == MacroControlFlowResult::scheduler_cleanup_required) {
             if (bindings.trace != nullptr) {

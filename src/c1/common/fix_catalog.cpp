@@ -102,6 +102,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {109, "hand keeps a creature its vehicle lets out", "The hand and the interface", FixTier::locked},
     {110, "moving vehicle redraws all that goes along", "World, objects and vehicles", FixTier::locked},
     {111, "hand lets go of what a script takes", "The hand and the interface", FixTier::locked},
+    {112, "a script goes on after scrx", "Kit protocol and sound", FixTier::locked},
+    {113, "kit command waits for the player's answer", "Kit protocol and sound", FixTier::locked},
     {116, "creatures' heads and limbs joined where they belong", "Creatures", FixTier::default_on},
     {117, "misplaced pictures of three creatures shown in the right view", "Creatures", FixTier::default_on},
     {118, "a head stays in place when the eyes shut or the face changes", "Creatures", FixTier::default_on},

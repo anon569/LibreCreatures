@@ -1122,9 +1122,6 @@ public:
     // target's script ("it"), the creature's own ("own"), or none.
     void trace_action_run(std::uint32_t action_id,
                           std::uint32_t target_classifier, const char* script);
-    // Not native (neorender): Skeleton::describe_body_tiers for a body file
-    // that is already up to date.
-    void describe_body_tiers(GenomeInitializationHost& host);
     void load_genome(Genome& genome);
     void select_walk_gait();
     objects::ObjectEventId click_event_id_at_world_position(int world_x,
