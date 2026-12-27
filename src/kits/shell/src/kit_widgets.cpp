@@ -251,9 +251,7 @@ LayoutPage::LayoutPage(KitSheet& sheet, UINT blank_dialog, UINT title_string)
 
 BOOL LayoutPage::OnInitDialog() {
     CPropertyPage::OnInitDialog();
-    CRect unit(0, 0, 4, 8);
-    MapDialogRect(&unit);
-    text_height_ = unit.Height() + 5;
+    text_height_ = measure_text_height(*this);
     make(close_, _T("BUTTON"), _T("Close"), BS_PUSHBUTTON | WS_TABSTOP, IDCLOSE);
     create_controls();
     created_ = true;
@@ -261,6 +259,12 @@ BOOL LayoutPage::OnInitDialog() {
     GetClientRect(&client);
     layout(client.Width(), client.Height());
     return TRUE;
+}
+
+int LayoutPage::measure_text_height(const CWnd& page) {
+    CRect unit(0, 0, 4, 8);
+    ::MapDialogRect(page.GetSafeHwnd(), &unit);
+    return unit.Height() + 5;
 }
 
 BOOL LayoutPage::OnSetActive() {
@@ -290,8 +294,27 @@ CWnd* LayoutPage::make(CWnd& control, LPCTSTR window_class, LPCTSTR text,
 }
 
 void LayoutPage::place(CWnd& control, int x, int y, int width, int height) {
-    if (control.GetSafeHwnd() != nullptr) {
-        control.MoveWindow(x, y, width < 0 ? 0 : width, height < 0 ? 0 : height, TRUE);
+    if (control.GetSafeHwnd() == nullptr) {
+        return;
+    }
+    const CRect wanted(CPoint(x, y), CSize(width < 0 ? 0 : width, height < 0 ? 0 : height));
+    CRect placed;
+    control.GetWindowRect(&placed);
+    ScreenToClient(&placed);
+    // A drop-down's height is asked for with its list open and reads back
+    // closed, so it is left alone once the width is right.
+    TCHAR window_class[16] = {};
+    ::GetClassName(control.GetSafeHwnd(), window_class, 16);
+    const bool drop_down = ::lstrcmpi(window_class, _T("ComboBox")) == 0;
+    const bool same_size = placed.Width() == wanted.Width() &&
+                           (drop_down || placed.Height() == wanted.Height());
+    if (!same_size || placed.TopLeft() != wanted.TopLeft()) {
+        // Drawn afresh, not moved with its picture: the controls move one
+        // after another, so one that has moved can lie over the old place of
+        // the next, whose picture would come along damaged.
+        control.SetWindowPos(nullptr, wanted.left, wanted.top, wanted.Width(), wanted.Height(),
+                             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS |
+                                 (same_size ? SWP_NOSIZE : 0));
     }
 }
 

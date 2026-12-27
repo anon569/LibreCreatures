@@ -87,6 +87,9 @@ private:
 class BrainPage : public HealthPage {
 public:
     explicit BrainPage(HealthSheet& sheet);
+    // The smallest page everything on this one fits, measured on `shown`, a
+    // page of the same font that is already there.
+    static CSize smallest_size(CWnd& shown);
     void poll() override;
     void subject_changed() override;
 
