@@ -57,8 +57,8 @@ ground. This needs no judgement by eye. Counted over all pictures:
 
 | | Compared | Different, shipped tables | Different, corrected |
 | --- | --- | --- | --- |
-| Joints of the same drawing | about 3,000 | 1,269, by up to 34 pixels | 19, by up to 2 pixels (section 5) |
-| The same two drawings joined, such as a shin and a foot | 5,134 | 1,011, by up to 19 pixels | none |
+| Joints of the same drawing | about 3,000 | 1,275, by up to 34 pixels | 19, by up to 2 pixels (section 5) |
+| The same two drawings joined, such as a shin and a foot | 5,167 | 1,011, by up to 19 pixels | none |
 | Two parts cut out of one drawing | 66 | 22, by up to 21 pixels | none |
 | The two soles, from the front and from behind | 92 | 24, by up to 4 pixels | none |
 
@@ -144,13 +144,13 @@ tightly cut drawing, the makers moved the whole line by that pixel, so that its
 smallest number became 0: `B021`, `B404`, `B422` and `B424` in view 9, `B400`
 and `B422` in views 3 and 7.
 
-### The old heads' tables
+### The senile heads' tables
 
 A part's sprite file and its table are looked up separately, and each falls
 back to a younger life stage. The tables of three senile heads, `A060`, `A062`
 and `A460`, are named for stage 3: `A030`, `A032` and `A430`. So from stage 3
-to 5 the adolescent's head hangs by the old one's neck: seen from the front the
-Banana male's sits 12 pixels too low from youth on. The head now keeps the
+to 5 the adolescent's head hangs by the senile one's neck: seen from the front
+the Banana male's sits 12 pixels too low from youth on. The head now keeps the
 table of the stage its pictures are from.
 
 ### Single views
@@ -201,24 +201,24 @@ views.
 | Banana female, child | `?410` | 6 Ds | 32 Ds | 17 s | 1 s | 2 s | 1 s | 1 s |
 | Banana male, grown | `?020` | 12 s | 42 s | 1 s | 2 s | 1 s | 3 s | 2 s |
 | Banana female, grown | `?420` | 10 Ds | 20 Ds | 1 s | 1 s | 1 s | 10 s | 10 s |
-| Banana male, old | `?060` | 24 s | 24 s |  |  |  |  |  |
-| Banana female, old | `?460` | 23 s | 23 s |  |  |  |  |  |
+| Banana male, senile | `?060` | 24 s | 24 s |  |  |  |  |  |
+| Banana female, senile | `?460` | 23 s | 23 s |  |  |  |  |  |
 | Pixie male, baby | `?001` | 3 B | 3 Bs | 4 Bs | 3 Bs | 2 Bs | 3 Bs | 3 Bs |
 | Pixie female, baby | `?401` | 5 s | 3 s | 4 Bs | 2 Bs | 2 Bs | 2 Bs | 2 Bs |
 | Pixie male, child | `?011` |  |  | 9 s | 5 Ms | 4 s | 2 s | 2 s |
 | Pixie female, child | `?411` |  |  | 2 s | 13 s | 2 s | 2 s | 2 s |
 | Pixie male, grown | `?021` | 2 B | 4 Bs | 2 Bs | 12 Bs | 5 Bs | 3 Bs | 4 Bs |
 | Pixie female, grown | `?421` | 12 Cs | 12 Cs | 2 Cs | 4 Ms | 3 Bs | 4 Bs | 5 Bs |
-| Pixie male, old | `?061` | 10 C | 10 Cs |  |  |  |  |  |
-| Pixie female, old | `?461` | 13 Cs | 13 Cs |  |  |  |  |  |
+| Pixie male, senile | `?061` | 10 C | 10 Cs |  |  |  |  |  |
+| Pixie female, senile | `?461` | 13 Cs | 13 Cs |  |  |  |  |  |
 | Horse male, baby | `?002` | 6 s | 17 s | 2 s | 1 s | 16 s | 1 s | 1 s |
 | Horse female, baby | `?402` | 6 s | 36 s | 2 s | 1 s | 18 s | 7 Cs | 1 s |
 | Horse male, child | `?012` | 11 s | 21 s | 2 s | 2 s | 2 s | 1 s | 1 s |
 | Horse female, child | `?412` | 12 s | 22 s | 2 s | 2 s | 2 s | 1 Cs | 1 s |
 | Horse male, grown | `?022` | 14 s | 24 s | 1 s | 2 s | 22 Bs | 2 s | 2 s |
 | Horse female, grown | `?422` | 8 s | 27 s | 14 Bs | 6 Bs | 6 Bs | 6 Bs | 7 Bs |
-| Horse male, old | `?062` | 13 Ds | 25 Ds |  |  |  |  |  |
-| Horse female, old | `?462` | 9 Cs | 26 Cs |  |  |  |  |  |
+| Horse male, senile | `?062` | 13 Ds | 25 Ds |  |  |  |  |  |
+| Horse female, senile | `?462` | 9 Cs | 26 Cs |  |  |  |  |  |
 | Santa (slot 3) male, baby | `?003` | 16 Cs | 22 Cs | 6 Cs | 5 Cs | 19 Cs | 4 Cs | 4 Cs |
 | Purple Mountain male, baby | `?004` | 18 s | 16 s | 5 s | 1 s | 3 s | 1 s | 1 s |
 | Purple Mountain female, baby | `?404` | 1 B | 1 B | 4 Bs | 2 Bs | 2 Bs | 3 Bs | 14 Bs |
@@ -226,24 +226,24 @@ views.
 | Purple Mountain female, child | `?414` | 1 B | 1 B | 5 Bs | 2 Bs | 3 Bs | 2 Bs | 3 Bs |
 | Purple Mountain male, grown | `?024` | 25 s | 23 s | 23 s | 2 s | 2 s | 2 s | 2 s |
 | Purple Mountain female, grown | `?424` | 1 Bs | 1 B | 5 Bs | 3 Bs | 2 Bs | 3 Bs | 3 Bs |
-| Purple Mountain male, old | `?064` | 21 s | 21 s | 6 s | 2 s | 2 s | 2 s | 2 s |
-| Purple Mountain female, old | `?464` | 3 Bs | 1 B | 5 Bs | 2 Bs | 3 Bs | 2 Bs | 3 Bs |
+| Purple Mountain male, senile | `?064` | 21 s | 21 s | 6 s | 2 s | 2 s | 2 s | 2 s |
+| Purple Mountain female, senile | `?464` | 3 Bs | 1 B | 5 Bs | 2 Bs | 3 Bs | 2 Bs | 3 Bs |
 | Forest male, baby | `?005` |  |  | 1 s | 2 s | 2 s | 1 s | 1 s |
 | Forest female, baby | `?405` | 1 s | 1 s | 1 s | 2 s | 2 s | 1 s | 1 s |
 | Forest male, child | `?015` |  |  | 1 s | 2 s | 2 s | 1 s | 2 s |
 | Forest female, child | `?415` | 1 s | 1 s | 1 s | 2 s | 2 s | 1 s | 2 s |
 | Forest male, grown | `?025` |  |  | 1 s | 2 s | 1 s | 1 s | 1 s |
 | Forest female, grown | `?425` |  |  | 1 s | 2 s | 1 s | 1 s | 1 s |
-| Forest male, old | `?065` |  |  | 1 s | 2 s | 2 s | 1 s | 2 s |
-| Forest female, old | `?465` |  |  | 1 s | 2 s | 2 s | 1 s | 2 s |
+| Forest male, senile | `?065` |  |  | 1 s | 2 s | 2 s | 1 s | 2 s |
+| Forest female, senile | `?465` |  |  | 1 s | 2 s | 2 s | 1 s | 2 s |
 | Ron Norn male, baby | `?006` |  |  | 1 s | 1 s | 1 s | 1 s | 1 s |
 | Ron Norn female, baby | `?406` | 1 s | 1 s | 1 s | 1 s | 1 s | 1 s | 1 s |
 | Ron Norn male, child | `?016` |  |  | 1 s | 2 s | 2 s | 1 s | 1 s |
 | Ron Norn female, child | `?416` |  |  | 1 s | 2 s | 2 s | 1 s | 1 s |
 | Ron Norn male, grown | `?026` |  |  | 1 s | 1 s | 1 s | 1 s | 1 s |
 | Ron Norn female, grown | `?426` |  |  | 1 s | 1 s | 1 s | 1 s | 1 s |
-| Ron Norn male, old | `?066` |  |  | 1 s | 1 s | 1 s | 1 s | 1 s |
-| Ron Norn female, old | `?466` |  |  | 1 s | 2 s | 2 s | 1 s | 1 s |
+| Ron Norn male, senile | `?066` |  |  | 1 s | 1 s | 1 s | 1 s | 1 s |
+| Ron Norn female, senile | `?466` |  |  | 1 s | 2 s | 2 s | 1 s | 1 s |
 | Santa (slot 7) male, baby | `?007` | 18 Cs | 22 Cs | 8 Cs | 6 Cs | 17 Cs | 5 Cs | 5 Cs |
 | Grendel, male | `?100` | 3 Ds | 3 D | 4 Ds | 3 Bs | 3 Bs | 3 Bs | 3 Bs |
 | Grendel, female | `?500` | 2 B | 2 B | 1 B | 21 Bs | 10 Bs | 15 Bs | 2 Bs |
@@ -315,7 +315,21 @@ views.
 - **Purple pixels of a drawing.** The shin of `D011` 4 and `G011` 0 and the
   sole of `E011` 6 and `H011` 2 end in a few pixels of the purple of section 8.
   They are part of the drawing: other breeds have them in their own colours.
-  Single pixels beside `A061`, `A100`, `A500`, `I500` and `J100` are hair.
+  Single pixels beside `A100` 6 and 19, `A500` 12 and 25, `I500` 8 and `J100`
+  8 and the pair of them beside `A500` 10 and 23 are hair.
+- **Magenta in the outline of other heads.** The young Horse Norns' heads
+  `A002`, `A402` and `A412`, the baby Banana female's `A400` and the child Pixie
+  female's `A411` have magenta pixels at the edge, too. Here they are a part of
+  the outline, and most of them are there with the eyes shut or to the other
+  side as well. So they stay.
+- **More pixels at the edge.** In 33 more pictures there are some that may be
+  marks like those of section 8. They are white, or another picture of the same
+  drawing does not have them. But that can be a difference between the two
+  drawings as well, and nothing in the files decides it, so they stay: white
+  ones in `A000` 11 and 24 and `A422` 0 to 2, 4 to 6, 11 to 15, 17 to 19, 24 and
+  25, one to three in `A002` 13, `A022` 12, `A401` 14, `A411` 18 and 20, `B401`
+  0 and 3, `C401` 3, `H401` 7 and `I401` 2, and the magenta edge of the child
+  Pixie female's right shin and upper arm, `G411` 2 and 3 and `K411` 5 to 7.
 - **The mouth of the faces.** A face and a head with shut eyes keep the mouth
   and the bounds of the view they share the line with, as in the original.
 
@@ -388,8 +402,48 @@ of its pixels are left beside the drawing, 78 in all:
 | `E004.spr` 8, the baby Purple Mountain male's left foot from the front | A line of 6 pixels at the edge of the picture |
 | `C011.spr` 9, `F011.spr` 9, `G011.spr` 9, `I011.spr` 8 and `I400.spr` 0 | 1 to 3 pixels |
 
-They are left out when a creature's own sprite file is written. A picture is
-known by its sizes and all its pixels.
+Twenty more have a few pixels beside the drawing, 44 in all:
+
+| Pictures | Pixels |
+| --- | --- |
+| `A061` 14 and 18, the senile Pixie male's head with the eyes shut | One each, the end of a hair that only the grown norn has (`A021`) |
+| `A500` 2, the female grendel's head in one of her four views to the right | A dark one beside the tip of the crest |
+| `J414` and `J464` 4 and 6, `L414` and `L464` 0 and 2, the forearms of the child and the senile Purple Mountain female, to the sides | 24 pink ones, in each picture 2 beside the arm or a row of 4 above the elbow |
+| `I004` 5 and `K004` 1, the baby Purple Mountain male's upper arms, to the sides | A pink one each |
+| `D402` 0, `G402` 2, `J402` 6 and `L402` 7 and 8, the baby Horse female, `D412` 4, the child Horse female, and `J002` 6, the baby Horse male | 15 green ones, 1 or 3 in a picture |
+
+The three at the heads touch nothing of the drawing, and the same view does not
+have them when the eyes are open instead of shut or the other way round. No
+other picture of the Purple Mountain Norns' bodies and limbs has that pink, and
+none of the Horse Norns' has that green. Without these pixels each picture of a
+limb is the mirror image of the same view to the other side, pixel for pixel,
+and the one from the front, `L402` 8, is the same as the male's, `L002` 8.
+
+And in 72 pictures of the Horse Norns' heads some of the sheet that they were
+drawn on is left at the edge of the drawing, 137 pixels in all:
+
+| Head | Pictures | Pixels |
+| --- | --- | --- |
+| `A022`, the grown male | all 26 | 52 |
+| `A062`, the senile male | all 26 | 52 |
+| `A422`, the grown female | 8 to 12 and 21 to 25, the faces and the back | 16 |
+| `A462`, the senile female | the same ten | 17 |
+
+The heads of the two ages are the same drawings, but the grown norns' were cut
+out of a white sheet and the senile ones' out of a magenta one. In a notch of
+the outline that touches the outside only at a corner, where the cutting did not
+get, the one still shows the white and the other the magenta: at the same 50
+places of the males' heads and the same 8 of the females'. So the grown male had
+white dots at the edge of the hair, seen from every side, and the senile one
+magenta dots. The other 21 pixels, magenta, pink or red, stand at the edge of
+the hair and the ears, and another picture of the same drawing does not have
+them: a face with another expression or, for the females' ears from behind, the
+male's. At 17 more places the grown female's hair has a white pixel, but there
+the senile one's is drawn in a shade of her grey hair, so these stay (section
+5).
+
+All these pixels are left out when a creature's own sprite file is written. A
+picture is known by its sizes and all its pixels.
 
 ## 9. What the rows do and do not do
 
@@ -464,7 +518,7 @@ Brother and sister differed by 3.4 pixels in a cycle on average and by up to
 creatures the way to the right differed from the way to the left by more than 2
 pixels, now in 4. The body stands up to 5 pixels higher or lower than before.
 
-The senile Pixie and Ron Norns still take shorter steps than the other old
+The senile Pixie and Ron Norns still take shorter steps than the other senile
 ones, but for the Ron female to the left. Their lifted foot comes down level
 with the standing one or a pixel above it. That is the sum of twelve joints of
 two legs, which the outlines tell only to a pixel or two, and moving a joint
