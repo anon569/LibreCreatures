@@ -45,6 +45,8 @@ First run (2026-10-16), CE 10.3 against LibreCreatures 856e4ae:
 `objects.caos`, first run (2026-10-16), CE 10.3 against 856e4ae: LC native
 and LC as shipped both match on 38 of 38 tests. Messages 0, 1 and 2 run a
 simple object's scripts 1, 2 and 0 and set `actv` to 1, 2 and 0 in both.
+With row 112's fix, added later, `scrx.ends_script` prints both of its
+texts in LC as shipped; the original and LC native print the first.
 
 `creatures.caos`, first run (2026-10-16), CE 10.3 against 856e4ae: LC
 native and LC as shipped both match on 13 of 13 tests. A creature's brain

@@ -253,6 +253,9 @@ enum class MacroControlFlowResult : std::uint8_t {
     // of ExecuteInterpreter; the interpreter must do the same and touch no
     // member afterwards.
     macro_destroyed,
+    // Native `scrx` returns straight out of ExecuteInterpreter without
+    // touching the scheduler, so a scheduled Macro goes on at its next turn.
+    left_scheduled,
 };
 
 // Result of the native ExecuteInterpreter post-command boundary.  This is

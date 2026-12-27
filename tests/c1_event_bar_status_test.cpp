@@ -3,6 +3,11 @@
 // (0x0c) and the world clock (0x0d, "%dh:%02dm" @ 0045572c).  Each pane is
 // sized to its text, then given the text.  A dead creature's life force is
 // 0%, with the live label.
+//
+// And the pane layout (CEventBar @ 00416b80, its DefWindowProc): of the right
+// edges that CStatusBar sends with SB_SETPARTS, a hidden pane gives its room
+// back to the first pane, and panes that would end past the window are pulled
+// back inside it.
 
 #include "ui/event_bar.hpp"
 
@@ -125,12 +130,127 @@ void test_dead_creature() {
     }
 }
 
+class Window final : public ui::EventBarWindowApi {
+public:
+    std::vector<ui::StatusBarPaneInfo> panes;
+    std::int32_t client_right = 0;
+    bool size_grip = true, parent = true, zoomed = false;
+    std::vector<std::int32_t> edges;  // what the control is given
+    std::uint32_t message = 0;
+    int calls = 0;
+
+    ui::StatusBarPaneInfo pane_info(std::uint32_t index) const override { return panes.at(index); }
+    ui::StatusBarClientRect client_rect() const override { return {client_right}; }
+    bool has_parent_window() const override { return parent; }
+    bool parent_is_zoomed() const override { return zoomed; }
+    std::uint32_t window_style() const override { return size_grip ? 0x50008300u : 0x50008200u; }
+    std::int32_t system_metric(std::int32_t metric) const override {
+        assert(metric == 2);
+        return 16;
+    }
+    void def_window_proc(std::uint32_t sent, std::uintptr_t count, std::intptr_t right_edges) override {
+        ++calls;
+        message = sent;
+        const auto* first = reinterpret_cast<const std::int32_t*>(right_edges);
+        edges.assign(first, first + (first == nullptr ? 0 : count));
+    }
+};
+
+constexpr std::uint32_t kSetParts = 0x404, kHidden = 0x04000100, kSpring = 0x08000000;
+
+// The bar as it stands with nothing in the event list and no creature
+// selected: the message pane, eleven hidden panes, the score and the clock.
+// The control bar gives a hidden pane 16 pixels too.
+Window start_up_bar() {
+    Window window;
+    window.panes.push_back({0, 0, 300});
+    for (int pane = 1; pane <= 11; ++pane) window.panes.push_back({0xef1b, kHidden, 0});
+    window.panes.push_back({0xef19, 0, 50});
+    window.panes.push_back({0xef20, 0, 50});
+    return window;
+}
+std::vector<std::int32_t> start_up_edges() {
+    std::vector<std::int32_t> edges{300};
+    for (int pane = 1; pane <= 11; ++pane) edges.push_back(300 + 16 * pane);
+    edges.push_back(532);
+    edges.push_back(588);
+    return edges;
+}
+
+std::vector<std::int32_t> laid_out(Window& window, std::vector<std::int32_t> edges) {
+    ui::EventBar().window_proc(window, kSetParts, static_cast<std::uint32_t>(edges.size()), edges.data());
+    assert(window.calls == 1 && window.message == kSetParts);
+    assert(window.edges == edges);
+    return edges;
+}
+
+void test_hidden_panes_take_no_room() {
+    Window window = start_up_bar();
+    window.client_right = 588 + 16;  // the panes end exactly at the size grip
+    std::vector<std::int32_t> expected(12, 476);
+    expected.push_back(532);
+    expected.push_back(588);
+    assert(laid_out(window, start_up_edges()) == expected);
+
+    // An event pane in use keeps its room; the hidden ones around it do not.
+    Window one_event = start_up_bar();
+    one_event.client_right = 700;
+    one_event.panes[10] = {0xef1b, 0, 10};
+    std::vector<std::int32_t> with_event(10, 460);
+    with_event.insert(with_event.end(), {476, 476, 532, 588});
+    assert(laid_out(one_event, start_up_edges()) == with_event);
+}
+
+void test_panes_stay_inside_the_window() {
+    // 28 pixels too long: the message pane gives them up.
+    std::vector<std::int32_t> expected(12, 448);
+    expected.push_back(504);
+    expected.push_back(560);
+    Window window = start_up_bar();
+    window.client_right = 560 + 16;
+    assert(laid_out(window, start_up_edges()) == expected);
+
+    // Without a size grip, a parent or an unzoomed parent the whole client
+    // width is there for the panes.
+    for (int variant = 0; variant < 3; ++variant) {
+        Window whole = start_up_bar();
+        whole.client_right = 560;
+        if (variant == 0) whole.size_grip = false;
+        if (variant == 1) whole.parent = false;
+        if (variant == 2) whole.zoomed = true;
+        assert(laid_out(whole, start_up_edges()) == expected);
+    }
+
+    // A spring pane gives up its room, a pane sized to its text does not.
+    Window spring;
+    spring.panes = {{0, kSpring, 0}, {1, 0, 50}, {2, 0, 50}};
+    spring.client_right = 180 + 16;
+    assert((laid_out(spring, {100, 156, 212}) == std::vector<std::int32_t>{68, 124, 180}));
+    spring.calls = 0;
+    spring.client_right = 80 + 16;  // more than the spring pane has
+    assert((laid_out(spring, {100, 156, 212}) == std::vector<std::int32_t>{0, 56, 112}));
+}
+
+void test_other_messages_pass_through() {
+    Window window = start_up_bar();
+    std::vector<std::int32_t> edges = start_up_edges();
+    ui::EventBar().window_proc(window, 0x405, 14, edges.data());
+    assert(window.calls == 1 && window.message == 0x405 && edges == start_up_edges());
+    ui::EventBar().window_proc(window, kSetParts, 14, nullptr);
+    assert(window.calls == 2 && window.edges.empty());
+    ui::EventBar().window_proc(window, kSetParts, 1, edges.data());  // a simple bar
+    assert(window.calls == 3 && edges == start_up_edges());
+}
+
 }  // namespace
 
 int main() {
     test_clock();
     test_panes();
     test_dead_creature();
+    test_hidden_panes_take_no_room();
+    test_panes_stay_inside_the_window();
+    test_other_messages_pass_through();
     std::puts("c1_event_bar_status_test: ok");
     return 0;
 }
