@@ -108,7 +108,7 @@ picks categories, comma separated (default all):
 | `lifecycle` | world opened and saved, deaths, creatures removed |
 | `attention` | each change of what a creature attends to: the winning attention slot, the target's classifier and position, its distance, and whether the creature can see it |
 | `rides` | a creature boarding or leaving a vehicle or lift, and every object event a creature's script sends (event, target, positions) |
-| `actions` | each action a creature chooses (with its drives), how its script ran (the target's, its own, or none), attention handovers, and stimuli into the source lobe |
+| `actions` | each action a creature chooses (with its drives), how its script ran (the target's, its own, or none), attention handovers, stimuli into the source lobe, and the chemicals a stimulus brings, with the classifier of the object it came from (`dose source=... chems=<chemical>:<amount>,...`) |
 | `goals` | goal direction: no goal, the goal chosen with its scores, and boosts |
 | `touch` | every `touc` test: both objects' bounds and the answer |
 | `lifts` | lift requests and each event reaching a lift, with its outcome |
