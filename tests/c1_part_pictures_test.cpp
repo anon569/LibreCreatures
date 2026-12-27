@@ -365,12 +365,14 @@ void check_wide_face() {
 }
 
 // A picture that is not the shipped one but has its hash, thanks to the last
-// five pixels.  All of it is drawn.
+// five pixels.  All of it is drawn.  One has pixels of the sheet, in turns
+// white and magenta.
 struct MarkedPicture {
     int width;
     int height;
     std::array<std::uint8_t, 5> last;
-    std::vector<std::array<int, 4>> marks;
+    std::vector<std::array<int, 4>> marks = {};
+    std::vector<std::array<int, 2>> sheet = {};
 };
 
 std::vector<std::uint8_t> pixels_of(const MarkedPicture& marked) {
@@ -379,19 +381,29 @@ std::vector<std::uint8_t> pixels_of(const MarkedPicture& marked) {
     std::copy(
         marked.last.begin(), marked.last.end(),
         pixels.end() - static_cast<std::ptrdiff_t>(marked.last.size()));
+    for (std::size_t number = 0; number < marked.sheet.size(); ++number) {
+        const auto& [x, y] = marked.sheet[number];
+        pixels[static_cast<std::size_t>(y * marked.width + x)] =
+            number % 2 == 0 ? 255 : 151;
+    }
     return pixels;
 }
 
 void check_stray_marks() {
-    // In place of E004.spr 8, of D011.spr 3 and of L402.spr 7.
+    // In place of E004.spr 8, of D011.spr 3, of L402.spr 7 and of A062.spr 12.
     const std::vector<MarkedPicture> all{
         {16, 6, {8, 116, 229, 22, 194}, {{0, 0, 1, 6}}},
         {36, 28, {8, 66, 225, 100, 70}, {{8, 23, 9, 1}, {20, 23, 3, 1}}},
         {20, 24, {124, 208, 1, 125, 215}, {{15, 20, 1, 1}, {14, 21, 2, 1}}},
+        {44, 10, {121, 119, 149, 172, 255}, {{42, 8, 1, 1}},
+         {{0, 0}, {22, 3}, {43, 8}, {6, 9}, {43, 9}}},
     };
     for (const MarkedPicture& marked : all) {
         std::vector<std::uint8_t> pixels = pixels_of(marked);
         std::vector<std::uint8_t> clean = pixels;
+        for (const auto& [x, y] : marked.sheet) {
+            clean[static_cast<std::size_t>(y * marked.width + x)] = 0;
+        }
         for (const auto& [left, top, width, height] : marked.marks) {
             for (int y = top; y < top + height; ++y) {
                 for (int x = left; x < left + width; ++x) {
@@ -415,8 +427,8 @@ void check_stray_marks() {
     // Two that have the hash of I011.spr 8, but its mark would be beside the
     // one and below the other.
     for (const MarkedPicture& small :
-         {MarkedPicture{2, 8, {76, 174, 3, 76, 195}, {}},
-          MarkedPicture{8, 2, {179, 233, 3, 140, 185}, {}}}) {
+         {MarkedPicture{2, 8, {76, 174, 3, 76, 195}},
+          MarkedPicture{8, 2, {179, 233, 3, 140, 185}}}) {
         std::vector<std::uint8_t> pixels = pixels_of(small);
         pixels.resize(100, 7);
         const std::vector<std::uint8_t> before = pixels;
@@ -697,7 +709,125 @@ void check_marked_limbs(const Files& images,
     }
 }
 
-// The marks touch no picture but the 30.  On the bodies and the limbs they are
+// Where the upper left corner of one picture lies on the other when the two
+// have the most pixels in common.
+std::pair<int, int> best_place(const Picture& one, const Picture& other) {
+    std::pair<int, int> place;
+    int most = -1;
+    for (int y = -8; y <= 8; ++y) {
+        for (int x = -8; x <= 8; ++x) {
+            const int count = pixels_in_common(one, other, x, y);
+            if (count > most) {
+                most = count;
+                place = {x, y};
+            }
+        }
+    }
+    return place;
+}
+
+// Whether a pixel of a drawing touches the outside at a corner only.
+bool is_in_notch(const Picture& picture, int x, int y) {
+    return picture.at(x - 1, y) != 0 && picture.at(x + 1, y) != 0 &&
+           picture.at(x, y - 1) != 0 && picture.at(x, y + 1) != 0 &&
+           (picture.at(x - 1, y - 1) == 0 || picture.at(x + 1, y - 1) == 0 ||
+            picture.at(x - 1, y + 1) == 0 || picture.at(x + 1, y + 1) == 0);
+}
+
+// What row 120 takes out of the heads of the Horse Norns, which keep some of
+// the sheet they were drawn on.
+void check_sheet_files(const Files& images,
+                       const std::map<std::string, int>& found) {
+    const std::map<std::string, std::pair<int, int>> heads{
+        {"A022", {26, 52}},
+        {"A062", {26, 52}},
+        {"A422", {10, 16}},
+        {"A462", {10, 17}}};
+    std::map<std::string, std::vector<Picture>> pictures;
+    for (const auto& [name, expected] : heads) {
+        pictures[name] = read_pictures(images.at(name + ".SPR"));
+        int marked = 0;
+        int pixels = 0;
+        for (std::size_t number = 0; number < pictures[name].size();
+             ++number) {
+            const auto at = found.find(name + " " + std::to_string(number));
+            marked += at != found.end();
+            pixels += at != found.end() ? at->second : 0;
+        }
+        check(marked == expected.first && pixels == expected.second,
+              name + " loses the pixels of the sheet");
+    }
+
+    // The heads of the grown and the senile norns are the same drawings.  In
+    // the notches where the one shows the white sheet, the other shows the
+    // magenta one.  A white pixel of the grown female stays where the senile
+    // one has a shade of her hair.
+    struct Pair {
+        std::string grown;
+        std::string senile;
+        int cleared;
+        int kept;
+    };
+    for (const Pair& pair :
+         {Pair{"A022", "A062", 50, 0}, Pair{"A422", "A462", 8, 17}}) {
+        int white_cleared = 0;
+        int white_kept = 0;
+        for (std::size_t number = 0; number < 26; ++number) {
+            const Picture& grown = pictures[pair.grown][number];
+            const Picture& senile = pictures[pair.senile][number];
+            const Picture after = cleared(grown);
+            const auto [left, top] = best_place(grown, senile);
+            for (int y = 0; y < grown.size.height; ++y) {
+                for (int x = 0; x < grown.size.width; ++x) {
+                    if (grown.at(x, y) != 255) {
+                        continue;
+                    }
+                    const std::uint8_t other = senile.at(x + left, y + top);
+                    if (after.at(x, y) == 0) {
+                        ++white_cleared;
+                        check(other == 151 && is_in_notch(grown, x, y),
+                              pair.senile + " shows the sheet there, too");
+                    } else {
+                        ++white_kept;
+                        check(other != 151 && other != 0,
+                              pair.senile + " has a pixel of the drawing");
+                    }
+                }
+            }
+        }
+        check(white_cleared == pair.cleared && white_kept == pair.kept,
+              pair.grown + " has so many white pixels");
+    }
+
+    // The single pixels, and the magenta ones that are not in a notch, are
+    // missing from another picture of the same drawing: the neutral face, or
+    // the male's head from behind, whose ears are the females', too.
+    struct Twin {
+        const char* name;
+        std::size_t picture;
+        const char* other_name;
+        std::size_t other;
+    };
+    for (const Twin& twin :
+         {Twin{"A022", 11, "A022", 8}, Twin{"A062", 11, "A062", 8},
+          Twin{"A062", 12, "A062", 8}, Twin{"A422", 9, "A022", 9},
+          Twin{"A462", 9, "A022", 9}, Twin{"A462", 23, "A462", 8}}) {
+        const Picture& before = pictures[twin.name][twin.picture];
+        const Picture after = cleared(before);
+        const Picture other = cleared(pictures[twin.other_name][twin.other]);
+        for (int y = 0; y < before.size.height; ++y) {
+            for (int x = 0; x < before.size.width; ++x) {
+                check(after.at(x, y) == before.at(x, y) || other.at(x, y) == 0,
+                      std::string(twin.name) + " " +
+                          std::to_string(twin.picture) + " loses what " +
+                          twin.other_name + " " + std::to_string(twin.other) +
+                          " does not have");
+            }
+        }
+    }
+}
+
+// The marks touch no picture but the 102.  On the bodies and the limbs they are
 // in one of the colours of the frame, pink or green.
 void check_marked_files(const Files& images) {
     std::map<std::string, int> found;
@@ -735,8 +865,12 @@ void check_marked_files(const Files& images) {
         {"L464 2", 4}};
     check_marked_heads(images);
     check_marked_limbs(images, marked_limbs);
+    check_sheet_files(images, found);
     marked.insert(marked_limbs.begin(), marked_limbs.end());
-    check(found == marked, "the marks of 30 pictures go");
+    check(found.size() == marked.size() + 72 &&
+              std::includes(found.begin(), found.end(), marked.begin(),
+                            marked.end()),
+          "the marks of 102 pictures go");
 }
 
 } // namespace
