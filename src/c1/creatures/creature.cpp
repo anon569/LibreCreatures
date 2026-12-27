@@ -3676,6 +3676,25 @@ void Creature::apply_stimulus(
                             chemical_amounts.third, chemical_amounts.fourth};
         stimulus_number = brain::record_stimulus(brain_.get(), recorded);
     }
+    // Lab trace (category "actions"): the chemicals a stimulus brings, with
+    // the classifier of the object it came from.
+    if (common::lab_trace_enabled(common::LabTrace::actions) &&
+        (chemical_amounts.first != 0 || chemical_amounts.second != 0 ||
+         chemical_amounts.third != 0 || chemical_amounts.fourth != 0)) {
+        common::lab_trace(
+            common::LabTrace::actions,
+            "moniker=%08lx dose source=%08x chems=%u:%u,%u:%u,%u:%u,%u:%u",
+            trace_moniker(skeleton_.genome_source_filename),
+            static_cast<unsigned>(source_object->classifier_base()),
+            static_cast<unsigned>(chemical_ids.first),
+            static_cast<unsigned>(chemical_amounts.first),
+            static_cast<unsigned>(chemical_ids.second),
+            static_cast<unsigned>(chemical_amounts.second),
+            static_cast<unsigned>(chemical_ids.third),
+            static_cast<unsigned>(chemical_amounts.third),
+            static_cast<unsigned>(chemical_ids.fourth),
+            static_cast<unsigned>(chemical_amounts.fourth));
+    }
     const brain::ChemicalOriginScope origin(brain::ChemicalOrigin::stimulus,
                                             stimulus_number);
     if (biochemistry_ != nullptr) {
