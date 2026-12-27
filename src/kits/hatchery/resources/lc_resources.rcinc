@@ -9,8 +9,8 @@ BEGIN
     203 "Designer"
 END
 
-// The page is laid out in code; this blank template's size is the smallest
-// it can be (the 1996 window showed a 320 x 240 picture).
+// The pages are laid out in code on this blank template.  The window is never
+// smaller than the Designer needs (DesignerPage::smallest_size).
 300 DIALOG 0, 0, 220, 170
 STYLE 0x48c00044
 CAPTION "Page"

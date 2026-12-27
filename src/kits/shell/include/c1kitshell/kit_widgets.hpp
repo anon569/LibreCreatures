@@ -87,9 +87,13 @@ protected:
     void place_dlu(CWnd& control, int x, int y, int width, int height);
     // A line of text in the page's font, plus a little.
     int text_height() const { return text_height_; }
+    // The same, measured on any page (a page has its own only once it is
+    // first shown).
+    static int measure_text_height(const CWnd& page);
     // The usual gap and button height.
     static constexpr int kMargin = 7;
-    int button_height() const { return text_height_ + 8; }
+    static constexpr int button_height(int text_height) { return text_height + 8; }
+    int button_height() const { return button_height(text_height_); }
     // The Close button, bottom right.
     void place_close(int width, int height);
 
