@@ -6,13 +6,20 @@
 // with the standing foot every tick, with no dead zone.  For a link in the
 // creature's own hand, under its foot or standing on its spot the answer
 // changes with the turn it starts, so the creature turns round and round
-// and a script that waits for the pose does not end.  The native build
-// (-DLC_NATIVE_MODE) checks the original's way; the runtime build
-// (-DLC_COMPAT_RUNTIME) checks both.
+// and a script that waits for the pose does not end.  In a lift or a vehicle
+// the cabin holds the creature by its outline and moves the standing foot
+// under it, so there the same happens for a link anywhere between the two
+// places of the foot.  The native build (-DLC_NATIVE_MODE) checks the
+// original's way; the runtime build (-DLC_COMPAT_RUNTIME) checks both.
 #include "creature_pose_scene.hpp"
 
 #include "common/compat.hpp"
+#include "creatures/body.hpp"
+#include "display/image.hpp"
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <string>
 
 using namespace creatures1;
@@ -292,6 +299,391 @@ void test_sneeze_with_the_link_in_hand(bool fixed) {
     }
 }
 
+// A turn that has begun for the link's side goes on to it though the link
+// has come to the creature's own place meanwhile, as it does in native: the
+// place only keeps a turn from beginning.  A link that changes sides, or
+// that the creature has taken into its hand, calls the turn off.
+void test_turn_that_has_begun(bool fixed) {
+    {
+        Scene scene;
+        scene.aim_at(scene.thing, -100);
+        scene.pose(kFaceLink);
+        check(step(scene.creature, scene.world) == "24", "the turn begins");
+        scene.aim_at(scene.thing, -10);
+        check(steps(scene.creature, scene.world, 2) == "14 31",
+              "and goes on while the link stays on its side");
+        check(steps(scene.creature, scene.world, 3)[6] == '3',
+              "where the creature then stays");
+    }
+    {
+        Scene scene;
+        scene.aim_at(scene.thing, -100);
+        scene.pose(kLeanBack);
+        step(scene.creature, scene.world);
+        scene.aim_at(scene.thing, 10);
+        check(steps(scene.creature, scene.world, 3) == "21 22 23",
+              "a link that comes round to the front calls the turn off");
+    }
+    {
+        Scene scene;
+        scene.aim_at(scene.thing, -100);
+        scene.pose(kLeanBack);
+        step(scene.creature, scene.world);
+        scene.thing.set_bounds_reference_object(&scene.skeleton());
+        scene.aim_at(scene.thing, -35);
+        check(steps(scene.creature, scene.world, 3) ==
+                  (fixed ? "21 22 23" : "14 31 32"),
+              "and so does taking the link into the hand");
+    }
+}
+
+// A body of one picture for each of its ten views and no limbs.  The picture
+// is 90 pixels wide and the standing foot 20 pixels behind its front edge:
+// 25 pixels before its middle, about where a grendel's is with its tail
+// behind it.
+constexpr int kBodyWidth = 90;
+constexpr int kBodyHeight = 60;
+constexpr int kFootBehindFront = 20;
+constexpr int kFootBeforeMiddle = kBodyWidth / 2 - kFootBehindFront;
+constexpr int kFloor = 500;
+// More changes of the facing than this in 60 ticks: the creature keeps
+// turning.  A turn changes the facing twice.
+constexpr int kKeepsTurning = 10;
+
+// The creature is aboard a vehicle.  A cabin is not given here: it would
+// push a creature without a body, which has no outline, about.
+void rides(creatures::Creature& who) {
+    creatures::Skeleton& skeleton = who.skeleton();
+    skeleton.set_packed_bounds_state_for_script(
+        (skeleton.packed_bounds_state_for_script() & ~0xffu) |
+        static_cast<std::uint32_t>(objects::Object::BoundsMode::vehicle_local));
+}
+
+struct Pictures {
+    display::Gallery gallery;
+
+    Pictures() {
+        gallery.image_count = creatures::kAttachmentViewCount;
+        gallery.images =
+            std::make_unique<display::Image[]>(gallery.image_count);
+        for (std::uint32_t view = 0; view < gallery.image_count; ++view) {
+            gallery.images[view].configure(&gallery, kBodyWidth, kBodyHeight,
+                                           0);
+        }
+    }
+};
+
+struct BodyScene {
+    Pictures pictures;
+    World world;
+    creatures::Creature creature;
+    creatures::Creature other;
+    objects::Object thing;
+
+    BodyScene() {
+        give_body(creature);
+        give_body(other);
+    }
+    creatures::Skeleton& skeleton() { return creature.skeleton(); }
+
+    // Views 0 to 3 show the creature from the east side, 4 to 7 from the
+    // west side, 8 and 9 from the front and the back.
+    void give_body(creatures::Creature& to) {
+        creatures::Skeleton& skeleton = to.skeleton();
+        skeleton.body = creatures::create_body();
+        skeleton.body->set_gallery(&pictures.gallery);
+        auto& table = skeleton.body->attachment_table;
+        for (const creatures::BodyLimbChain leg :
+             {creatures::BodyLimbChain::left_leg,
+              creatures::BodyLimbChain::right_leg}) {
+            const auto chain = static_cast<std::size_t>(leg);
+            for (std::size_t view = 0; view < creatures::kAttachmentViewCount;
+                 ++view) {
+                table.join_x[chain][view] = static_cast<std::uint8_t>(
+                    view < 4   ? kBodyWidth - kFootBehindFront
+                    : view < 8 ? kFootBehindFront
+                               : kBodyWidth / 2);
+                table.join_y[chain][view] = kBodyHeight;
+            }
+        }
+        skeleton.down_foot_y = kFloor;
+    }
+    // On the floor of a room from `left` to `right`.
+    static void on_the_ground(creatures::Creature& who, int left, int right) {
+        who.skeleton().set_movement_bounds({left, kFloor - 200, right, kFloor});
+    }
+    // Aboard a vehicle whose cabin reaches from `left` to `right`.
+    static void aboard(creatures::Creature& who, int left, int right) {
+        rides(who);
+        on_the_ground(who, left, right);
+    }
+    void stand(creatures::Creature& who, const char* stands, int foot_x) {
+        place(who, world, stands, foot_x);
+    }
+    // The motion link with its aim point at `x`.
+    void aim_at(objects::Object& link, int x) {
+        skeleton().motion_link = &link;
+        skeleton().motion_target_x = x;
+    }
+    void pose(const char* target) { skeleton().set_target_pose_string(target); }
+    int middle() {
+        return (skeleton().sprite_bounds.min_x +
+                skeleton().sprite_bounds.max_x) / 2;
+    }
+    // How often the facing changes in 60 ticks.
+    int facing_changes() {
+        int changes = 0;
+        for (int tick = 0; tick < 60; ++tick) {
+            const char before = facing_of(creature);
+            step(creature, world);
+            if (facing_of(creature) != before) {
+                ++changes;
+            }
+        }
+        return changes;
+    }
+};
+
+bool as_expected(int changes, int expected) {
+    return expected > kKeepsTurning ? changes > kKeepsTurning
+                                    : changes == expected;
+}
+
+// A cabin 60 pixels wide holds a creature of 90 by the middle of its
+// outline: the standing foot is 25 pixels east of the cabin's middle when
+// the creature faces east and 25 west of it when it faces west, and at the
+// middle in the front view.  Native goes by the foot, so a link between the
+// two places of the foot is behind the creature whichever way it faces, and
+// is gone to the other side again when the creature has turned half round.
+// With the row on the creature's place is the middle of its outline, and
+// a link from its foot to that middle, or less than 16 pixels beyond either,
+// has no side.
+void test_rider_in_a_narrow_cabin(bool fixed) {
+    constexpr int kMiddle = 1000;
+    constexpr int kOn = kKeepsTurning + 1;
+    struct Case {
+        const char* stands;
+        const char* pose;
+        int offset;  // the link, pixels east of the cabin's middle
+        int native;  // changes of the facing in 60 ticks; kOn: no end
+        int fix;
+    };
+    const Case cases[] = {
+        // Facing east the place reaches from 16 west of the middle to 16
+        // east of the foot.
+        {kStandsEast, kFaceLink, -100, 2, 2},
+        {kStandsEast, kFaceLink, -26, 2, 2},
+        {kStandsEast, kFaceLink, -25, kOn, 2},
+        {kStandsEast, kFaceLink, -17, kOn, 2},
+        {kStandsEast, kFaceLink, -16, kOn, 2},
+        {kStandsEast, kFaceLink, -15, kOn, 0},
+        {kStandsEast, kFaceLink, 0, kOn, 0},
+        {kStandsEast, kFaceLink, 24, kOn, 0},
+        {kStandsEast, kFaceLink, 25, 0, 0},
+        {kStandsEast, kFaceAway, 41, 2, 2},
+        {kStandsEast, kFaceAway, 40, 2, 0},
+        {kStandsEast, kFaceAway, 25, 2, 0},
+        {kStandsEast, kFaceAway, 24, 0, 0},
+        // Facing west, from 16 west of the foot to 16 east of the middle.
+        {kStandsWest, kFaceLink, 100, 2, 2},
+        {kStandsWest, kFaceLink, 25, 2, 2},
+        {kStandsWest, kFaceLink, 24, kOn, 2},
+        {kStandsWest, kFaceLink, 17, kOn, 2},
+        {kStandsWest, kFaceLink, 16, kOn, 2},
+        {kStandsWest, kFaceLink, 15, kOn, 0},
+        {kStandsWest, kFaceLink, 0, kOn, 0},
+        {kStandsWest, kFaceLink, -25, kOn, 0},
+        {kStandsWest, kFaceLink, -26, 0, 0},
+        {kStandsWest, kFaceAway, -41, 2, 2},
+        {kStandsWest, kFaceAway, -40, 2, 0},
+        {kStandsWest, kFaceAway, -26, 2, 0},
+        {kStandsWest, kFaceAway, -25, 0, 0},
+    };
+    for (const Case& c : cases) {
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, kMiddle - 30, kMiddle + 30);
+        scene.stand(scene.creature, c.stands, kMiddle);
+        const bool east = c.stands[0] == '2';
+        check(scene.middle() == kMiddle &&
+                  scene.skeleton().down_foot_x ==
+                      kMiddle + (east ? kFootBeforeMiddle : -kFootBeforeMiddle),
+              "the cabin holds the creature by the middle of its outline");
+        scene.aim_at(scene.thing, kMiddle + c.offset);
+        scene.pose(c.pose);
+        const int changes = scene.facing_changes();
+        check(as_expected(changes, fixed ? c.fix : c.native),
+              std::string("narrow cabin: stands ") + c.stands[0] + ", pose " +
+                  c.pose[0] + ", link at " + std::to_string(c.offset) + ": " +
+                  std::to_string(changes) + " changes of the facing");
+    }
+}
+
+// In a cabin with room to spare the creature turns on its standing foot as
+// it does on the ground, and the middle of its outline swings 50 pixels
+// forward with a turn.  Were the middle alone its place, a link 5 pixels
+// behind the foot would be turned away from, found behind the new middle and
+// turned away from again; the place is the whole stretch between the two.
+// The same creature on the ground has its place at its foot.
+void test_rider_with_room_to_turn(bool fixed) {
+    constexpr int kFootX = 1000;
+    struct Case {
+        bool rides;
+        const char* pose;
+        int offset;  // the link, pixels east of the standing foot
+        int native;
+        int fix;
+    };
+    const Case cases[] = {
+        {true, kFaceAway, -5, 0, 0},
+        {true, kFaceAway, 0, 2, 0},
+        {true, kFaceAway, 15, 2, 0},
+        {true, kFaceAway, 16, 2, 2},
+        // The middle is 25 pixels behind the foot.
+        {true, kFaceLink, -40, 2, 0},
+        {true, kFaceLink, -41, 2, 2},
+        {false, kFaceLink, -15, 2, 0},
+        {false, kFaceLink, -16, 2, 2},
+        {false, kFaceLink, -40, 2, 2},
+        {false, kFaceAway, 15, 2, 0},
+        {false, kFaceAway, 16, 2, 2},
+    };
+    for (const Case& c : cases) {
+        BodyScene scene;
+        if (c.rides) {
+            BodyScene::aboard(scene.creature, kFootX - 100, kFootX + 100);
+        } else {
+            BodyScene::on_the_ground(scene.creature, 0, world::kWorldWidth);
+        }
+        scene.stand(scene.creature, kStandsEast, kFootX);
+        check(scene.skeleton().down_foot_x == kFootX &&
+                  scene.middle() == kFootX - kFootBeforeMiddle,
+              "nothing moves the standing foot");
+        scene.aim_at(scene.thing, kFootX + c.offset);
+        scene.pose(c.pose);
+        const int changes = scene.facing_changes();
+        check(as_expected(changes, fixed ? c.fix : c.native),
+              std::string(c.rides ? "wide cabin" : "ground") + ": pose " +
+                  c.pose[0] + ", link at " + std::to_string(c.offset) + ": " +
+                  std::to_string(changes) + " changes of the facing");
+    }
+}
+
+// Another creature that rides is placed by the middle of its outline too,
+// wherever its standing foot and its head are; one on the ground by its
+// standing foot.  A creature without a body has no outline: aboard a
+// vehicle or not, its place is its standing foot.
+void test_riding_creature_as_link(bool fixed) {
+    constexpr int kMiddle = 1000;
+    {
+        // Both in one cabin, back to back: the other's foot is 50 pixels
+        // behind this creature's, its head near the middle of the cabin.
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, kMiddle - 30, kMiddle + 30);
+        BodyScene::aboard(scene.other, kMiddle - 30, kMiddle + 30);
+        scene.stand(scene.creature, kStandsEast, kMiddle);
+        scene.stand(scene.other, kStandsWest, kMiddle);
+        check(scene.other.skeleton().down_foot_x ==
+                  kMiddle - kFootBeforeMiddle,
+              "the other's foot is on the other side of the middle");
+        scene.aim_at(scene.other.skeleton(), kMiddle - 10);
+        scene.pose(kFaceLink);
+        check(as_expected(scene.facing_changes(),
+                          fixed ? 0 : kKeepsTurning + 1),
+              "another rider in the same cabin is at the creature's place");
+    }
+    {
+        // The other stands on the ground beside the cabin, its foot 10
+        // pixels west of the cabin's middle and its head 10 east of it.
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, kMiddle - 30, kMiddle + 30);
+        BodyScene::on_the_ground(scene.other, 0, world::kWorldWidth);
+        scene.stand(scene.creature, kStandsEast, kMiddle);
+        scene.stand(scene.other, kStandsEast, kMiddle - 10);
+        scene.aim_at(scene.other.skeleton(), kMiddle + 10);
+        scene.pose(kFaceLink);
+        check(as_expected(scene.facing_changes(),
+                          fixed ? 0 : kKeepsTurning + 1),
+              "a creature on the ground is placed by its standing foot");
+        // Its outline's middle is 35 pixels west of the cabin's.
+        BodyScene::aboard(scene.other, 0, world::kWorldWidth);
+        check(as_expected(scene.facing_changes(),
+                          fixed ? 2 : kKeepsTurning + 1),
+              "and by its outline's middle once it rides");
+    }
+    {
+        Scene scene;
+        rides(scene.creature);
+        scene.aim_at(scene.thing, -15);
+        scene.pose(kFaceLink);
+        check(scene.faces_after_a_turn() == (fixed ? '2' : '3'),
+              "a rider without a body: within 16 pixels of its foot");
+    }
+    {
+        Scene scene;
+        rides(scene.creature);
+        scene.aim_at(scene.thing, -16);
+        scene.pose(kFaceLink);
+        check(scene.faces_after_a_turn() == '3', "and 16 pixels from it");
+    }
+    {
+        Scene scene;
+        creatures::Creature other;
+        rides(other);
+        place(other, scene.world, kStandsWest, kFoot + 40);
+        scene.aim_at(other.skeleton(), -5);
+        scene.pose(kFaceLink);
+        check(scene.faces_after_a_turn() == (fixed ? '2' : '3'),
+              "a riding link without a body is placed by its foot");
+    }
+}
+
+// At the seam of the world a creature's outline runs on past the world's
+// width while its standing foot may be counted from zero again, or the other
+// way about.  The middle of the outline is taken on the foot's side of the
+// seam, where the link is compared with it as native compares it with the
+// foot.
+void test_rider_at_the_seam(bool fixed) {
+    constexpr int kWidth = world::kWorldWidth;
+    {
+        // The cabin lies across the seam; the foot is 25 pixels past it.
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, kWidth - 30, kWidth + 30);
+        scene.stand(scene.creature, kStandsEast, kFootBeforeMiddle);
+        check(scene.skeleton().sprite_bounds.min_x == kWidth - 45 &&
+                  scene.skeleton().sprite_bounds.max_x == kWidth + 45 &&
+                  scene.skeleton().down_foot_x == kFootBeforeMiddle,
+              "the outline lies across the seam, the foot beyond it");
+        scene.aim_at(scene.thing, 5);
+        scene.pose(kFaceLink);
+        check(as_expected(scene.facing_changes(),
+                          fixed ? 0 : kKeepsTurning + 1),
+              "a link between the middle and the foot, past the seam");
+    }
+    {
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, kWidth - 30, kWidth + 30);
+        scene.stand(scene.creature, kStandsEast, kFootBeforeMiddle);
+        scene.aim_at(scene.thing, 600);
+        scene.pose(kFaceAway);
+        check(scene.facing_changes() == 2,
+              "a far link is turned away from: the place is no wider");
+    }
+    {
+        // The outline begins 5 pixels past the seam; the foot is counted on
+        // from before it.
+        BodyScene scene;
+        BodyScene::aboard(scene.creature, 0, 200);
+        scene.stand(scene.creature, kStandsEast, kWidth + 75);
+        check(scene.skeleton().sprite_bounds.min_x == 5 &&
+                  scene.skeleton().down_foot_x == kWidth + 75,
+              "the outline begins past the seam, the foot is counted on");
+        scene.aim_at(scene.thing, 600);
+        scene.pose(kFaceLink);
+        check(scene.facing_changes() == 2,
+              "a far link is turned to: the place is no wider");
+    }
+}
+
 void run(bool fixed) {
     test_far_link_is_turned_to();
     test_dead_zone(fixed);
@@ -299,6 +691,11 @@ void run(bool fixed) {
     test_creature_link(fixed);
     test_from_the_front_view(fixed);
     test_sneeze_with_the_link_in_hand(fixed);
+    test_turn_that_has_begun(fixed);
+    test_rider_in_a_narrow_cabin(fixed);
+    test_rider_with_room_to_turn(fixed);
+    test_riding_creature_as_link(fixed);
+    test_rider_at_the_seam(fixed);
 }
 
 }  // namespace

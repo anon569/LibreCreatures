@@ -2162,6 +2162,31 @@ void Creature::update_goal_direction(const CreatureGoalDirectionHost& world) {
 
 namespace {
 
+// Where a creature is for the facing rule of row 131.  On the ground that is
+// its standing foot, on which it turns.  A creature that rides is held by
+// its outline instead: Skeleton::UpdateAnchorAndBounds @0043b950 moves the
+// standing foot until the outline is inside the cabin, into the middle of it
+// when the cabin is the narrower of the two.  The foot then lands on another
+// side of the creature with each facing; what keeps its place there is the
+// middle of the outline.  A creature without a body has no outline.
+int facing_place_x(const Skeleton& skeleton) {
+    if (skeleton.bounds_mode() != objects::Object::BoundsMode::vehicle_local ||
+        skeleton.body == nullptr) {
+        return skeleton.down_foot_x;
+    }
+    // The outline's right edge is counted on past the world's seam; the
+    // middle is wanted on the foot's side of it.
+    int from_foot =
+        (skeleton.sprite_bounds.min_x + skeleton.sprite_bounds.max_x) / 2 -
+        skeleton.down_foot_x;
+    if (from_foot > world::kWorldWidth / 2) {
+        from_foot -= world::kWorldWidth;
+    } else if (from_foot < -world::kWorldWidth / 2) {
+        from_foot += world::kWorldWidth;
+    }
+    return skeleton.down_foot_x + from_foot;
+}
+
 // Whether one of the creature's poses asks for a facing other than east or
 // west: the front or the back view.
 bool pose_table_names_another_view(const Skeleton& skeleton) {
@@ -2210,23 +2235,38 @@ void Creature::advance_pose_animation(
     // round and round, and a script that waits for such a pose, as the
     // sneeze and the cough do, cannot end while it does.
     //
-    // With the row on, a creature that faces a side keeps facing it while
-    // the link is in its own hand (the test of SelectTargetPoseForMotion
-    // @0043bf73) or less than 16 pixels from its standing foot, the
-    // distance within which the head rule below already looks at the
-    // camera or away instead of to a side.  Another creature's place is its
-    // standing foot instead of its aim point.
+    // With the row on, a creature that faces a side does not begin a turn
+    // while the link is in its own hand (the test of
+    // SelectTargetPoseForMotion @0043bf73) or less than 16 pixels from its
+    // standing foot, the distance within which the head rule below already
+    // looks at the camera or away instead of to a side.  Another creature's
+    // place is its standing foot instead of its aim point.
+    //
+    // In a lift or a vehicle the standing foot is no such place.  A cabin
+    // narrower than the creature holds it by the middle of its outline, so
+    // the foot stands east of that middle when the creature faces east and
+    // west of it when it faces west: about 50 pixels apart for a grendel,
+    // whose tail is behind it, and up to 15 for a norn.  A link between the
+    // two is behind the creature whichever way it turns.  In a cabin with
+    // room to spare the creature turns on its foot and the middle swings
+    // forward instead.  A creature that rides is therefore placed by the
+    // middle of its outline, as a link and for its own side, and a link
+    // from its standing foot to that middle, or less than 16 pixels beyond
+    // either, is at its own place.
+    const int own_x = LC_FIX(131) ? facing_place_x(skeleton_)
+                                  : skeleton_.down_foot_x;
     int link_x = skeleton_.motion_target_x;
     bool link_at_own_place = false;
     if (LC_FIX(131) && has_motion_link) {
         if (const auto* other =
                 dynamic_cast<const Skeleton*>(skeleton_.motion_link)) {
-            link_x = other->down_foot_x;
+            link_x = facing_place_x(*other);
         }
         link_at_own_place =
             faces_side &&
             (skeleton_.motion_link->bounds_reference_object() == &skeleton_ ||
-             std::abs(link_x - skeleton_.down_foot_x) < 16);
+             (link_x > (std::min)(own_x, skeleton_.down_foot_x) - 16 &&
+              link_x < (std::max)(own_x, skeleton_.down_foot_x) + 16));
     }
 
     // '?' and '!' are the two native relative-head selectors.  They first
@@ -2234,15 +2274,27 @@ void Creature::advance_pose_animation(
     if (pose_head == '?' || pose_head == '!') {
         if (!has_motion_link) {
             pose_head = 'X';
-        } else if (link_at_own_place) {
-            pose_head = facing;
-        } else if (pose_head == '?') {
-            in_locomotion_mode = true;
-            pose_head = link_x < skeleton_.down_foot_x ? '3' : '2';
         } else {
             // Native 0043bbd7: '!' resolves the side but, unlike '?', leaves
             // EDI (the locomotion flag) clear.
-            pose_head = skeleton_.down_foot_x <= link_x ? '3' : '2';
+            const bool towards = pose_head == '?';
+            const char link_side = towards ? (link_x < own_x ? '3' : '2')
+                                           : (own_x <= link_x ? '3' : '2');
+            // Row 131: a turn already begun for the link's side goes on to
+            // it, as in native.  Its first step turns the head, which moves
+            // a rider's outline by a pixel or two; a link on the edge of
+            // the creature's own place would otherwise call the turn off
+            // and begin it again with every tick.  A link in the creature's
+            // own hand has no side to go on to.
+            const bool turn_goes_on =
+                LC_FIX(131) && pose_turn_side_ == link_side &&
+                skeleton_.motion_link->bounds_reference_object() != &skeleton_;
+            if (link_at_own_place && !turn_goes_on) {
+                pose_head = facing;
+            } else {
+                in_locomotion_mode = towards;
+                pose_head = link_side;
+            }
         }
     }
 
@@ -2276,9 +2328,7 @@ void Creature::advance_pose_animation(
                 pose_head = 'X';
             }
             if (!faces_side && pose_turn_side_ == '\0') {
-                pose_head = has_motion_link && link_x < skeleton_.down_foot_x
-                                ? '3'
-                                : '2';
+                pose_head = has_motion_link && link_x < own_x ? '3' : '2';
             }
         }
         if (pose_head == 'X' && pose_turn_side_ != '\0') {

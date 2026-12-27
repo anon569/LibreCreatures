@@ -93,10 +93,14 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   With the target in the creature's own hand, under its foot or, for
   another creature, on the same spot, that side changes with the turn
   itself: CE's creature turns round and round, and its sneeze or cough,
-  which waits for such a pose, can go on for minutes.  The creature now
-  keeps its side while the target is in its hand or less than 16 pixels
-  from its standing foot, and another creature counts by its standing
-  foot.  (row 131)
+  which waits for such a pose, can go on for minutes.  A lift or a vehicle
+  holds a creature by its outline and moves the standing foot under it, so
+  there a target anywhere between the two places of the foot does the
+  same.  The creature now does not begin a turn while the target is in its
+  hand or less than 16 pixels from its standing foot, and another creature
+  counts by its standing foot.  Aboard a vehicle a creature counts by the
+  middle of its outline, and its place reaches from its standing foot to
+  that middle.  (row 131)
 - A creature finishes the turn it has begun.  A turn takes three ticks,
   and CE takes the next step only while the pose in play names a side.  A
   walk or a script goes on to its next pose in the middle of a turn, and
