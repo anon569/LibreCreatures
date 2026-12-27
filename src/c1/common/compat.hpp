@@ -256,6 +256,9 @@
 #ifndef LC_FIX_111
 #define LC_FIX_111 LC_FIX_DEFAULT  // hand lets go of what a script takes
 #endif
+#ifndef LC_FIX_119
+#define LC_FIX_119 LC_FIX_DEFAULT  // the Tools menu lists each kit once
+#endif
 #ifndef LC_FIX_115
 #define LC_FIX_115 LC_FIX_DEFAULT  // a file dropped on the window is not opened
 #endif

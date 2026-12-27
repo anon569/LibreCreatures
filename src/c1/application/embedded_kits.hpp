@@ -148,6 +148,8 @@ public:
         std::size_t tool_index,
         const EmbeddedKitToolRegistration& registration) = 0;
     virtual void write_tool_count(std::size_t count) = 0;
+    // Not native: takes the command's item out of the Tools menu, if there.
+    virtual void remove_tool_menu_item(std::uint32_t command_id) = 0;
     virtual void rebuild_tool_menu_and_toolbar() = 0;
     virtual void set_tool_available(std::string_view registry_name,
                                     bool is_available) = 0;

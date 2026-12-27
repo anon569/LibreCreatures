@@ -104,6 +104,13 @@ void C1NativeEmbeddedKitMenuPlatform::append_tool_menu_item(std::uint32_t comman
                   std::string(display_name).c_str());
 }
 
+void C1NativeEmbeddedKitMenuPlatform::remove_tool_menu_item(std::uint32_t command_id) {
+    if (tools_menu_exists()) {
+        // Fails when the menu has no such item.
+        ::DeleteMenu(tools_menu_, static_cast<UINT>(command_id), MF_BYCOMMAND);
+    }
+}
+
 void C1NativeEmbeddedKitMenuPlatform::invalidate_toolbar_and_menu() {
     frame_.invalidate_main_toolbar();
     frame_.DrawMenuBar();
@@ -205,9 +212,18 @@ public:
         RegCloseKey(key);
     }
 
+    void remove_tool_menu_item(std::uint32_t command_id) override {
+        if (frame_ != nullptr) {
+            C1NativeEmbeddedKitMenuPlatform menu(*frame_);
+            menu.remove_tool_menu_item(command_id);
+        }
+    }
+
     void rebuild_tool_menu_and_toolbar() override {
         if (frame_ != nullptr) {
             frame_->populate_embedded_kit_menu_and_toolbar();
+            // One more button can change the toolbar's layout.
+            frame_->RecalcLayout();
         }
     }
 
