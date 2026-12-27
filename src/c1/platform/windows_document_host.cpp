@@ -7622,9 +7622,10 @@ void write_field_dump(const char* path,
 //                              changes (1) or every tick (2): the current
 //                              and target poses, the sequence and its
 //                              cursor, the facing, the down foot and its
-//                              position, life stage, sleep, eyes, face,
-//                              the drives, the gait inputs and the motion
-//                              link
+//                              position, whether the creature is aboard a
+//                              vehicle, the west and east edges of its
+//                              outline, life stage, sleep, eyes, face, the
+//                              drives, the gait inputs and the motion link
 //   C1_HEADLESS_OBJ_BUBBLES=1  keep speech bubble bounds in the object hash
 //                              (a bubble is placed from the viewport)
 //   C1_HEADLESS_SCRIPT=<file>  "<tick>[+<period>] <caos>" lines, run before
@@ -7843,12 +7844,18 @@ void scan_creatures(const C1WindowsDocument& document, long tick, bool first) {
                 const creatures1::objects::Object* link = skeleton.motion_link;
                 std::fprintf(g_events,
                              "%ld\tPOSE\t%s\tcur=%s\ttgt=%s\tseq=%s\tcursor=%d\taction=%u\tinvol=%u\tit=%u"
-                             "\tface=%u\tfoot=%u,%d,%d\tstage=%u\tasleep=%u\teyes=%u\texpr=%u\tdrives=",
+                             "\tface=%u\tfoot=%u,%d,%d\tride=%u\tbox=%d,%d\tstage=%u\tasleep=%u\teyes=%u"
+                             "\texpr=%u\tdrives=",
                              tick, moniker, current.c_str(), target.c_str(), sequence.c_str(),
                              static_cast<int>(skeleton.animation_cursor), action, involuntary,
                              link != nullptr ? 1U : 0U, static_cast<unsigned>(skeleton.facing_direction),
                              static_cast<unsigned>(skeleton.down_foot), skeleton.down_foot_x,
-                             skeleton.down_foot_y, stage, skeleton.sleep_indicator_active ? 1U : 0U,
+                             skeleton.down_foot_y,
+                             skeleton.bounds_mode() == creatures1::objects::Object::BoundsMode::vehicle_local
+                                 ? 1U
+                                 : 0U,
+                             skeleton.sprite_bounds.min_x, skeleton.sprite_bounds.max_x, stage,
+                             skeleton.sleep_indicator_active ? 1U : 0U,
                              skeleton.eyes_open ? 1U : 0U,
                              static_cast<unsigned>(skeleton.drive_threshold_state));
                 const auto& control = creature->control_state();
