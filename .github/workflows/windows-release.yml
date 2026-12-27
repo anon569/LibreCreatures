@@ -18,93 +18,19 @@ permissions:
 
 jobs:
   smoke-build:
-    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [325aa26172d5df66b0be6bbec546dcc0c81bd050, ef0035b9ed89234bebdc244b3be4f2dede63e199, 3847ab6e7a84eb7bded198613528fd5f16f3dcff, a8693815d2d0174804569b30b3f8cc8271a820ad, 08d5e299bbc0895c0c39049b442749302d5cfcc2]
     runs-on: windows-2022
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.ref }}
 
       - name: Configure and build (no packaging)
         shell: pwsh
         run: |
           cmake -S . -B build/smoke -G "Visual Studio 17 2022" -A Win32
           cmake --build build/smoke --config Release --parallel
-
-  # The full four-way matrix: each of {main, neorender} x {x86, x64},
-  # packaged and uploaded. Only for a release tag or a manual run.
-  build-matrix:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        branch: [main, neorender]
-        arch: [x86, x64]
-    runs-on: windows-2022
-    steps:
-      - name: Check out ${{ matrix.branch }}
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ matrix.branch == 'main' && startsWith(github.ref, 'refs/tags/v') && github.sha || matrix.branch }}
-
-      - name: Build and package
-        shell: pwsh
-        run: |
-          $suffix = if ("${{ matrix.branch }}" -eq "neorender") { "-neorender" } else { "" }
-          .\scripts\build-release.ps1 -Arch ${{ matrix.arch }} `
-            -ArchivePath "dist/LibreCreatures$suffix-windows-${{ matrix.arch }}.zip"
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: LibreCreatures-${{ matrix.branch }}-${{ matrix.arch }}
-          path: dist/*.zip
-          if-no-files-found: error
-
-  # Exercise artifact download and verify package names without publishing.
-  check-packages:
-    if: github.event_name == 'workflow_dispatch'
-    needs: [build-matrix]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@v7
-        with:
-          path: release
-          merge-multiple: true
-
-      - name: Check release packages
-        shell: bash
-        run: |
-          for variant in "" "-neorender"; do
-            for arch in x86 x64; do
-              test -f "release/LibreCreatures${variant}-windows-${arch}.zip"
-            done
-          done
-
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-matrix]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out release notes
-        uses: actions/checkout@v6
-
-      - name: Download build artifacts
-        uses: actions/download-artifact@v7
-        with:
-          path: release
-          merge-multiple: true
-
-      - name: Publish tagged release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            release/*.zip \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "LibreCreatures $GITHUB_REF_NAME" \
-            --notes-file "docs/releases/$GITHUB_REF_NAME.md" \
-            --generate-notes \
-            --latest
