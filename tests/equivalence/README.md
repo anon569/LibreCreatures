@@ -611,6 +611,22 @@ of the creature names, 550 readings of the shipped pose 6.
   133 differs in 414 cases, each at its first reading of the shipped
   pose 6 (361 selections for the motion, 53 by the table index).
 
+Run of 2026-12-28 (riders in the row 131 operations; half of the pose
+steps with a sequence of poses in play; row 132 goes on after the first
+step of a turn only in a sequence): 20,000 cases, 320,000 operations,
+25,115 steps, 845 poses facing a link at the creature's own place (219 of
+them aboard a vehicle), 2,510 keeping a front or back view that no pose of
+the creature names, 547 keeping a side with the head to the camera or away
+(293 of them with a sequence of poses in play), 550 readings of the shipped
+pose 6.
+- LC native: 0 differing cases.
+- LC as shipped: 11,247 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109 and 131 to 133 fixed.
+- A build with only row 131 fixed differs in 396 cases and one with only
+  row 132 in 2,252, each first in AdvancePoseAnimation. One with only row
+  133 differs in 414 cases, each at its first reading of the shipped
+  pose 6 (361 selections for the motion, 53 by the table index).
+
 ## Message maps: what each window handles
 
     tests/equivalence/message_maps.py <CE 10.3 Creatures.exe> [<repository root>]
@@ -1768,6 +1784,14 @@ game outside the hook (the full list is in the comment above
   object variables, timer, bounds). `C1_HEADLESS_OBJDUMP=<from>:<to>` lists
   the hashed fields per object on those ticks; speech bubble bounds stay out
   of the hash unless `C1_HEADLESS_OBJ_BUBBLES` is set.
+- `C1_HEADLESS_POSELOG=<1|2>`: with the event file, a `POSE` line per
+  creature when its target pose, sequence, action or involuntary action
+  changes (1) or every tick (2): the current and target poses, the
+  sequence and its cursor, the facing, the down foot and its position,
+  whether the creature is aboard a vehicle, the edges of its outline, life
+  stage, sleep, the drives and the motion link. The counts of
+  [creature-turns.md](../../docs/creature-turns.md) are made from these
+  lines.
 - `C1_HEADLESS_SCRIPT=<file>`: lines `<tick>[+<period>] <caos>`, each run
   before that tick as the CAOS console runs a line (a Duplicate Script
   question is answered Yes), with its output in the event file. In place of
