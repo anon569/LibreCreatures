@@ -916,6 +916,19 @@ BOOL C1WindowsView::PreCreateWindow(CREATESTRUCT& create_struct) {
 
 void C1WindowsView::OnInitialUpdate() {
     CView::OnInitialUpdate();
+    // Native sets the view's state up once, in its constructor, and
+    // SFCView::OnInitialUpdate @ 0x00436910 only resets the scroll bars and
+    // the tip window.  It runs again for every world opened or made in this
+    // window, after the world has loaded.
+    if (!view_initialized_) {
+        initialize_view_once();
+    }
+    creatures1::ui::initialize_view_window(
+        *this, view_settings_.half_width, view_settings_.half_height);
+}
+
+void C1WindowsView::initialize_view_once() {
+    view_initialized_ = true;
     const std::uint32_t privilege =
         g_active_app_state == nullptr
             ? 0
@@ -932,8 +945,6 @@ void C1WindowsView::OnInitialUpdate() {
         loaded_document->take_manual_navigation_pending()) {
         set_navigation_mode(creatures1::ui::ViewportNavigationMode::manual);
     }
-    creatures1::ui::initialize_view_window(
-        *this, view_settings_.half_width, view_settings_.half_height);
 }
 
 void C1WindowsView::OnDraw(CDC* device_context) {
