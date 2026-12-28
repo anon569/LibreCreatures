@@ -155,6 +155,9 @@
 #ifndef LC_FIX_122
 #define LC_FIX_122 LC_FIX_DEFAULT  // cut-off edges of some creatures' pictures put back
 #endif
+#ifndef LC_FIX_123
+#define LC_FIX_123 LC_FIX_DEFAULT  // holes in a Santa Norn's eyes filled in
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
