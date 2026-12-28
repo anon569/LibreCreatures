@@ -159,8 +159,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   eyes open or shut, or the limb of the norn at another age.  They are only
   drawn: the pictures' sizes, the creature's file and the saved world stay
   CE's.  (row 122)
-- The eyes of the Santa Norn in breed slot 3 have no holes any more.  Two of the
-  greens of the iris are missing from the pictures of its head, so the
+- The open eyes of the Santa Norn in breed slot 3 have no holes any more.  Two
+  of the greens of the iris are missing from the pictures of its head, so the
   background showed through.  They come from the pictures that the head was made
   from, the grown male Horse Norn's.  (row 123)
 - A birth or a new life stage no longer hangs the game once about 223
