@@ -6,7 +6,10 @@
 // Skeleton::IsPoseAtTarget @0043be70 takes a '?' for reached whatever the
 // facing.  A gait or a script therefore goes on to a pose that keeps the
 // facing in the middle of a turn, and the creature is left with its head
-// turned back or standing in the front or back view.  The native build
+// turned back or standing in the front or back view.  With the row on the
+// turn goes on once the body is in the front or back view, and after its
+// first step while a sequence of poses is in play; under a single pose the
+// first step is given up as in native.  The native build
 // (-DLC_NATIVE_MODE) checks the original's way; the runtime build
 // (-DLC_COMPAT_RUNTIME) checks both.
 #include "creature_pose_scene.hpp"
@@ -45,6 +48,9 @@ struct Scene {
         skeleton().motion_target_x = kFoot + offset;
     }
     void pose(const char* target) { skeleton().set_target_pose_string(target); }
+    // Puts a sequence of poses in play, as a gait or a script's `anim` does;
+    // the poses of the test are then its entries.
+    void in_a_sequence() { set_sequence(creature, "13141516R"); }
     std::string play(int ticks) { return steps(creature, world, ticks); }
     bool stays(char facing, int ticks) {
         for (int tick = 0; tick < ticks; ++tick) {
@@ -57,12 +63,15 @@ struct Scene {
 };
 
 // One step into a turn, then a pose that keeps the facing: native turns the
-// head back and the creature goes on facing the wrong way.
-void test_after_the_first_step(bool fixed) {
+// head back and the creature goes on facing the wrong way.  While a
+// sequence of poses is in play the turn goes on: the pose that began it is
+// one of the sequence's.
+void test_after_the_first_step_in_a_sequence(bool fixed) {
     {
         Scene scene;
+        scene.in_a_sequence();
         scene.aim_at(scene.thing, -200);
-        scene.pose(kStand);
+        scene.pose(kWalk[0]);
         check(scene.play(1) == "24", "the head turns to the camera");
         scene.pose(kWalk[1]);
         check(scene.play(3) == (fixed ? "14 31 31" : "21 21 21"),
@@ -72,9 +81,10 @@ void test_after_the_first_step(bool fixed) {
         // The link's plane is behind the creature's: the turn began with
         // the head turned away and goes on through the back view.
         Scene scene;
+        scene.in_a_sequence();
         scene.world.planes[&scene.thing] = -1;
         scene.aim_at(scene.thing, -200);
-        scene.pose(kStand);
+        scene.pose(kWalk[0]);
         check(scene.play(1) == "25", "the head turns away");
         scene.pose(kWalk[1]);
         check(scene.play(3) == (fixed ? "05 31 31" : "21 21 21"),
@@ -83,11 +93,55 @@ void test_after_the_first_step(bool fixed) {
     {
         // A side the pose itself named, with no link at all.
         Scene scene;
+        scene.in_a_sequence();
+        scene.pose(kFaceWest);
+        check(scene.play(1) == "24", "pose 60 starts a turn to the west");
+        scene.pose(kWalk[1]);
+        check(scene.play(3) == (fixed ? "14 31 31" : "21 21 21"),
+              "a turn to a named side goes on");
+    }
+}
+
+// Under a single pose, as a script's `pose` sets it, the first step is
+// given up in every build: the head comes back and the creature keeps its
+// side.  Rest and sleep are such poses, and a creature that has lain down
+// is not turned round to what it was looking at.
+void test_after_the_first_step_under_a_single_pose() {
+    {
+        Scene scene;
+        scene.aim_at(scene.thing, -200);
+        scene.pose(kStand);
+        check(scene.play(1) == "24", "the head turns to the camera");
+        scene.pose(kRest);
+        check(scene.play(3) == "21 20 20", "rest: the head comes back");
+        check(scene.stays('2', 200), "and the creature rests as it faced");
+    }
+    {
+        Scene scene;
+        scene.world.planes[&scene.thing] = -1;
+        scene.aim_at(scene.thing, -200);
+        scene.pose(kStand);
+        check(scene.play(1) == "25", "the head turns away");
+        scene.pose(kWalk[1]);
+        check(scene.play(3) == "21 21 21", "a keeping pose: the head comes back");
+    }
+    {
+        Scene scene;
         scene.pose(kFaceWest);
         check(scene.play(1) == "24", "pose 60 starts a turn to the west");
         scene.pose(kRest);
-        check(scene.play(3) == (fixed ? "14 31 30" : "21 20 20"),
-              "a turn to a named side goes on");
+        check(scene.play(3) == "21 20 20", "rest: the named side is given up");
+    }
+    {
+        // A sequence that has played to its end is no sequence in play.
+        Scene scene;
+        set_sequence(scene.creature, "1314");
+        scene.skeleton().animation_cursor = 4;
+        scene.aim_at(scene.thing, -200);
+        scene.pose(kStand);
+        check(scene.play(1) == "24", "the head turns to the camera");
+        scene.pose(kRest);
+        check(scene.play(2) == "21 20", "after a finished sequence: given up");
     }
 }
 
@@ -235,15 +289,16 @@ void test_poses_that_name_the_front_view(bool fixed) {
         check(turning.play(1) == "31", "a turn out of it");
         turning.pose(kStand);
         turning.aim_at(turning.thing, 200);
-        check(turning.play(1) == "34", "a turn to the east begins");
+        check(turning.play(2) == "34 14", "a turn to the east begins");
         turning.pose(kRest);
-        check(turning.play(2) == (fixed ? "14 21" : "31 30"),
+        check(turning.play(2) == (fixed ? "21 20" : "11 10"),
               "and goes on under a keeping pose");
     }
 }
 
 void run(bool fixed) {
-    test_after_the_first_step(fixed);
+    test_after_the_first_step_in_a_sequence(fixed);
+    test_after_the_first_step_under_a_single_pose();
     test_after_the_second_step(fixed);
     test_no_turn_in_progress();
     test_walk_start(fixed);

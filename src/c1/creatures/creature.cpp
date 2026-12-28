@@ -2312,13 +2312,25 @@ void Creature::advance_pose_animation(
     // one picture whatever its pose and the standing foot does not move,
     // until a pose names a side again.
     //
-    // With the row on, a turn in progress goes on to its side under a pose
-    // that keeps the facing.  A creature in the front or back view with no
-    // turn to go on with, as one loaded from a world saved in that state,
-    // turns to the side its link is on, east without one; the load makes
-    // the frozen view its target pose, which keeps the facing too.  A
-    // creature one of whose own poses asks for the front or back view is
-    // left in that view and its target obeyed: there the view may be meant.
+    // With the row on, a turn goes on to its side under a pose that keeps
+    // the facing in two cases.  Once the body is in the front or back view
+    // it always does.  After the first step alone it does while the
+    // creature plays a sequence of poses, a gait or an `anim`: the pose
+    // that began the turn belongs to that sequence, and the poses after it
+    // keep the facing it asked for.  Under a single pose, as the rest and
+    // sleep scripts set, the turn is given up after its first step, as in
+    // native, and the head comes back.  Finishing it there cures nothing
+    // that shows, and a finished turn changes what the creature sees
+    // (CanPerceiveObject @00409750 looks to one side only): a creature
+    // that had just begun to rest was drawn away by what came into sight
+    // (docs/creature-turns.md, section 6).
+    //
+    // A creature in the front or back view with no turn to go on with, as
+    // one loaded from a world saved in that state, turns to the side its
+    // link is on, east without one; the load makes the frozen view its
+    // target pose, which keeps the facing too.  A creature one of whose own
+    // poses asks for the front or back view is left in that view and its
+    // target obeyed: there the view may be meant.
     bool continues_turn = false;
     if (LC_FIX(132)) {
         const bool to_front_or_back = pose_head == '0' || pose_head == '1';
@@ -2331,7 +2343,8 @@ void Creature::advance_pose_animation(
                 pose_head = has_motion_link && link_x < own_x ? '3' : '2';
             }
         }
-        if (pose_head == 'X' && pose_turn_side_ != '\0') {
+        if (pose_head == 'X' && pose_turn_side_ != '\0' &&
+            (!faces_side || !skeleton_.is_animation_sequence_complete())) {
             pose_head = pose_turn_side_;
             continues_turn = true;
         }
