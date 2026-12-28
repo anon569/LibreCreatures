@@ -48,7 +48,9 @@
 // only writes the mode: its set of unbounded objects is not under test.
 // A quarter of the pose steps run with the creature aboard a vehicle, its
 // movement bounds as they are: a cabin narrower than the creature, a wall
-// next to it, or room to spare.
+// next to it, or room to spare.  Half of them run with a sequence of poses
+// in play, as a gait or a script's `anim` leaves one: the original's step
+// does not read it, row 132 does.
 //
 // Not compared: the step sound itself.
 
@@ -341,7 +343,7 @@ int main(int argc, char** argv) {
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
     long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0,
-         own_place_aboard = 0, kept_view = 0, pose_6_read = 0;
+         own_place_aboard = 0, kept_view = 0, head_turned = 0, head_turned_in_sequence = 0, pose_6_read = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
@@ -606,6 +608,14 @@ int main(int argc, char** argv) {
                     lc.set_bounds_mode(3, hosts);
                     native[kBoundsMode] = 3;
                 }
+                // Half of the pose steps find a sequence of poses in play.
+                // Neither side's step moves its cursor; the sequence is
+                // taken away again after the step.
+                const bool in_sequence = (dy & 1) == 0;
+                if (in_sequence) {
+                    std::memcpy(lc.animation_sequence.data(), "13141516R", 10);
+                    std::memcpy(native + kSequence, "13141516R", 10);
+                }
                 // What row 131 is about: a pose that faces the link or away
                 // from it while the link is in the creature's own hand or
                 // at its place: less than 16 pixels from its standing foot
@@ -630,8 +640,21 @@ int main(int argc, char** argv) {
                      ((selector == '?' || selector == '!') && link_kind == 0))) {
                     ++kept_view;
                 }
+                // And the first step of a turn, as far as the poses show
+                // it: facing a side with the head to the camera or away,
+                // under a target pose that keeps the facing.
+                if ((facing_now == '2' || facing_now == '3') &&
+                    (lc.current_pose.characters[1] == '4' || lc.current_pose.characters[1] == '5') &&
+                    (selector == 'X' || ((selector == '?' || selector == '!') && link_kind == 0))) {
+                    ++head_turned;
+                    if (in_sequence) ++head_turned_in_sequence;
+                }
                 creature->advance_pose_animation(hosts, hosts);
                 call0(kAdvancePose, native);
+                if (in_sequence) {
+                    lc.animation_sequence.fill('\0');
+                    std::memset(native + kSequence, 0, 10);
+                }
                 if (aboard) {
                     lc.set_bounds_mode(mode_before, hosts);
                     native[kBoundsMode] = mode_before;
@@ -828,8 +851,10 @@ int main(int argc, char** argv) {
     std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since, "
                 "%ld poses facing a link at the creature's own place (%ld of them aboard a vehicle), "
                 "%ld keeping a front or back view that no pose of the creature names, "
-                "%ld readings of the shipped pose 6\n",
-                operations, steps, wall_hits, let_out, taken, own_place, own_place_aboard, kept_view, pose_6_read);
+                "%ld keeping a side with the head to the camera or away (%ld of them with a sequence of poses "
+                "in play), %ld readings of the shipped pose 6\n",
+                operations, steps, wall_hits, let_out, taken, own_place, own_place_aboard, kept_view, head_turned,
+                head_turned_in_sequence, pose_6_read);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;

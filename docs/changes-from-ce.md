@@ -107,8 +107,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   most poses keep the facing: CE's creature then turns its head back and
   walks a cycle the wrong way, or stays in the front or back view, where
   its limbs do not move and its foot does not step, until a pose names a
-  side again; at rest or asleep that can take minutes.  The turn now goes
-  on under such a pose.  A creature loaded in the front or back view
+  side again; at rest or asleep that can take minutes.  Under a pose that
+  keeps the facing the turn now goes on once the body is in the front or
+  back view, and after its first step while the creature plays a sequence
+  of poses (a gait or an `anim`).  Under a single pose the first step is
+  still given up, as in CE: the head comes back, and the creature goes on
+  seeing the side it saw.  A creature loaded in the front or back view
   turns to the side of its target, east without one, unless one of its
   own poses asks for that view.  (row 132)
 - The pose for reaching a thing 18 to 35 pixels ahead and 36 to 53 pixels

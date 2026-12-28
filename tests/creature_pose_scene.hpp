@@ -130,6 +130,17 @@ inline void set_gait(Creature& creature, std::string_view sequence) {
     }
 }
 
+// Puts `sequence` in play at its first entry, as Creature::select_walk_gait
+// and a script's `anim` do.
+inline void set_sequence(Creature& creature, std::string_view sequence) {
+    Skeleton& skeleton = creature.skeleton();
+    skeleton.animation_sequence.fill('\0');
+    for (std::size_t i = 0; i < sequence.size(); ++i) {
+        skeleton.animation_sequence[i] = sequence[i];
+    }
+    skeleton.animation_cursor = 0;
+}
+
 // `ticks` whole creature ticks (Creature::update: the pose step, then the
 // sequence); the views they leave.
 inline std::string updates(Creature& creature, World& world, int ticks) {
