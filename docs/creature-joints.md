@@ -41,7 +41,7 @@ The mouth cannot be seen, but it is the place where other creatures look and
 reach (`Skeleton::get_part_center`).
 
 The shipped norns and grendels have 558 sprite files, so 5,580 pictures that
-need a line of a table. 3,287 of these lines are corrected.
+need a line of a table. 3,286 of these lines are corrected.
 
 ## 2. How the faults were found
 
@@ -174,7 +174,7 @@ table of the stage its pictures are from.
 
 ### The rest
 
-Of the corrected lines 1,942 move by one pixel and 741 by two. About half of
+Of the corrected lines 1,941 move by one pixel and 741 by two. About half of
 these belong to the causes above. The others are single joints, most of them
 knees, ankles and elbows in the views to the sides: brother and sister, both
 directions, the near and the far limb show the same drawing, and each table had
