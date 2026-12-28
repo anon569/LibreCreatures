@@ -247,11 +247,17 @@ SDL_Texture* SdlWorldView::texture_for(C1WindowsDocument& document,
     cached.last_used = frame_number_;
     if (tier == display::ImageTier::spr) {
         const std::uint8_t* pixels = document.indexed_image_pixels(image);
-        const int width = image.width();
-        const int height = image.height();
-        if (pixels == nullptr || width <= 0 || height <= 0) {
+        if (pixels == nullptr || image.width() <= 0 || image.height() <= 0) {
             return nullptr;
         }
+        // The picture and an edge beside it are one texture, so that they are
+        // scaled in one piece.
+        if (image.edge() != nullptr) {
+            image.copy_with_edge(pixels, scratch_indexed_);
+            pixels = scratch_indexed_.data();
+        }
+        const int width = image.drawn_width();
+        const int height = image.drawn_height();
         const auto& palette = document.frame_palette();
         scratch_rgba_.resize(static_cast<std::size_t>(width) * height * 4u);
         std::uint8_t* out = scratch_rgba_.data();
@@ -446,7 +452,14 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
                                             std::floor(tier_magnification)
                                     ? SDL_SCALEMODE_NEAREST
                                     : SDL_SCALEMODE_LINEAR);
-        const int x = wrapped_screen_x(item.world_x, width, viewport);
+        // An edge beside the picture is drawn with its 1x pixels; S32 art is a
+        // drawing of its own and fills the picture's place alone.
+        const bool with_edge = tier == display::ImageTier::spr;
+        const int drawn_left = with_edge ? image.drawn_left() : 0;
+        const int drawn_width = with_edge ? image.drawn_width() : width;
+        const int drawn_height = with_edge ? image.drawn_height() : height;
+        const int x = wrapped_screen_x(item.world_x + drawn_left, drawn_width,
+                                       viewport);
         const int y = item.world_y - viewport.min_y;
         // Edges on whole screen pixels, so neighbouring background tiles
         // meet exactly at any zoom.
@@ -454,8 +467,8 @@ void SdlWorldView::draw_scene(C1WindowsDocument& document,
         const float top = std::round(static_cast<float>(y) * scale);
         const SDL_FRect destination{
             left, top,
-            std::round(static_cast<float>(x + width) * scale) - left,
-            std::round(static_cast<float>(y + height) * scale) - top};
+            std::round(static_cast<float>(x + drawn_width) * scale) - left,
+            std::round(static_cast<float>(y + drawn_height) * scale) - top};
         SDL_RenderTexture(renderer_, texture, nullptr, &destination);
         // Text the game wrote over S32 art (a blackboard's words) goes on
         // top; the 1x pixels already carry it.

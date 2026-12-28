@@ -264,8 +264,8 @@ Picture picture_of(const std::string& sprite, std::size_t number) {
     picture.pixels =
         sprite.substr(first, static_cast<std::size_t>(picture.width) *
                                  static_cast<std::size_t>(picture.height));
-    clear_cutting_marks(reinterpret_cast<std::uint8_t*>(picture.pixels.data()),
-                        picture.width, picture.height);
+    clear_stray_marks(reinterpret_cast<std::uint8_t*>(picture.pixels.data()),
+                      picture.width, picture.height);
     return picture;
 }
 
