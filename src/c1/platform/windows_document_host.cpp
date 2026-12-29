@@ -1559,7 +1559,9 @@ const creatures1::creatures::Creature* C1WindowsDocument::creature_for_object( c
             return creature;
         }
     }
-    return nullptr;
+    return world_runtime_ == nullptr
+               ? nullptr
+               : world_runtime_->creature_under_construction(object);
 }
 
 creatures1::creatures::Creature* C1WindowsDocument::mutable_creature_for_object( creatures1::objects::Object& object) {
@@ -1570,7 +1572,9 @@ creatures1::creatures::Creature* C1WindowsDocument::mutable_creature_for_object(
             return creature;
         }
     }
-    return nullptr;
+    return world_runtime_ == nullptr
+               ? nullptr
+               : world_runtime_->creature_under_construction(object);
 }
 
 void C1WindowsDocument::append_funeral_state_word(std::uint32_t value) {
@@ -1661,6 +1665,11 @@ creatures1::objects::Object& C1WindowsDocument::object_for_creature( creatures1:
                 // Creature:Object inheritance relationship.
                 return candidate->skeleton();
             }
+        }
+        // A creature that dies in its constructor is not in the registry
+        // yet, but is an object of the world already.
+        if (world_runtime_->is_under_construction(creature)) {
+            return creature.skeleton();
         }
     }
     throw std::out_of_range(

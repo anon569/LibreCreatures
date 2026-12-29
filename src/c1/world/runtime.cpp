@@ -123,7 +123,57 @@ creatures1::creatures::Creature& WorldRuntime::adopt_creature(
         owned_creatures_.pop_back();
         throw;
     }
+    creatures_under_construction_.erase(
+        std::remove_if(creatures_under_construction_.begin(),
+                       creatures_under_construction_.end(),
+                       [raw](const CreatureConstruction& entry) {
+                           return entry.creature == raw;
+                       }),
+        creatures_under_construction_.end());
     return *raw;
+}
+
+void WorldRuntime::begin_creature_construction(
+    creatures1::creatures::Creature& creature) {
+    objects::Object* const object = &creature.skeleton();
+    creatures_under_construction_.push_back({&creature, object});
+    add_object(object);
+}
+
+void WorldRuntime::end_creature_construction(
+    const creatures1::creatures::Creature* creature) {
+    // The creature may be gone already: only its address is used.
+    const auto entry = std::find_if(
+        creatures_under_construction_.begin(),
+        creatures_under_construction_.end(),
+        [creature](const CreatureConstruction& candidate) {
+            return candidate.creature == creature;
+        });
+    if (entry == creatures_under_construction_.end()) {
+        return;
+    }
+    objects::Object* const object = entry->object;
+    creatures_under_construction_.erase(entry);
+    erase_object_entry(*object);
+}
+
+bool WorldRuntime::is_under_construction(
+    const creatures1::creatures::Creature& creature) const {
+    return std::any_of(creatures_under_construction_.begin(),
+                       creatures_under_construction_.end(),
+                       [&creature](const CreatureConstruction& entry) {
+                           return entry.creature == &creature;
+                       });
+}
+
+creatures1::creatures::Creature* WorldRuntime::creature_under_construction(
+    const objects::Object& object) const {
+    for (const CreatureConstruction& entry : creatures_under_construction_) {
+        if (entry.object == &object) {
+            return entry.creature;
+        }
+    }
+    return nullptr;
 }
 
 objects::Scenery& WorldRuntime::adopt_scenery_object(
