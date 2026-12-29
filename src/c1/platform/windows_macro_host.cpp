@@ -1851,6 +1851,13 @@ int WindowsObjectScriptDispatchHost::execute_script_for_classifier(
 
 // --- WindowsCreatureConstructionHost ---------------------------------------
 
+WindowsCreatureConstructionHost::~WindowsCreatureConstructionHost() {
+    creatures1::world::WorldRuntime* const runtime = document_.world_runtime();
+    if (runtime != nullptr && creature_ != nullptr) {
+        runtime->end_creature_construction(creature_);
+    }
+}
+
 creatures1::creatures::Creature::InitializationHost&
 WindowsCreatureConstructionHost::initialization_host() {
     return document_;
@@ -1900,6 +1907,15 @@ WindowsCreatureConstructionHost::text_api() const {
 creatures1::creatures::CreatureEnvironmentHost&
 WindowsCreatureConstructionHost::environment() {
     return environment_;
+}
+
+void WindowsCreatureConstructionHost::append_to_object_registry(
+    creatures1::creatures::Creature& creature) {
+    creatures1::world::WorldRuntime* const runtime = document_.world_runtime();
+    if (runtime != nullptr) {
+        runtime->begin_creature_construction(creature);
+        creature_ = &creature;
+    }
 }
 
 void WindowsCreatureConstructionHost::append_to_creature_registry(

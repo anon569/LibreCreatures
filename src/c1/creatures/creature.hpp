@@ -1391,6 +1391,9 @@ public:
     virtual const MultibyteTextApi& text_api() const = 0;
     virtual CreatureEnvironmentHost& environment() = 0;
 
+    // Object::Object @00425750 lists every object as it is constructed, so
+    // the world knows the creature as an object before its genome is loaded.
+    virtual void append_to_object_registry(Creature& creature) = 0;
     virtual void append_to_creature_registry(Creature& creature) = 0;
     virtual void rebuild_creature_selection_menu() = 0;
 };
