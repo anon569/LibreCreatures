@@ -811,6 +811,8 @@ public:
         : document_(document),
           render_plane_(document),
           environment_(document) {}
+    // Takes a creature whose constructor failed out of the world again.
+    ~WindowsCreatureConstructionHost() override;
 
     // CreatureConstructionHost.
     creatures1::creatures::Creature::InitializationHost& initialization_host()
@@ -826,6 +828,8 @@ public:
     creatures1::objects::ObjectSoundPlaybackHost& sound_playback() override;
     const creatures1::creatures::MultibyteTextApi& text_api() const override;
     creatures1::creatures::CreatureEnvironmentHost& environment() override;
+    void append_to_object_registry(
+        creatures1::creatures::Creature& creature) override;
     void append_to_creature_registry(
         creatures1::creatures::Creature& creature) override;
     void rebuild_creature_selection_menu() override;
@@ -848,6 +852,8 @@ private:
     mutable std::optional<creatures1::creatures::SkeletonSpriteBuildServices>
         skeleton_services_;
     std::optional<creatures1::platform::MfcBiochemistryLocusHost> locus_host_;
+    // Compared with the world's record only; the world owns the creature.
+    const creatures1::creatures::Creature* creature_ = nullptr;
 };
 
 // GeneratedCreatureCommandHost for Testing > Create a male/female norn.

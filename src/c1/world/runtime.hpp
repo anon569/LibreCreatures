@@ -63,6 +63,21 @@ public:
         std::unique_ptr<objects::Object> object);
     creatures1::creatures::Creature& adopt_creature(
         std::unique_ptr<creatures1::creatures::Creature> creature);
+
+    // A creature is an object of the world from the start of its constructor
+    // and a member of the creature registry only at its end.  In between it
+    // may die and run its death script, so the object is listed and the
+    // creature can be found by it, without an owner yet.  adopt_creature ends
+    // this state; end_creature_construction does so for a constructor that
+    // failed, and does nothing for an adopted creature.
+    void begin_creature_construction(
+        creatures1::creatures::Creature& creature);
+    void end_creature_construction(
+        const creatures1::creatures::Creature* creature);
+    creatures1::creatures::Creature* creature_under_construction(
+        const objects::Object& object) const;
+    bool is_under_construction(
+        const creatures1::creatures::Creature& creature) const;
     objects::Scenery& adopt_scenery_object(
         std::unique_ptr<objects::Scenery> object);
     std::size_t scenery_count() const { return scenery_.size(); }
@@ -126,6 +141,11 @@ public:
     void forget_retired_galleries(display::SpriteFileId sprite_file_id) override;
 
 private:
+    struct CreatureConstruction {
+        creatures1::creatures::Creature* creature;
+        objects::Object* object;
+    };
+
     void destroy_owned_creature(
         creatures1::creatures::Creature& creature,
         bool remove_world_object_slot = true);
@@ -150,6 +170,9 @@ private:
     std::vector<std::unique_ptr<objects::Object>> owned_objects_;
     std::vector<std::unique_ptr<creatures1::creatures::Creature>>
         owned_creatures_;
+    // Creatures whose constructor is running: a death script may create
+    // another, so there can be more than one.
+    std::vector<CreatureConstruction> creatures_under_construction_;
     std::vector<objects::Scenery*> scenery_;
     std::vector<std::unique_ptr<objects::Scenery>> owned_scenery_;
     // SFCDoc serializes the initialized world-object set, not every object

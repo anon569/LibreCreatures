@@ -368,6 +368,12 @@ Creature::Creature(GenomeFilenameId genome_source_filename,
                    CreatureConstructionSex construction_sex,
                    CreatureConstructionHost& host)
     : Creature() {
+    // The native base constructor, Object::Object @00425750, has already
+    // listed the object.  The first life stage update below can kill the
+    // creature, and its death script runs at once, on an object the world
+    // has to know.
+    host.append_to_object_registry(*this);
+
     // Skeleton's native constructor has already established Object and pose
     // state.  The game constructor then replaces only the genome identity
     // before the common runtime reset and genome load.
