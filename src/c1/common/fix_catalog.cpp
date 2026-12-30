@@ -105,6 +105,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {112, "a script goes on after scrx", "Kit protocol and sound", FixTier::locked},
     {113, "kit command waits for the player's answer", "Kit protocol and sound", FixTier::locked},
     {131, "a creature does not keep turning round at a thing at its own place", "Creatures", FixTier::default_on},
+    {132, "a creature finishes the turn it has begun", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

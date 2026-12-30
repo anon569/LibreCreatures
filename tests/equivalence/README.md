@@ -544,7 +544,9 @@ Creature, Body and Limb blocks with the same state. These are random:
   byte image index is in range);
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
-- the current and target poses and the 100-entry pose table;
+- the current and target poses and the 100-entry pose table (in half of
+  the cases its poses name no facing but east and west, as the shipped
+  creatures' do);
 - the motion link (none, an object, an object the creature carries, or
   another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
@@ -578,6 +580,11 @@ aboard a vehicle (bounds mode 3), its movement bounds as they are: a cabin
 narrower than the creature, a wall next to it, or room to spare. The
 original's step does not read the mode; row 131 places a rider by the
 middle of its outline. The mode is put back after the step.
+
+Half of the pose steps find a sequence of poses in play, as a gait or a
+script's `anim` leaves one, and it is taken away again after the step. The
+original's step does not read it; row 132 goes on with a turn after its
+first step only in a sequence.
 
 First run (2026-10-18): 200,000 cases, 3,200,000 operations, 235,065 steps,
 1,402,030 operations after a wall correction.
