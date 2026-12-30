@@ -1815,6 +1815,13 @@ game outside the hook (the full list is in the comment above
   object variables, timer, bounds). `C1_HEADLESS_OBJDUMP=<from>:<to>` lists
   the hashed fields per object on those ticks; speech bubble bounds stay out
   of the hash unless `C1_HEADLESS_OBJ_BUBBLES` is set.
+- `C1_HEADLESS_POSELOG=<1|2>`: with the event file, a `POSE` line per
+  creature when its target pose, sequence, action or involuntary action
+  changes (1) or every tick (2): the current and target poses, the
+  sequence and its cursor, the two actions, the facing, the down foot and
+  its position, whether the creature is aboard a vehicle, the edges of its
+  outline, life stage, sleep, eyes, face, the drives, the gait inputs and
+  the motion link.
 - `C1_HEADLESS_SCRIPT=<file>`: lines `<tick>[+<period>] <caos>`, each run
   before that tick as the CAOS console runs a line (a Duplicate Script
   question is answered Yes), with its output in the event file. In place of
