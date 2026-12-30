@@ -230,7 +230,8 @@ Checked in the lab:
 The world view is drawn with SDL3 (`third_party/SDL3`, `SDL3.dll` beside the
 exe) inside the MFC view window: SDL wraps the view's existing window and
 only draws. MFC keeps the message loop, the mouse, menus, dialogs and the
-kit protocol.
+kit protocol: a window procedure in front of SDL's gives SDL the messages it
+needs to draw (shown, size, display, paint) and all others straight to MFC.
 
 `WorldRenderer::collect_scene` walks the world exactly as the 8-bit
 renderer always has (background tiles, sprites in plane order, the overlay)

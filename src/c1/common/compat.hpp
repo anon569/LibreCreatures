@@ -256,6 +256,9 @@
 #ifndef LC_FIX_111
 #define LC_FIX_111 LC_FIX_DEFAULT  // hand lets go of what a script takes
 #endif
+#ifndef LC_FIX_115
+#define LC_FIX_115 LC_FIX_DEFAULT  // a file dropped on the window is not opened
+#endif
 #ifndef LC_FIX_96
 #define LC_FIX_96 LC_FIX_DEFAULT  // typing survives a push of the learning computer
 #endif
