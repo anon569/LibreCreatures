@@ -140,6 +140,9 @@
 #ifndef LC_FIX_131
 #define LC_FIX_131 LC_FIX_DEFAULT  // a creature does not keep turning round at a thing at its own place
 #endif
+#ifndef LC_FIX_132
+#define LC_FIX_132 LC_FIX_DEFAULT  // a creature finishes the turn it has begun
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
