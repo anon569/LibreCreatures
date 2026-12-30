@@ -241,6 +241,12 @@ install(FILES ${KITS_ROOT}/biochem/resources/images/bitmap/BiochemKit.bmp
 # "Ecology Kit.exe", new in LibreCreatures (no 1996 original): OLE server
 # Ecology.OLE, Tools slot 10.
 add_c1_kit(EcologyKit "Ecology Kit" ${KITS_ROOT}/ecology)
+# "Lab Kit.exe", the test harness's kit (src/kits/README.md): OLE server
+# LabKit.OLE, Tools slot 11.  Not for players, so only on request.
+option(LC_LAB_KIT "Build the test harness's Lab Kit" OFF)
+if(LC_LAB_KIT)
+    add_c1_kit(LabKit "Lab Kit" ${KITS_ROOT}/labkit)
+endif()
 
 install(TARGETS c1kitlib RUNTIME DESTINATION .)
 
