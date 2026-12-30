@@ -343,7 +343,7 @@ int main(int argc, char** argv) {
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
     long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0,
-         own_place_aboard = 0, kept_view = 0, head_turned = 0, head_turned_in_sequence = 0;
+         own_place_aboard = 0, kept_view = 0, head_turned = 0, head_turned_in_sequence = 0, pose_6_read = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
@@ -515,6 +515,13 @@ int main(int argc, char** argv) {
             std::memcpy(lc.pose_string_table[p].characters.data(), pose, 15);
             std::memcpy(native + kPoseTable + 16 * p, pose, 16);
         }
+        // In a quarter of the cases pose 6 is the shipped creatures', which
+        // lost a character (row 133).
+        const bool shipped_pose_6 = random.chance(4);
+        if (shipped_pose_6) {
+            std::memcpy(lc.pose_string_table[6].characters.data(), "?12112110123XXX", 15);
+            std::memcpy(native + kPoseTable + 16 * 6, "?12112110123XXX", 16);
+        }
         lc.animation_sequence.fill('\0');
         lc.animation_cursor = 0;
         field<std::uint8_t*>(native, kCursor) = native + kSequence;
@@ -535,7 +542,13 @@ int main(int argc, char** argv) {
                 field<void*>(native_link.data(), 0x1c) = native;
             }
         }
-        const int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
+        int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
+        // Half of the creatures with the shipped pose 6 start with the link
+        // where that pose reaches: 18 to 35 away, 36 to 53 up.
+        if (shipped_pose_6 && random.chance(2)) {
+            motion_x = foot_x + (random.chance(2) ? 1 : -1) * random.range(18, 35);
+            motion_y = foot_y - random.range(36, 53);
+        }
         lc.motion_target_x = motion_x;
         lc.motion_target_y = motion_y;
         // A creature's aim point is its head; its standing foot is near.
@@ -565,6 +578,16 @@ int main(int argc, char** argv) {
             random_pose(random, pose, which == 5);
             const std::uint32_t table_index = random.below(100);
             const bool force = random.chance(2);
+            // What row 133 is about: the shipped pose 6 read as a target,
+            // by its index or as the pose that reaches the link.
+            if (shipped_pose_6 &&
+                (which == 7 ? table_index == 6
+                            : (which == 8 || which == 13) && lc.motion_link != nullptr && link_kind != 3 &&
+                                  lc.motion_target_y <= lc.down_foot_y &&
+                                  std::abs(lc.motion_target_x - lc.down_foot_x) / 18 == 1 &&
+                                  (lc.down_foot_y - lc.motion_target_y) / 18 == 2)) {
+                ++pose_6_read;
+            }
             switch (which) {
             case 0: lc.recompute_body_part_layout(); call0(kRecompute, native); break;
             case 1: lc.update_anchor_and_bounds(hosts); call0(kAnchor, native); break;
@@ -829,9 +852,9 @@ int main(int argc, char** argv) {
                 "%ld poses facing a link at the creature's own place (%ld of them aboard a vehicle), "
                 "%ld keeping a front or back view that no pose of the creature names, "
                 "%ld keeping a side with the head to the camera or away (%ld of them with a sequence of poses "
-                "in play)\n",
+                "in play), %ld readings of the shipped pose 6\n",
                 operations, steps, wall_hits, let_out, taken, own_place, own_place_aboard, kept_view, head_turned,
-                head_turned_in_sequence);
+                head_turned_in_sequence, pose_6_read);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;
