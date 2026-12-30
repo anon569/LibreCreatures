@@ -44,6 +44,9 @@ rendering; the creature layer supplies the biological meaning of those bounds.
 Motion links can report parent, child, shared-parent, and opposite-sex
 relationships to perception and reproduction logic.
 
+[The shipped creatures' joints and pictures](creature-joints.md) tells how the
+twelve body parts are put together from sprites and joint tables.
+
 This separation is useful. A creature can remain the same animal while its
 world object changes position, selected image, or render plane. Conversely, a
 world object can receive a script event without being a creature at all.

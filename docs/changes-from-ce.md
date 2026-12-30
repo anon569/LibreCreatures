@@ -116,6 +116,53 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   stock world only the hootch on top of the pianola is out of reach for
   babies and children.  Options > LibreFixes can make the margin none
   (strict) or 36 pixels (generous) instead.  (row 93)
+- The shipped norns and grendels are joined where their pictures need it.
+  In three of five pictures the game's joint tables (`Body Data/*.att`) do
+  not fit, mostly by 1 or 2 pixels, in places by more than 20.  The male
+  Banana Norn's head no longer sinks into its chest from youth on, the
+  Purple Mountain Norns' trunks no longer stand too high on the legs seen
+  from behind, where the grown male even fell apart, and 20 heads no longer
+  hang by the mouth when they look up.  The walk changes with it: those that
+  limped, such as the child Horse Norns and the grown Pixie female, now take
+  two equal steps, and the children and the grown norns of all breeds get
+  about equally far with each.
+  The tables are corrected in memory when a body is built, at birth and at
+  each new life stage; the files are not changed, and other breeds and
+  edited tables or pictures are left as they are.  See
+  [creature-joints.md](creature-joints.md).  (row 116)
+- Three creatures show the picture that belongs to the view.  To the left
+  the senile male Banana Norn looked up when it should look down, and down when
+  it should look up; seen from behind the baby's left arm stuck out beside
+  its shoulder, and the male grendel's right hand was turned back to front.
+  (row 117)
+- A creature's head stays in place when it blinks, sleeps or changes its
+  face.  In 45 of the 52 shipped heads some of those pictures are cut
+  differently from the others they share their joints with: the senile female
+  Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
+- The child male Pixie Norn no longer has purple lines beside its hand and
+  under its heel.  They were remains of the frame the pictures were cut out
+  with; ten pictures of three norns had such marks.  Twenty pictures of heads
+  and limbs had other stray pixels, such as pink ones at the arms of the Purple
+  Mountain Norns.  The grown male Horse Norn no longer has white dots at the
+  edge of the hair, nor the senile one magenta ones, nor the females one each
+  seen from the front and four from behind: 72 pictures of their heads kept
+  some of the sheet they were drawn on there.  (row 120)
+- A face that is wider than the head is drawn whole.  CE cut the ears of a
+  sad Ron Norn off at the side, because it draws anew only the area of the
+  norn's usual pictures.  The SDL view draws whole frames and never showed
+  this; the GDI renderer did.  (row 121)
+- Sixty-seven pictures of norns that are cut off are drawn whole.  They lack
+  the last column or row of the drawing, so in some views the heads, bodies and
+  limbs of the Ron and the Forest Norns and a body and a foot of the Purple
+  Mountain Norns ended in a straight line.  The missing pixels come from the
+  same picture where it is whole: the view to the other side, the head with the
+  eyes open or shut, or the limb of the norn at another age.  They are only
+  drawn: the pictures' sizes, the creature's file and the saved world stay
+  CE's.  (row 122)
+- The open eyes of the Santa Norn in breed slot 3 have no holes any more.  Two
+  of the greens of the iris are missing from the pictures of its head, so the
+  background showed through.  They come from the pictures that the head was made
+  from, the grown male Horse Norn's.  (row 123)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)

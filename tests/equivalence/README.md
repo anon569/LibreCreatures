@@ -594,6 +594,16 @@ cases, 320,000 operations, 22,459 steps.
   only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
   in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
+Run of 2026-12-25 (rows 109, 117, 118 and 121 added): 20,000 cases, 320,000
+operations, 24,961 steps.
+- LC native: 0 differing cases.
+- LC as shipped: 10,458 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109, 117, 118 and 121 fixed. A build with only row
+  121 fixed differs in 1,573 cases, all in the previous bounds or the dirty
+  rectangles. Rows 117 and 118 are in the code under test but do not act
+  here: they know the shipped pictures by their sizes, and the sizes are
+  random.
+
 ## Message maps: what each window handles
 
     tests/equivalence/message_maps.py <CE 10.3 Creatures.exe> [<repository root>]
@@ -1673,6 +1683,22 @@ control sets.
 - LC native: 0 differing cases.
 - LC as shipped: 492 differing cases, the same cases as the build with
   only row 83 fixed. (The 8 refused cases stop before row 83 shows.)
+
+Run of 2026-12-28 (rows 88, 116 to 118, 120, 122 and 123 added): 14 genomes, 500
+cases, 2,095 loads (9 refused by both sides), 25,032 body parts, 301 MB of
+sprite file.
+- LC native: 0 differing cases.
+- LC as shipped: 491 differing cases, the same cases as the build with only
+  rows 83, 88, 116 to 118, 120, 122 and 123 fixed. (The 9 refused cases stop
+  before row 83 shows.) A build with only rows 116 to 118 and 120 fixed
+  differs in the same 491 cases.
+- A build with only row 122 fixed: 0 differing cases. What the row puts back
+  is drawn beside the pictures and is not in the sprite file.
+- None of the 14 genomes is a Santa Norn's. With `dad1.gen`, `mum1.gen` and
+  copies of the two with breed slot 3 in their appearance genes, a build with
+  only row 123 fixed differs in 131 of 500 cases. These are the males with the
+  head `A003.spr`; their sprite files have the same size and differ from the
+  head's first picture on.
 
 ## Breeding: `CGenome::RecombineGenomeStreams` @00418a20 (CE 10.3)
 

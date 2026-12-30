@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -99,7 +100,8 @@ public:
     // this class remains the owner of SPR record order and byte layout.
     // The images listed in background_repair_frames have their opaque black
     // background cleared (clear_opaque_black_background) before the palette
-    // remap.
+    // remap.  repair_picture, if given, is called with the number and the pixels
+    // of every image before the remap and may change them.
     bool append_gallery_frames(
         Gallery& gallery,
         const PaletteRemapTable& palette,
@@ -107,7 +109,9 @@ public:
         SpriteFileCache& sprite_files,
         const SpriteFileSearchPaths& paths,
         BinaryResourceFileSystem& files,
-        const std::vector<std::uint32_t>* background_repair_frames = nullptr);
+        const std::vector<std::uint32_t>* background_repair_frames = nullptr,
+        const std::function<void(std::uint32_t number, std::uint8_t* pixels,
+                                 int width, int height)>& repair_picture = {});
 
     bool finish();
 
