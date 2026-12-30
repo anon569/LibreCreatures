@@ -357,6 +357,22 @@ shows world time, not time on the wall.
 - Neorender only: main still steps on `WM_TIMER`, which cannot run much
   faster than 5x.
 
+### Keep display awake
+
+View > Keep display awake (off by default; setting `KeepDisplayAwake`,
+command 32963, all seven languages) keeps the display on, the screen saver
+off and the computer from going to sleep on its own while the game is open.
+It is for watching a world for a long time without touching the mouse. It
+does not depend on SDL.
+
+- On Windows it is `SetThreadExecutionState`, and the main frame turns down
+  `SC_SCREENSAVE`. The user's own power settings are not changed.
+- Wine does not implement that call. There the game sets
+  `SPI_SETSCREENSAVEACTIVE`, which Wine's Mac driver turns into a request to
+  keep the display on and its X11 driver into the X server's screen saver
+  setting. It is put back when the game closes. A Linux desktop that has its
+  own idle timer may not follow it.
+
 ### Smooth motion
 
 View > Smooth motion (on by default; setting `SmoothMotion`, command 32952,

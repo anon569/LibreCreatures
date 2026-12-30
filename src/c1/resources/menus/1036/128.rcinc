@@ -90,6 +90,7 @@ BEGIN
             MENUITEM "&5x", 32955
             MENUITEM "1&0x", 32956
         END
+        MENUITEM "&Garder l'écran allumé", 32963
         POPUP "Vue &développeur"
         BEGIN
             MENUITEM "Afficher les &pièces", 32957

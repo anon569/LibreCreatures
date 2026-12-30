@@ -90,6 +90,7 @@ BEGIN
             MENUITEM "5倍", 32955
             MENUITEM "10倍", 32956
         END
+        MENUITEM "画面をスリープさせない", 32963
         POPUP "開発者ビュー"
         BEGIN
             MENUITEM "部屋を表示", 32957
