@@ -545,7 +545,8 @@ Creature, Body and Limb blocks with the same state. These are random:
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
 - the current and target poses and the 100-entry pose table;
-- the motion link (none, an object, or an object the creature carries),
+- the motion link (none, an object, an object the creature carries, or
+  another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
   target);
 - a room table.
@@ -571,6 +572,12 @@ for the motion and then take it as the current pose. The guarded call then
 finds the pose reached and returns 1, or with row 93 -1 when the link is
 out of reach. Without this step the current pose almost never equals the
 target pose, and row 93's test does not run.
+
+A quarter of the pose steps (AdvancePoseAnimation) find the creature
+aboard a vehicle (bounds mode 3), its movement bounds as they are: a cabin
+narrower than the creature, a wall next to it, or room to spare. The
+original's step does not read the mode; row 131 places a rider by the
+middle of its outline. The mode is put back after the step.
 
 First run (2026-10-18): 200,000 cases, 3,200,000 operations, 235,065 steps,
 1,402,030 operations after a wall correction.
