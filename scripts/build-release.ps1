@@ -35,7 +35,7 @@ $configureArgs = @(
     "-S", ".",
     "-B", $BuildDirectory,
     "-G", "Visual Studio 17 2022",
-    "-A", $cmakeArch
+    "-A", $cmakeArch, "-DLC_LAB_KIT=ON"
 )
 if ($Arch -eq "x64") {
     $configureArgs += "-DLC_ALLOW_X64=ON"
