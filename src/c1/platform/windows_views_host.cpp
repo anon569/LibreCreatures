@@ -1293,21 +1293,45 @@ bool C1EyeViewWindow::create(
     const bool created = creatures1::ui::create_eye_view_window(*this, title);
     // neorender: drawn with SDL whenever the main view is, once the window
     // has its size (SDL's software renderer made for a 0x0 window never
-    // drew), and by the software renderer: at most 256x192, it needs no
-    // second GPU device, and under Wine a second Direct3D renderer beside
-    // the main view's failed an assertion in vkAllocateDescriptorSets.
+    // drew).
     if (created && GetSafeHwnd() != nullptr && uses_sdl()) {
-        sdl_ = creatures1::platform::SdlWorldView::create(GetSafeHwnd(),
-                                                          "software");
-        if (sdl_ == nullptr) {
-            sdl_unavailable_ = true;  // back to GDI at 1x
-            const creatures1::ui::EyeViewPosition position = window_position();
-            move_eye_view_window(position.x, position.y, 0x80, 0x60, true);
-        } else {
-            request_sdl_frame();
-        }
+        start_sdl();
     }
     return created;
+}
+
+void C1EyeViewWindow::start_sdl() {
+    // By the software renderer: a window this small needs no second GPU
+    // device, and under Wine a second Direct3D renderer beside the main
+    // view's failed an assertion in vkAllocateDescriptorSets.
+    sdl_ = creatures1::platform::SdlWorldView::create(GetSafeHwnd(),
+                                                      "software");
+    if (sdl_ == nullptr) {
+        sdl_unavailable_ = true;  // back to GDI at 1x
+        const creatures1::ui::EyeViewPosition position = window_position();
+        move_eye_view_window(position.x, position.y, 0x80, 0x60, true);
+    } else {
+        request_sdl_frame();
+    }
+}
+
+void C1EyeViewWindow::resize_to_zoom() {
+    if (GetSafeHwnd() == nullptr) {
+        return;
+    }
+    // SDL takes any popup for a borderless window and answers its
+    // WM_NCCALCSIZE accordingly: resized while SDL has it, this one would
+    // lose its caption.  So SDL lets go of it first.
+    const bool drawn_by_sdl = sdl_ != nullptr;
+    sdl_.reset();
+    const creatures1::ui::EyeViewPosition position = window_position();
+    const creatures1::ui::EyeViewRect size = default_eye_view_rect();
+    move_eye_view_window(position.x, position.y, size.right - size.left,
+                         size.bottom - size.top, true);
+    if (drawn_by_sdl) {
+        start_sdl();
+        OnSdlFrame(0, 0);  // now, or the empty window shows first
+    }
 }
 
 bool C1EyeViewWindow::create_native_eye_window(std::string_view title,
@@ -1423,6 +1447,8 @@ C1EyeViewWindow::eye_view_position_limits() const {
 
 void C1EyeViewWindow::move_eye_view_window(int x, int y, int width, int height,
                                            bool repaint) {
+    const int grown_by_x = (std::max)(width - 0x80, 0);
+    const int grown_by_y = (std::max)(height - 0x60, 0);
     // The recovered default rectangle is the eye renderer's client extent.
     // MoveWindow consumes an outer frame extent for this overlapped window;
     // without adding the non-client metrics the caption and borders reduce
@@ -1433,6 +1459,18 @@ void C1EyeViewWindow::move_eye_view_window(int x, int y, int width, int height,
     if (::AdjustWindowRectEx(&frame, style, FALSE, ex_style) != FALSE) {
         width = frame.right - frame.left;
         height = frame.bottom - frame.top;
+    }
+    // neorender: an enlarged view grows away from an edge of the screen that
+    // it would cross.
+    const RECT target{x, y, x + width, y + height};
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (::GetMonitorInfo(::MonitorFromRect(&target, MONITOR_DEFAULTTONEAREST),
+                         &monitor) != FALSE) {
+        x -= std::clamp(static_cast<int>(target.right - monitor.rcWork.right),
+                        0, grown_by_x);
+        y -= std::clamp(static_cast<int>(target.bottom - monitor.rcWork.bottom),
+                        0, grown_by_y);
     }
     MoveWindow(x, y, width, height, repaint ? TRUE : FALSE);
 }
