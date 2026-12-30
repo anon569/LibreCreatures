@@ -221,7 +221,7 @@ struct ViewHost final : ui::SfcViewHost {
     void resize_renderer_for_viewport(int client_width,
                                       int client_height) override {}
     void request_renderer_origin_for_selected_creature() override {}
-    void open_or_activate_system_information() override {}
+    void toggle_system_information() override {}
     void configure_world_update_timer(
         std::uint32_t interval_or_adjustment_code) override {}
     bool has_favourite_place(std::size_t index) const override { return false; }
