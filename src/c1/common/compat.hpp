@@ -137,6 +137,9 @@
 #ifndef LC_FIX_93
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
+#ifndef LC_FIX_131
+#define LC_FIX_131 LC_FIX_DEFAULT  // a creature does not keep turning round at a thing at its own place
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18

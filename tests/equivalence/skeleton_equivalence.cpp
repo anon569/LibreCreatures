@@ -46,6 +46,9 @@
 // finds the creature aboard that vehicle, aboard another one, standing free
 // or held by the hand.  SetBoundsMode (004257f0) is replaced by one that
 // only writes the mode: its set of unbounded objects is not under test.
+// A quarter of the pose steps run with the creature aboard a vehicle, its
+// movement bounds as they are: a cabin narrower than the creature, a wall
+// next to it, or room to spare.
 //
 // Not compared: the step sound itself.
 
@@ -57,6 +60,7 @@
 #include "objects/object.hpp"
 #include "world/map.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -174,6 +178,35 @@ public:
         return true;
     }
 };
+
+// A creature as the motion link.  The original reads of it what it reads of
+// any object; LC's row 131 goes by its standing foot.
+class LinkCreature final : public Skeleton {
+public:
+    int plane = 0;
+    world::WorldRect bounds{};
+    int render_plane() const override { return plane; }
+    bool get_bounds(world::WorldRect* out) const override {
+        *out = bounds;
+        return true;
+    }
+};
+
+// Where row 131 takes a creature to be, for the counts of what a run
+// covered: its standing foot, or the middle of its outline while it rides
+// (bounds mode 3), taken on the foot's side of the world's seam.
+int place_for_row_131(const Skeleton& skeleton) {
+    if ((skeleton.packed_bounds_state_for_script() & 0xffu) != 3 || skeleton.body == nullptr) {
+        return skeleton.down_foot_x;
+    }
+    int from_foot = (skeleton.sprite_bounds.min_x + skeleton.sprite_bounds.max_x) / 2 - skeleton.down_foot_x;
+    if (from_foot > world::kWorldWidth / 2) {
+        from_foot -= world::kWorldWidth;
+    } else if (from_foot < -world::kWorldWidth / 2) {
+        from_foot += world::kWorldWidth;
+    }
+    return skeleton.down_foot_x + from_foot;
+}
 
 class Hosts final : public creatures::CreaturePoseAnimationHost,
                     public creatures::SkeletonWorldHost,
@@ -307,7 +340,8 @@ int main(int argc, char** argv) {
     const long verbose_case =
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
-    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0;
+    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0,
+         own_place_aboard = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
@@ -478,15 +512,17 @@ int main(int argc, char** argv) {
         lc.animation_sequence.fill('\0');
         lc.animation_cursor = 0;
         field<std::uint8_t*>(native, kCursor) = native + kSequence;
-        // The motion link: none, another object, or a vehicle this creature rides.
+        // The motion link: none, an object, an object this creature
+        // carries, or another creature.
         PlainObject link;
+        LinkCreature link_creature;
         std::vector<std::uint8_t> native_link(0x200, 0);
         field<void*>(native_link.data(), 0) = g_link_vtable;
-        const int link_kind = static_cast<int>(random.below(4));
+        const int link_kind = static_cast<int>(random.below(5));
         if (link_kind != 0) {
-            link.plane = random.range(0, 10000);
+            link.plane = link_creature.plane = random.range(0, 10000);
             g_link_plane[native_link.data()] = link.plane;
-            lc.motion_link = &link;
+            lc.motion_link = link_kind == 4 ? static_cast<objects::Object*>(&link_creature) : &link;
             field<void*>(native, kMotionLink) = native_link.data();
             if (link_kind == 3) {
                 link.set_bounds_reference_object(&lc);
@@ -496,10 +532,12 @@ int main(int argc, char** argv) {
         const int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
         lc.motion_target_x = motion_x;
         lc.motion_target_y = motion_y;
+        // A creature's aim point is its head; its standing foot is near.
+        link_creature.down_foot_x = motion_x + random.range(-40, 40);
         // The link's picture: its bottom at or a little below the target,
         // so a high target is out of reach and a low one is not (row 93).
         const int link_bottom = motion_y + random.range(0, 40);
-        link.bounds = {motion_x - 20, link_bottom - 40, motion_x + 20, link_bottom};
+        link.bounds = link_creature.bounds = {motion_x - 20, link_bottom - 40, motion_x + 20, link_bottom};
         field<std::int32_t>(native, kMotionX) = motion_x;
         field<std::int32_t>(native, kMotionY) = motion_y;
         lc.pose_transition_component_count = 0;
@@ -529,7 +567,42 @@ int main(int argc, char** argv) {
                 lc.apply_pose_string(std::string_view(pose, 15), hosts);
                 call1(kApplyPose, native, reinterpret_cast<std::uintptr_t>(pose));
                 break;
-            case 4: creature->advance_pose_animation(hosts, hosts); call0(kAdvancePose, native); break;
+            case 4: {
+                // A quarter of the pose steps find the creature aboard a
+                // vehicle (bounds mode 3), where row 131 places it by the
+                // middle of its outline instead of its standing foot.  The
+                // original's step does not read the mode, and neither side
+                // refreshes the bounds in it; the mode is put back after.
+                const bool aboard = (dx & 3) == 0;
+                const std::uint8_t mode_before = native[kBoundsMode];
+                if (aboard) {
+                    lc.set_bounds_mode(3, hosts);
+                    native[kBoundsMode] = 3;
+                }
+                // What row 131 is about: a pose that faces the link or away
+                // from it while the link is in the creature's own hand or
+                // at its place: less than 16 pixels from its standing foot
+                // or, aboard a vehicle, from there to the middle of its
+                // outline and less than 16 pixels beyond either.
+                const char selector = lc.target_pose.characters[0], facing_now = lc.current_pose.characters[0];
+                if ((selector == '?' || selector == '!') && link_kind != 0 &&
+                    (facing_now == '2' || facing_now == '3')) {
+                    const int link_place = link_kind == 4 ? place_for_row_131(link_creature) : lc.motion_target_x;
+                    const int place = place_for_row_131(lc);
+                    if (link_kind == 3 || (link_place > (std::min)(place, lc.down_foot_x) - 16 &&
+                                           link_place < (std::max)(place, lc.down_foot_x) + 16)) {
+                        ++own_place;
+                        if ((lc.packed_bounds_state_for_script() & 0xffu) == 3) ++own_place_aboard;
+                    }
+                }
+                creature->advance_pose_animation(hosts, hosts);
+                call0(kAdvancePose, native);
+                if (aboard) {
+                    lc.set_bounds_mode(mode_before, hosts);
+                    native[kBoundsMode] = mode_before;
+                }
+                break;
+            }
             case 5:
                 lc_result = lc.set_target_pose_string(std::string_view(pose, 15));
                 native_result = call1(kSetTarget, native, reinterpret_cast<std::uintptr_t>(pose));
@@ -717,8 +790,9 @@ int main(int argc, char** argv) {
         }
         if (!first.empty()) ++differing;
     }
-    std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since\n",
-                operations, steps, wall_hits, let_out, taken);
+    std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since, "
+                "%ld poses facing a link at the creature's own place (%ld of them aboard a vehicle)\n",
+                operations, steps, wall_hits, let_out, taken, own_place, own_place_aboard);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;
