@@ -100,7 +100,7 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   hand or less than 16 pixels from its standing foot, and another creature
   counts by its standing foot.  Aboard a vehicle a creature counts by the
   middle of its outline, and its place reaches from its standing foot to
-  that middle.  (row 131)
+  that middle.  See [creature-turns.md](creature-turns.md).  (row 131)
 - A creature finishes the turn it has begun.  A turn takes three ticks,
   and CE takes the next step only while the pose in play names a side.  A
   walk or a script goes on to its next pose in the middle of a turn, and
@@ -114,7 +114,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   still given up, as in CE: the head comes back, and the creature goes on
   seeing the side it saw.  A creature loaded in the front or back view
   turns to the side of its target, east without one, unless one of its
-  own poses asks for that view.  (row 132)
+  own poses asks for that view.  See
+  [creature-turns.md](creature-turns.md).  (row 132)
 - The pose for reaching a thing 18 to 35 pixels ahead and 36 to 53 pixels
   above the foot (pose 6) is one character short in every shipped genome,
   so the digits after the gap sit one place early: CE's creature reaches
@@ -123,7 +124,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   the missing digit back, which puts every part between the reaching
   poses for lower and for higher things.  The genome, the pose table and
   saved worlds keep the shipped text, and a pose 6 that differs from it
-  is played as it is.  (row 133)
+  is played as it is.  See [creature-turns.md](creature-turns.md).
+  (row 133)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the
