@@ -209,6 +209,10 @@ public:
     char* parse_animation_sequence(char* sequence_text, const char* sequence_end);
     bool is_animation_sequence_complete() const;
     void set_target_pose_from_table_index(std::size_t pose_table_index);
+    // The pose a creature plays for an entry of its pose table: the entry
+    // itself, but for the shipped pose 6 (original-bugs.md row 133).  Every
+    // reader of the table that sets a target pose goes through it.
+    PoseString pose_from_table(std::size_t pose_table_index) const;
 
     // Skeleton is an Object at the CAOS dispatch boundary.  These overrides
     // are the creature implementations of the native Object vtable slots
