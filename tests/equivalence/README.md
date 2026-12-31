@@ -1387,6 +1387,25 @@ things said, 88,981 words relearned.
 - LC as shipped: 12,663 differing cases, the same cases as the build with
   only row 14 fixed (the space in "come Norn").
 
+Row 129 leaves out the second voicing of an action phrase: where native
+ends the phrase with Speak, LC raises Speak's bubble alone. Where native's
+Speak has the same text at the same place in what was said, the test
+counts it and takes the two as equal, so the rest of the case is still
+compared and anything else the row changed would show. A row129 build
+(native with only row 129 fixed) may differ in no other way.
+
+Run of 2026-12-26 (row 129 added): 50,000 cases, 1,200,000 operations.
+- LC native: 0 differing cases.
+- LC with only row 129 fixed: 42,006 differing cases, 87,236 action
+  phrases voiced once. The second voicing is the only difference in every
+  one of them.
+- LC as shipped: 44,041 differing cases, the same cases as the build with
+  only rows 14 and 129 fixed: 12,663 with row 14's space, as in the first
+  run, and 31,378 with the second voicing alone.
+- Control, 5,000 cases: with a fix that left out the closing bubble as
+  well, 4,211 cases differed in another way. With the second voicing
+  left out of the native path, the native build differed in 4,215.
+
 ## Heard words: `Creature::ProcessHeardWords` @0040a630 (CE 10.3)
 
 What a creature does with a sentence it hears:
@@ -1443,6 +1462,14 @@ First run (2026-10-18): 50,000 cases, 400,000 sentences, 27,416 with
 - LC native: 0 differing cases.
 - LC as shipped: 28,016 differing cases, the same cases as the build with
   only rows 9, 37 and 39 fixed.
+
+Run of 2026-12-26 (row 129 added, counted as in the learned-word test):
+50,000 cases, 400,000 sentences.
+- LC native: 0 differing cases.
+- LC as shipped: 34,608 differing cases, the same cases as the build with
+  only rows 9, 37, 39 and 129 fixed: 28,016 as in the first run, and 6,592
+  in which the second voicing of an action phrase (the answer to "what")
+  is the only difference. 12,453 action phrases were voiced once.
 
 ## Environment and life stage: `Creature::UpdateEnvironmentAndLifeStage` @0040c8d0 (CE 10.3)
 
