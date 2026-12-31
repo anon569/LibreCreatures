@@ -19,10 +19,16 @@ permissions:
 jobs:
   smoke-build:
     if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ['${{ github.ref_name }}', 'b27bcfb5a1ac6b32fa53fdb930ccf218f06783f7', '111c091f0200fc9b7fb9459949f48519716fef58']
     runs-on: windows-2022
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.ref }}
 
       - name: Configure and build (no packaging)
         shell: pwsh
@@ -33,7 +39,7 @@ jobs:
   # The full four-way matrix: each of {main, neorender} x {x86, x64},
   # packaged and uploaded. Only for a release tag or a manual run.
   build-matrix:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
