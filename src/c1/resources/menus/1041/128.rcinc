@@ -81,6 +81,8 @@ BEGIN
             MENUITEM "自動", 32959
             MENUITEM "標準", 32960
             MENUITEM "2倍", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "高精細アイコン", 32964
         END
         MENUITEM "なめらかな動き", 32952
         POPUP "世界の速さ"

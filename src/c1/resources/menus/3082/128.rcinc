@@ -81,6 +81,8 @@ BEGIN
             MENUITEM "&Automático", 32959
             MENUITEM "&Normal", 32960
             MENUITEM "&Doble", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "&Iconos detallados", 32964
         END
         MENUITEM "&Movimiento suave", 32952
         POPUP "Ve&locidad del mundo"

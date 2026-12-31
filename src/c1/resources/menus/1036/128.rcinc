@@ -81,6 +81,8 @@ BEGIN
             MENUITEM "&Automatique", 32959
             MENUITEM "&Normale", 32960
             MENUITEM "&Double", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "&Icônes détaillées", 32964
         END
         MENUITEM "&Mouvement fluide", 32952
         POPUP "Vi&tesse du monde"
