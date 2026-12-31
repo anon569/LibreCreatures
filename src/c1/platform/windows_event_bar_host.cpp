@@ -16,6 +16,10 @@ void C1EventBar::refresh_object_display_panes( creatures1::ui::EventBarStatusApi
     event_bar_.refresh_object_display_panes(status, policy);
 }
 
+void C1EventBar::update_object_display_panes( creatures1::ui::EventBarStatusApi& status, const creatures1::ui::EventBarObjectPolicyApi& policy) {
+    event_bar_.update_object_display_panes(status, policy);
+}
+
 void C1EventBar::add_object(creatures1::objects::Object* object, creatures1::ui::EventBarObjectPolicyApi& policy) {
     event_bar_.add_object(object, policy);
 }
@@ -155,10 +159,8 @@ void C1EventBarStatusAdapter::set_pane_disabled(std::uint32_t pane_index, bool d
 }
 
 void C1EventBarStatusAdapter::invalidate_status_bar() {
-    // RefreshObjectDisplayPanes @004166c0 erases here (InvalidateRect with
-    // TRUE), but it runs only when the panes change.  The frame calls this
-    // after every world update, where an erase each time could flicker.
-    event_bar_.Invalidate(FALSE);
+    // RefreshObjectDisplayPanes @004166c0: InvalidateRect(window, null, TRUE).
+    event_bar_.Invalidate(TRUE);
 }
 
 bool C1EventBarStatusAdapter::selected_creature_exists() const {

@@ -1017,7 +1017,13 @@ void C1WindowsDocument::refresh_event_bar_object_display_panes() {
 }
 
 void C1WindowsDocument::update_event_bar_status_panes() {
-    refresh_event_bar_object_display_panes();
+    // Native sets only the life force, score and clock panes here
+    // (UpdateStatusPanes @004168b0).  This sets the event panes first, as
+    // after every world update, so the control gets the changes in one order.
+    C1MainFrame* frame = active_main_frame();
+    if (frame != nullptr) {
+        frame->update_event_bar_status(*this);
+    }
 }
 
 void C1WindowsDocument::update_main_window_title_for_selected_creature() {
@@ -3351,9 +3357,12 @@ std::string C1WindowsDocument::capture_main_window_title() const {
 }
 
 void C1WindowsDocument::set_temporary_main_window_title() {
+    // SFCDoc::UpdateWorld (00432c17): string 0xef23, "Saving...".
     CWnd* main_window = AfxGetMainWnd();
     if (main_window != nullptr && main_window->GetSafeHwnd() != nullptr) {
-        main_window->SetWindowTextA("Creatures");
+        CStringA title;
+        title.LoadStringA(0xef23);
+        main_window->SetWindowTextA(title);
     }
 }
 
@@ -4606,20 +4615,11 @@ void C1WindowsDocument::request_sdl_frame_for(void* device_context) {
 
 namespace {
 
-// Creature's view size > Automatic: the view is 1996 pixel art, so it
-// takes the whole multiple nearest the display scale, capped at double
-// (125% stays 1x, 150% and up are 2x).  Older builds read the stored 0 as
-// normal.
+// Creature's view size > Automatic: the view is 1996 pixel art as the
+// toolbar is, and as large as an automatic one.  Older builds read the
+// stored 0 as normal.
 int eye_view_zoom_for_setting(int setting) {
-    if (setting == 1 || setting == 2) {
-        return setting;
-    }
-    const HDC screen = ::GetDC(nullptr);
-    const int dpi = screen != nullptr ? ::GetDeviceCaps(screen, LOGPIXELSY) : 96;
-    if (screen != nullptr) {
-        ::ReleaseDC(nullptr, screen);
-    }
-    return dpi >= 144 ? 2 : 1;
+    return setting == 0 ? automatic_toolbar_scale() : setting;
 }
 
 } // namespace
@@ -4797,15 +4797,12 @@ void C1WindowsDocument::set_eye_view_zoom(int setting) {
         return;
     }
     eye_view_zoom_setting_ = setting >= 0 && setting <= 2 ? setting : 1;
-    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
     write_view_setting("EyeViewZoom",
                        static_cast<std::uint32_t>(eye_view_zoom_setting_));
-    if (eye_view_ != nullptr) {
-        // Closed and opened again at the new size: resizing the open window
-        // left it a caption's height short under Wine (Xvfb, no window
-        // manager), and a new window comes up right.
-        creatures1::application::toggle_eye_view(*this);
-        creatures1::application::toggle_eye_view(*this);
+    const int shown = eye_view_zoom_;
+    eye_view_zoom_ = eye_view_zoom_for_setting(eye_view_zoom_setting_);
+    if (eye_view_ != nullptr && eye_view_zoom_ != shown) {
+        eye_view_->resize_to_zoom();
     }
 }
 

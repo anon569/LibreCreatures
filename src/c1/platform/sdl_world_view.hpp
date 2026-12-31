@@ -66,11 +66,14 @@ public:
 
 private:
     SdlWorldView(SDL_Window* window, SDL_Renderer* renderer);
-    void hook_cursor(void* window);
-    void unhook_cursor();
+    // Puts a window procedure in front of SDL's that gives SDL only the
+    // messages it needs to draw; `mfc_proc`, the window's procedure before
+    // SDL wrapped it, gets the others.
+    void hook_messages(void* window, std::intptr_t mfc_proc);
+    void unhook_messages();
 
-    // The wrapped window, and SDL's window procedure that the cursor hook
-    // passes everything else on to.
+    // The wrapped window, and SDL's window procedure, put back before SDL
+    // lets go of the window.
     void* hooked_window_ = nullptr;
     std::intptr_t sdl_window_proc_ = 0;
 
