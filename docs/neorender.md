@@ -230,7 +230,8 @@ Checked in the lab:
 The world view is drawn with SDL3 (`third_party/SDL3`, `SDL3.dll` beside the
 exe) inside the MFC view window: SDL wraps the view's existing window and
 only draws. MFC keeps the message loop, the mouse, menus, dialogs and the
-kit protocol.
+kit protocol: a window procedure in front of SDL's gives SDL the messages it
+needs to draw (shown, size, display, paint) and all others straight to MFC.
 
 `WorldRenderer::collect_scene` walks the world exactly as the 8-bit
 renderer always has (background tiles, sprites in plane order, the overlay)
@@ -268,10 +269,12 @@ the kit tools' range):
 - **Maximum detail**: SPR, S32 or @2x S32. Drawing takes the best tier at or
   under this; @2x is used only while magnified.
 - **Creature's view size**: Automatic, Normal (128x96) or Double (256x192).
-  Automatic is Double when the display is scaled to 150% or more. It is
-  worked out from the system display DPI when the setting is read, not
-  from the monitor the window is on, and does not change when the window
-  moves to a monitor with another scale.
+  Automatic is the toolbar's automatic size, the whole multiple nearest
+  the display scale (Double from 150%, 3x from 250%). It is worked out
+  from the system display DPI when the setting is read, not from the
+  monitor the window is on, and does not change when the window moves to a
+  monitor with another scale. An open view changes its size in place, and
+  grows away from an edge of the screen it would cross.
 
 Settings `Zoom`, `MaxImageDetail` and `EyeViewZoom` sit beside the game's
 other view settings in the registry. All three need SDL; with the GDI
@@ -296,11 +299,11 @@ renderer. Below 1x the words shrink with their balloon. Changing the zoom
 keeps the middle of the view where it was.
 
 The eye view is drawn by SDL too, with SDL's software renderer (the view is
-at most 256x192, and under Wine a second Direct3D renderer beside the main
-view's failed an assertion in `vkAllocateDescriptorSets`). Its back buffer
-always stays the 128x96 follow viewport. Changing its size closes and
-reopens it; resizing the open window left it short by a caption's height
-under Wine.
+small, and under Wine a second Direct3D renderer beside the main view's
+failed an assertion in `vkAllocateDescriptorSets`). Its back buffer always
+stays the 128x96 follow viewport. SDL lets go of the window while its size
+changes: it takes any popup for a borderless window, and resized in its
+hands the view came out short by a caption's height.
 
 Checked in the lab: 2x draws the `@2x` tier (an outlined `back@2x.s32`),
 and the hand sits under the mouse. Scale-to-height shows the whole world
@@ -353,6 +356,22 @@ shows world time, not time on the wall.
   2x, 5x and 10x, against 11.1 at 1x.
 - Neorender only: main still steps on `WM_TIMER`, which cannot run much
   faster than 5x.
+
+### Keep display awake
+
+View > Keep display awake (off by default; setting `KeepDisplayAwake`,
+command 32963, all seven languages) keeps the display on, the screen saver
+off and the computer from going to sleep on its own while the game is open.
+It is for watching a world for a long time without touching the mouse. It
+does not depend on SDL.
+
+- On Windows it is `SetThreadExecutionState`, and the main frame turns down
+  `SC_SCREENSAVE`. The user's own power settings are not changed.
+- Wine does not implement that call. There the game sets
+  `SPI_SETSCREENSAVEACTIVE`, which Wine's Mac driver turns into a request to
+  keep the display on and its X11 driver into the X server's screen saver
+  setting. It is put back when the game closes. A Linux desktop that has its
+  own idle timer may not follow it.
 
 ### Smooth motion
 
