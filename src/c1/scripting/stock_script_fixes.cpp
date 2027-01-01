@@ -81,14 +81,17 @@ namespace {
 // carrot whose script is patched has actv cleared
 // (C1WindowsDocument::repair_world_data).
 //
-// Herbs and weeds (2 4 9 to 14, 2 15 1 to 7, event 17): the creature's
-// script for eating one is the script of the food it can carry.  It sends
+// Herbs (2 4 9, 10, 11 and 13, event 17): the creature's script for
+// eating one is the script of the food it can carry.  It sends
 // the plant a pick-up (event 4) before the bite, but these plants grow where
 // they stand (attr 4): a creature's pick-up of an object that cannot be
 // picked up answers with Disappointment
 // (SimpleObject::handle_queued_event_4), so every plant eaten disappoints
 // its eater.  The fix leaves the pick-up out; the waits are unchanged.  The
 // drop after the bite stays: an object that is not carried ignores it.
+// The poisonous herbs (2 4 12 and 14) and the weeds (2 15 1 to 7) have the
+// same script and keep it: there the disappointment keeps creatures away
+// from a plant that harms them.
 constexpr std::string_view kEatPlantStock =
     "drop,impt 3,aim: 0,appr,touc,wait 4,mesg writ _it_ 4,wait 10,pose 73,"
     "wait 5,snde chwl,mesg writ _it_ 0,pose 74,wait 7,pose 12,wait 4,"
@@ -209,16 +212,7 @@ constexpr StockScriptFix kStockScriptFixes[] = {
     {136, 2, 4, 9, 17, kEatPlantStock, kEatPlantFixed},
     {136, 2, 4, 10, 17, kEatPlantStock, kEatPlantFixed},
     {136, 2, 4, 11, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 4, 12, 17, kEatPlantStock, kEatPlantFixed},
     {136, 2, 4, 13, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 4, 14, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 1, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 2, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 3, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 4, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 5, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 6, 17, kEatPlantStock, kEatPlantFixed},
-    {136, 2, 15, 7, 17, kEatPlantStock, kEatPlantFixed},
 };
 
 // Scripts of the COBs in the game's folder.  Each has two texts: the one the

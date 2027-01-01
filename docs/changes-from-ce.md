@@ -317,9 +317,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   carrot does not refuse its first bite.  Its Activate 1 script now clears
   the active state, if it is still the shipped text, and a carrot saved
   stuck is freed when the world loads.  (row 135)
-- Eating a herb or a weed no longer disappoints the creature: its script
-  for these plants does not try to pick them up first, which they always
-  refuse, if it is still the shipped text.  (row 136)
+- Eating a harmless herb no longer disappoints the creature: its script for
+  these plants does not try to pick them up first, which they always
+  refuse, if it is still the shipped text.  The poisonous herbs and the
+  weeds keep their script, so eating one still disappoints.  (row 136)
 - Creatures can eat the coconut pieces of Coconuts.COB and the Albian
   Carrot Beetle: picking one up no longer marks it active, which refused
   the bite that follows.  Held by the hand it is still marked.  (row 137)

@@ -342,8 +342,9 @@ void test_carrot_clears_active() {
 }
 
 // Row 136 takes one command out of the creature's script for eating each
-// herb and weed: the pick-up (event 4).  The bite (event 0) and the waits
-// stay.  The plants a creature can carry, and the food, are left alone.
+// harmless herb: the pick-up (event 4).  The bite (event 0) and the waits
+// stay.  The poisonous herbs (2 4 12 and 14) and the weeds (2 15) keep
+// their script, and so do the plants a creature can carry and the food.
 void test_plants_not_picked_up() {
     std::set<std::pair<int, int>> plants;
     for (const StockScriptFix& fix : fixes()) {
@@ -361,8 +362,7 @@ void test_plants_not_picked_up() {
         assert(std::count(fixed.begin(), fixed.end(), "mesg writ _it_ 0") == 1);
     }
     const std::set<std::pair<int, int>> expected = {
-        {4, 9},  {4, 10}, {4, 11}, {4, 12}, {4, 13}, {4, 14}, {15, 1},
-        {15, 2}, {15, 3}, {15, 4}, {15, 5}, {15, 6}, {15, 7}};
+        {4, 9}, {4, 10}, {4, 11}, {4, 13}};
     assert(plants == expected);
 }
 
