@@ -87,6 +87,45 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   target (gait 7).
   CE tested one byte of the target's address, so for some objects, by
   where they sat in memory, it did not.  (row 99)
+- A creature does not keep turning round at a thing at its own place.  A
+  pose that faces the creature's target, or away from it, takes its side
+  from the target's aim point against the standing foot, tick by tick.
+  With the target in the creature's own hand, under its foot or, for
+  another creature, on the same spot, that side changes with the turn
+  itself: CE's creature turns round and round, and its sneeze or cough,
+  which waits for such a pose, can go on for minutes.  A lift or a vehicle
+  holds a creature by its outline and moves the standing foot under it, so
+  there a target anywhere between the two places of the foot does the
+  same.  The creature now does not begin a turn while the target is in its
+  hand or less than 16 pixels from its standing foot, and another creature
+  counts by its standing foot.  Aboard a vehicle a creature counts by the
+  middle of its outline, and its place reaches from its standing foot to
+  that middle.  See [creature-turns.md](creature-turns.md).  (row 131)
+- A creature finishes the turn it has begun.  A turn takes three ticks,
+  and CE takes the next step only while the pose in play names a side.  A
+  walk or a script goes on to its next pose in the middle of a turn, and
+  most poses keep the facing: CE's creature then turns its head back and
+  walks a cycle the wrong way, or stays in the front or back view, where
+  its limbs do not move and its foot does not step, until a pose names a
+  side again; at rest or asleep that can take minutes.  Under a pose that
+  keeps the facing the turn now goes on once the body is in the front or
+  back view, and after its first step while the creature plays a sequence
+  of poses (a gait or an `anim`).  Under a single pose the first step is
+  still given up, as in CE: the head comes back, and the creature goes on
+  seeing the side it saw.  A creature loaded in the front or back view
+  turns to the side of its target, east without one, unless one of its
+  own poses asks for that view.  See
+  [creature-turns.md](creature-turns.md).  (row 132)
+- The pose for reaching a thing 18 to 35 pixels ahead and 36 to 53 pixels
+  above the foot (pose 6) is one character short in every shipped genome,
+  so the digits after the gap sit one place early: CE's creature reaches
+  with one foot on tiptoe, its other arm a step out of place, and the
+  forearm of the reaching arm left as it was.  The pose is now played with
+  the missing digit back, which puts every part between the reaching
+  poses for lower and for higher things.  The genome, the pose table and
+  saved worlds keep the shipped text, and a pose 6 that differs from it
+  is played as it is.  See [creature-turns.md](creature-turns.md).
+  (row 133)
 - Eating no longer disappoints a norn.  Food, drink, herb and weed scripts
   start with `drop`, and CE gave a creature Disappointment for every empty
   `drop`.  The creature's own drop still disappoints.  In A/B tests with the

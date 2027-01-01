@@ -46,6 +46,11 @@
 // finds the creature aboard that vehicle, aboard another one, standing free
 // or held by the hand.  SetBoundsMode (004257f0) is replaced by one that
 // only writes the mode: its set of unbounded objects is not under test.
+// A quarter of the pose steps run with the creature aboard a vehicle, its
+// movement bounds as they are: a cabin narrower than the creature, a wall
+// next to it, or room to spare.  Half of them run with a sequence of poses
+// in play, as a gait or a script's `anim` leaves one: the original's step
+// does not read it, row 132 does.
 //
 // Not compared: the step sound itself.
 
@@ -57,6 +62,7 @@
 #include "objects/object.hpp"
 #include "world/map.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -174,6 +180,35 @@ public:
         return true;
     }
 };
+
+// A creature as the motion link.  The original reads of it what it reads of
+// any object; LC's row 131 goes by its standing foot.
+class LinkCreature final : public Skeleton {
+public:
+    int plane = 0;
+    world::WorldRect bounds{};
+    int render_plane() const override { return plane; }
+    bool get_bounds(world::WorldRect* out) const override {
+        *out = bounds;
+        return true;
+    }
+};
+
+// Where row 131 takes a creature to be, for the counts of what a run
+// covered: its standing foot, or the middle of its outline while it rides
+// (bounds mode 3), taken on the foot's side of the world's seam.
+int place_for_row_131(const Skeleton& skeleton) {
+    if ((skeleton.packed_bounds_state_for_script() & 0xffu) != 3 || skeleton.body == nullptr) {
+        return skeleton.down_foot_x;
+    }
+    int from_foot = (skeleton.sprite_bounds.min_x + skeleton.sprite_bounds.max_x) / 2 - skeleton.down_foot_x;
+    if (from_foot > world::kWorldWidth / 2) {
+        from_foot -= world::kWorldWidth;
+    } else if (from_foot < -world::kWorldWidth / 2) {
+        from_foot += world::kWorldWidth;
+    }
+    return skeleton.down_foot_x + from_foot;
+}
 
 class Hosts final : public creatures::CreaturePoseAnimationHost,
                     public creatures::SkeletonWorldHost,
@@ -307,7 +342,8 @@ int main(int argc, char** argv) {
     const long verbose_case =
         std::getenv("EQUIVALENCE_CASE") ? std::atol(std::getenv("EQUIVALENCE_CASE")) : -1;
     Random random{seed};
-    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0;
+    long differing = 0, operations = 0, steps = 0, wall_hits = 0, let_out = 0, taken = 0, own_place = 0,
+         own_place_aboard = 0, kept_view = 0, head_turned = 0, head_turned_in_sequence = 0, pose_6_read = 0;
     const char* names[] = {"recompute layout", "update anchor", "limb frames", "apply pose",
                            "advance pose", "set target pose", "pose at target", "target from table",
                            "select for motion", "set foot and recompute", "translate",
@@ -470,36 +506,57 @@ int main(int argc, char** argv) {
         random_pose(random, pose, true);
         std::memcpy(lc.target_pose.characters.data(), pose, 15);
         std::memcpy(native + kTargetPose, pose, 16);
+        // Half of the creatures have poses that name no facing but east and
+        // west, as the shipped creatures' do (row 132).
+        const bool side_poses = random.chance(2);
         for (std::size_t p = 0; p < creatures::kPoseTableEntryCount; ++p) {
             random_pose(random, pose, true);
+            if (side_poses && (pose[0] == '0' || pose[0] == '1')) pose[0] += 2;
             std::memcpy(lc.pose_string_table[p].characters.data(), pose, 15);
             std::memcpy(native + kPoseTable + 16 * p, pose, 16);
+        }
+        // In a quarter of the cases pose 6 is the shipped creatures', which
+        // lost a character (row 133).
+        const bool shipped_pose_6 = random.chance(4);
+        if (shipped_pose_6) {
+            std::memcpy(lc.pose_string_table[6].characters.data(), "?12112110123XXX", 15);
+            std::memcpy(native + kPoseTable + 16 * 6, "?12112110123XXX", 16);
         }
         lc.animation_sequence.fill('\0');
         lc.animation_cursor = 0;
         field<std::uint8_t*>(native, kCursor) = native + kSequence;
-        // The motion link: none, another object, or a vehicle this creature rides.
+        // The motion link: none, an object, an object this creature
+        // carries, or another creature.
         PlainObject link;
+        LinkCreature link_creature;
         std::vector<std::uint8_t> native_link(0x200, 0);
         field<void*>(native_link.data(), 0) = g_link_vtable;
-        const int link_kind = static_cast<int>(random.below(4));
+        const int link_kind = static_cast<int>(random.below(5));
         if (link_kind != 0) {
-            link.plane = random.range(0, 10000);
+            link.plane = link_creature.plane = random.range(0, 10000);
             g_link_plane[native_link.data()] = link.plane;
-            lc.motion_link = &link;
+            lc.motion_link = link_kind == 4 ? static_cast<objects::Object*>(&link_creature) : &link;
             field<void*>(native, kMotionLink) = native_link.data();
             if (link_kind == 3) {
                 link.set_bounds_reference_object(&lc);
                 field<void*>(native_link.data(), 0x1c) = native;
             }
         }
-        const int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
+        int motion_x = foot_x + random.range(-200, 200), motion_y = foot_y + random.range(-200, 60);
+        // Half of the creatures with the shipped pose 6 start with the link
+        // where that pose reaches: 18 to 35 away, 36 to 53 up.
+        if (shipped_pose_6 && random.chance(2)) {
+            motion_x = foot_x + (random.chance(2) ? 1 : -1) * random.range(18, 35);
+            motion_y = foot_y - random.range(36, 53);
+        }
         lc.motion_target_x = motion_x;
         lc.motion_target_y = motion_y;
+        // A creature's aim point is its head; its standing foot is near.
+        link_creature.down_foot_x = motion_x + random.range(-40, 40);
         // The link's picture: its bottom at or a little below the target,
         // so a high target is out of reach and a low one is not (row 93).
         const int link_bottom = motion_y + random.range(0, 40);
-        link.bounds = {motion_x - 20, link_bottom - 40, motion_x + 20, link_bottom};
+        link.bounds = link_creature.bounds = {motion_x - 20, link_bottom - 40, motion_x + 20, link_bottom};
         field<std::int32_t>(native, kMotionX) = motion_x;
         field<std::int32_t>(native, kMotionY) = motion_y;
         lc.pose_transition_component_count = 0;
@@ -521,6 +578,16 @@ int main(int argc, char** argv) {
             random_pose(random, pose, which == 5);
             const std::uint32_t table_index = random.below(100);
             const bool force = random.chance(2);
+            // What row 133 is about: the shipped pose 6 read as a target,
+            // by its index or as the pose that reaches the link.
+            if (shipped_pose_6 &&
+                (which == 7 ? table_index == 6
+                            : (which == 8 || which == 13) && lc.motion_link != nullptr && link_kind != 3 &&
+                                  lc.motion_target_y <= lc.down_foot_y &&
+                                  std::abs(lc.motion_target_x - lc.down_foot_x) / 18 == 1 &&
+                                  (lc.down_foot_y - lc.motion_target_y) / 18 == 2)) {
+                ++pose_6_read;
+            }
             switch (which) {
             case 0: lc.recompute_body_part_layout(); call0(kRecompute, native); break;
             case 1: lc.update_anchor_and_bounds(hosts); call0(kAnchor, native); break;
@@ -529,7 +596,71 @@ int main(int argc, char** argv) {
                 lc.apply_pose_string(std::string_view(pose, 15), hosts);
                 call1(kApplyPose, native, reinterpret_cast<std::uintptr_t>(pose));
                 break;
-            case 4: creature->advance_pose_animation(hosts, hosts); call0(kAdvancePose, native); break;
+            case 4: {
+                // A quarter of the pose steps find the creature aboard a
+                // vehicle (bounds mode 3), where row 131 places it by the
+                // middle of its outline instead of its standing foot.  The
+                // original's step does not read the mode, and neither side
+                // refreshes the bounds in it; the mode is put back after.
+                const bool aboard = (dx & 3) == 0;
+                const std::uint8_t mode_before = native[kBoundsMode];
+                if (aboard) {
+                    lc.set_bounds_mode(3, hosts);
+                    native[kBoundsMode] = 3;
+                }
+                // Half of the pose steps find a sequence of poses in play.
+                // Neither side's step moves its cursor; the sequence is
+                // taken away again after the step.
+                const bool in_sequence = (dy & 1) == 0;
+                if (in_sequence) {
+                    std::memcpy(lc.animation_sequence.data(), "13141516R", 10);
+                    std::memcpy(native + kSequence, "13141516R", 10);
+                }
+                // What row 131 is about: a pose that faces the link or away
+                // from it while the link is in the creature's own hand or
+                // at its place: less than 16 pixels from its standing foot
+                // or, aboard a vehicle, from there to the middle of its
+                // outline and less than 16 pixels beyond either.
+                const char selector = lc.target_pose.characters[0], facing_now = lc.current_pose.characters[0];
+                if ((selector == '?' || selector == '!') && link_kind != 0 &&
+                    (facing_now == '2' || facing_now == '3')) {
+                    const int link_place = link_kind == 4 ? place_for_row_131(link_creature) : lc.motion_target_x;
+                    const int place = place_for_row_131(lc);
+                    if (link_kind == 3 || (link_place > (std::min)(place, lc.down_foot_x) - 16 &&
+                                           link_place < (std::max)(place, lc.down_foot_x) + 16)) {
+                        ++own_place;
+                        if ((lc.packed_bounds_state_for_script() & 0xffu) == 3) ++own_place_aboard;
+                    }
+                }
+                // What row 132 is about, as far as the poses show it: the
+                // front or back view, kept by the target pose, in a creature
+                // none of whose poses names it.
+                if (side_poses && (facing_now == '0' || facing_now == '1') &&
+                    (selector == 'X' || selector == '0' || selector == '1' ||
+                     ((selector == '?' || selector == '!') && link_kind == 0))) {
+                    ++kept_view;
+                }
+                // And the first step of a turn, as far as the poses show
+                // it: facing a side with the head to the camera or away,
+                // under a target pose that keeps the facing.
+                if ((facing_now == '2' || facing_now == '3') &&
+                    (lc.current_pose.characters[1] == '4' || lc.current_pose.characters[1] == '5') &&
+                    (selector == 'X' || ((selector == '?' || selector == '!') && link_kind == 0))) {
+                    ++head_turned;
+                    if (in_sequence) ++head_turned_in_sequence;
+                }
+                creature->advance_pose_animation(hosts, hosts);
+                call0(kAdvancePose, native);
+                if (in_sequence) {
+                    lc.animation_sequence.fill('\0');
+                    std::memset(native + kSequence, 0, 10);
+                }
+                if (aboard) {
+                    lc.set_bounds_mode(mode_before, hosts);
+                    native[kBoundsMode] = mode_before;
+                }
+                break;
+            }
             case 5:
                 lc_result = lc.set_target_pose_string(std::string_view(pose, 15));
                 native_result = call1(kSetTarget, native, reinterpret_cast<std::uintptr_t>(pose));
@@ -717,8 +848,13 @@ int main(int argc, char** argv) {
         }
         if (!first.empty()) ++differing;
     }
-    std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since\n",
-                operations, steps, wall_hits, let_out, taken);
+    std::printf("covered: %ld operations, %ld steps, %ld after a wall, %ld let out, %ld taken by another since, "
+                "%ld poses facing a link at the creature's own place (%ld of them aboard a vehicle), "
+                "%ld keeping a front or back view that no pose of the creature names, "
+                "%ld keeping a side with the head to the camera or away (%ld of them with a sequence of poses "
+                "in play), %ld readings of the shipped pose 6\n",
+                operations, steps, wall_hits, let_out, taken, own_place, own_place_aboard, kept_view, head_turned,
+                head_turned_in_sequence, pose_6_read);
     std::printf("%ld cases: %ld differ%s\n", cases, differing,
                 all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;

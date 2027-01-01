@@ -544,8 +544,12 @@ Creature, Body and Limb blocks with the same state. These are random:
   byte image index is in range);
 - the image bases, poses, views and render planes;
 - facing, down foot, eyes, expression and movement bounds;
-- the current and target poses and the 100-entry pose table;
-- the motion link (none, an object, or an object the creature carries),
+- the current and target poses and the 100-entry pose table (in half of
+  the cases its poses name no facing but east and west, as the shipped
+  creatures' do; in a quarter pose 6 is the shipped one, and in half of
+  those the link starts where that pose reaches);
+- the motion link (none, an object, an object the creature carries, or
+  another creature with its standing foot up to 40 from its aim point),
   its target point and its bounds (the bottom at or up to 40 below the
   target);
 - a room table.
@@ -571,6 +575,17 @@ for the motion and then take it as the current pose. The guarded call then
 finds the pose reached and returns 1, or with row 93 -1 when the link is
 out of reach. Without this step the current pose almost never equals the
 target pose, and row 93's test does not run.
+
+A quarter of the pose steps (AdvancePoseAnimation) find the creature
+aboard a vehicle (bounds mode 3), its movement bounds as they are: a cabin
+narrower than the creature, a wall next to it, or room to spare. The
+original's step does not read the mode; row 131 places a rider by the
+middle of its outline. The mode is put back after the step.
+
+Half of the pose steps find a sequence of poses in play, as a gait or a
+script's `anim` leaves one, and it is taken away again after the step. The
+original's step does not read it; row 132 goes on with a turn after its
+first step only in a sequence.
 
 First run (2026-10-18): 200,000 cases, 3,200,000 operations, 235,065 steps,
 1,402,030 operations after a wall correction.
@@ -603,6 +618,22 @@ operations, 24,961 steps.
   rectangles. Rows 117 and 118 are in the code under test but do not act
   here: they know the shipped pictures by their sizes, and the sizes are
   random.
+
+Run of 2027-01-01 (rows 131 to 133 added: another creature as the motion
+link, riders, pose tables that name only east and west, sequences of
+poses in play, the shipped pose 6): 20,000 cases, 320,000 operations,
+25,115 steps, 845 poses facing a link at the creature's own place (219 of
+them aboard a vehicle), 2,510 keeping a front or back view that no pose of
+the creature names, 547 keeping a side with the head to the camera or away
+(293 of them with a sequence of poses in play), 550 readings of the shipped
+pose 6.
+- LC native: 0 differing cases.
+- LC as shipped: 12,032 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109, 117, 118, 121 and 131 to 133 fixed.
+- A build with only row 131 fixed differs in 396 cases and one with only
+  row 132 in 2,252, each first in AdvancePoseAnimation. One with only row
+  133 differs in 414 cases, each at its first reading of the shipped
+  pose 6 (361 selections for the motion, 53 by the table index).
 
 ## Message maps: what each window handles
 
@@ -1908,6 +1939,15 @@ game outside the hook (the full list is in the comment above
   object variables, timer, bounds). `C1_HEADLESS_OBJDUMP=<from>:<to>` lists
   the hashed fields per object on those ticks; speech bubble bounds stay out
   of the hash unless `C1_HEADLESS_OBJ_BUBBLES` is set.
+- `C1_HEADLESS_POSELOG=<1|2>`: with the event file, a `POSE` line per
+  creature when its target pose, sequence, action or involuntary action
+  changes (1) or every tick (2): the current and target poses, the
+  sequence and its cursor, the two actions, the facing, the down foot and
+  its position, whether the creature is aboard a vehicle, the edges of its
+  outline, life stage, sleep, eyes, face, the drives, the gait inputs and
+  the motion link. The counts of
+  [creature-turns.md](../../docs/creature-turns.md) are made from these
+  lines.
 - `C1_HEADLESS_SCRIPT=<file>`: lines `<tick>[+<period>] <caos>`, each run
   before that tick as the CAOS console runs a line (a Duplicate Script
   question is answered Yes), with its output in the event file. In place of

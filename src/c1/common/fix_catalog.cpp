@@ -115,6 +115,9 @@ const FixCatalogEntry kFixCatalog[] = {
     {123, "holes in a Santa Norn's eyes filled in", "Creatures", FixTier::default_on},
     {129, "action phrases are voiced once", "Creatures", FixTier::default_on},
     {130, "female norns say \"boh\", not \"beh\"", "Kit protocol and sound", FixTier::default_on},
+    {131, "a creature does not keep turning round at a thing at its own place", "Creatures", FixTier::default_on},
+    {132, "a creature finishes the turn it has begun", "Creatures", FixTier::default_on},
+    {133, "the reaching pose that lost a character is whole again", "Creatures", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);
