@@ -477,6 +477,7 @@ void Lobe::update_late_phase(Brain* brain, std::uint32_t tick) {
             registers[15] = 0;
         }
 
+        int raw_sums[2] = {0, 0};
         // One input-register pair per connection rule: register 12+i is the
         // gain-scaled weighted sum of that rule's firing targets, and 14+i is
         // the same value gated on *every* target firing.
@@ -513,12 +514,30 @@ void Lobe::update_late_phase(Brain* brain, std::uint32_t tick) {
                     }
                 }
             }
+            raw_sums[rule_index] = weighted_sum;
             weighted_sum = std::clamp(weighted_sum, 0, 0xff);
             const std::uint8_t scaled_sum = static_cast<std::uint8_t>(
                 (static_cast<unsigned int>(input_gain) * weighted_sum) >> 8);
             registers[12 + rule_index] = scaled_sum;
             registers[14 + rule_index] =
                 static_cast<std::uint8_t>(all_targets_firing & scaled_sum);
+        }
+
+        // Trial: a sum past the ceiling takes the same amount off both sides,
+        // so their difference stays (decision lobe only).
+        static const bool keep_difference =
+            std::getenv("C1_TEST_VOTE_CEILING") != nullptr;
+        if (keep_difference && brain != nullptr && this == &brain->lobe(6) &&
+            std::max(raw_sums[0], raw_sums[1]) > 0xff) {
+            const int excess =
+                std::min(std::max(raw_sums[0], raw_sums[1]) - 0xff,
+                         std::min(raw_sums[0], raw_sums[1]));
+            for (int side = 0; side < 2; ++side) {
+                registers[12 + side] = static_cast<std::uint8_t>(
+                    (static_cast<unsigned int>(input_gain) *
+                     std::clamp(raw_sums[side] - excess, 0, 0xff)) >>
+                    8);
+            }
         }
 
         if (record_votes) {
