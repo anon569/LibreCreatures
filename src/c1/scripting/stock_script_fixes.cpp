@@ -90,8 +90,8 @@ namespace {
 // its eater.  The fix leaves the pick-up out; the waits are unchanged.  The
 // drop after the bite stays: an object that is not carried ignores it.
 // The poisonous herbs (2 4 12 and 14) and the weeds (2 15 1 to 7) have the
-// same script and keep it: there the disappointment keeps creatures away
-// from a plant that harms them.
+// same script and keep it: those plants harm the creature, so there a
+// disappointment is no fault.
 constexpr std::string_view kEatPlantStock =
     "drop,impt 3,aim: 0,appr,touc,wait 4,mesg writ _it_ 4,wait 10,pose 73,"
     "wait 5,snde chwl,mesg writ _it_ 0,pose 74,wait 7,pose 12,wait 4,"
