@@ -20,7 +20,8 @@ extern creatures1::sound::SoundManager* g_active_sound_manager;
 // classifier name file, read by the classifier tip and magic profiler.
 extern const creatures1::brain::ClassifierNameMap* g_active_classifier_names;
 // The native reads the world-save path from a process global when deriving
-// the profiler report filename; the startup host owns the string.
-extern const std::string* g_active_world_save_path;
+// the profiler report filename; the startup host owns the string.  Autosave
+// and close write to it, and `sys: wrld` moves it (row 134).
+extern std::string* g_active_world_save_path;
 
 } // namespace creatures1::platform

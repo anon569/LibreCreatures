@@ -2709,7 +2709,19 @@ void WindowsMacroHost::open_world_file(std::string_view path) {
     // CWinApp::OpenDocumentFile, as File > Open does: MFC loads the world into
     // this window's document, names the document after it and updates the
     // view.  A path that is open already is not loaded again.
-    AfxGetApp()->OpenDocumentFile(CStringA(std::string(path).c_str()));
+    const CDocument* opened =
+        AfxGetApp()->OpenDocumentFile(CStringA(std::string(path).c_str()));
+    // LibreCreatures deviation (row 134): the native sets the world save path
+    // once, at start-up, and autosave and SFCDoc::OnCloseDocument @00430e90
+    // keep writing to it, so the world opened here is written over the
+    // start-up world's file.  Saves follow the world opened.  A world that
+    // fails to open leaves the path alone.
+    if (LC_FIX(134) && opened != nullptr &&
+        g_active_world_save_path != nullptr) {
+        const CStringA opened_path(opened->GetPathName());
+        g_active_world_save_path->assign(opened_path.GetString(),
+                                         opened_path.GetLength());
+    }
 }
 
 void WindowsMacroHost::set_ground_height(std::uint32_t x_block,
