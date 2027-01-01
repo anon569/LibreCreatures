@@ -116,6 +116,7 @@ const FixCatalogEntry kFixCatalog[] = {
     {131, "a creature does not keep turning round at a thing at its own place", "Creatures", FixTier::default_on},
     {132, "a creature finishes the turn it has begun", "Creatures", FixTier::default_on},
     {133, "the reaching pose that lost a character is whole again", "Creatures", FixTier::default_on},
+    {134, "a world opened by a script is saved to its own file", "World, objects and vehicles", FixTier::locked},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

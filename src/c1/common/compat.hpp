@@ -336,6 +336,9 @@
 #ifndef LC_FIX_130
 #define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
 #endif
+#ifndef LC_FIX_134
+#define LC_FIX_134 LC_FIX_DEFAULT  // saves follow the world sys: wrld opened
+#endif
 
 namespace creatures1::common {
 
