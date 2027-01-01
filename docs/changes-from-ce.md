@@ -149,6 +149,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
+- An egg hatches when a mutated gene asks for a tail and the game has no
+  tail pictures, which the stock game has not: the creature is born without
+  one.  In CE such an egg never hatches.  The gene is kept, so CE cannot open
+  a world in which such a creature lives.  (row 84)
 
 ### Creatures: speech and learning
 

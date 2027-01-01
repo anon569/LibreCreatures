@@ -1775,6 +1775,14 @@ sprite file.
   row 83 shows.) A build with only rows 116 to 118 and 120 fixed differs in
   the same 491 cases.
 
+Run of 2027-01-01 (row 84 made a switch): 14 genomes, 500 cases, 2,097 loads
+(8 refused by both sides), 25,068 body parts, 299 MB of sprite file.
+- LC native: 0 differing cases.
+- LC as shipped: 494 differing cases, the same cases as the build with only
+  rows 83, 84, 88, 116 to 118 and 120 fixed. Two of them are row 84's: the
+  genome asks for a tail, native refuses the load and LC leaves the tail out.
+  Both sides still refuse the other six, which have genus 2 or 3.
+
 ## Breeding: `CGenome::RecombineGenomeStreams` @00418a20 (CE 10.3)
 
 How a child's genome is made from its parents' (the game's conception,
