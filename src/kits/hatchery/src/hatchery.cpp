@@ -526,9 +526,12 @@ constexpr const TCHAR* kGeneticsNames[] = {
     _T("No death from old age"),
     _T("Lock learning genes against mutation"),
     _T("Hardier babies: more birth reserves and immunity to every antigen"),
+    _T("Fix: cough medicine works on coughs, not just sneezes"),
+    _T("Fix: old females become infertile"),
 };
 constexpr const char* kGeneticsSettings[] = {"Designer Eat Better", "Designer No Old Age",
-                                             "Designer Lock Learning", "Designer Hardier"};
+                                             "Designer Lock Learning", "Designer Hardier",
+                                             "Designer Cough Medicine", "Designer Infertile Old"};
 
 } // namespace
 
@@ -540,6 +543,8 @@ BEGIN_MESSAGE_MAP(DesignerPage, c1kitshell::LayoutPage)
     ON_BN_CLICKED(kControlDesignNoOldAge, &DesignerPage::OnChoiceChanged)
     ON_BN_CLICKED(kControlDesignLockLearning, &DesignerPage::OnChoiceChanged)
     ON_BN_CLICKED(kControlDesignHardier, &DesignerPage::OnChoiceChanged)
+    ON_BN_CLICKED(kControlDesignCoughMedicine, &DesignerPage::OnChoiceChanged)
+    ON_BN_CLICKED(kControlDesignInfertileOld, &DesignerPage::OnChoiceChanged)
     ON_CBN_SELCHANGE(kControlDesignSex, &DesignerPage::OnChoiceChanged)
     ON_WM_HSCROLL()
     ON_WM_CTLCOLOR()
@@ -573,7 +578,7 @@ void DesignerPage::create_controls() {
     make(randomise_, _T("BUTTON"), _T("Randomise"), BS_PUSHBUTTON | WS_TABSTOP,
          kControlDesignRandomise);
     make(swatch_, _T("STATIC"), _T(""), SS_LEFT | WS_BORDER, kControlDesignSwatch);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kGeneticsChoices; ++i) {
         make(genetics_[i], _T("BUTTON"), kGeneticsNames[i], BS_AUTOCHECKBOX | WS_TABSTOP,
              kControlDesignEatBetter + i);
     }
@@ -607,7 +612,7 @@ void DesignerPage::layout(int width, int height) {
     }
     place(swatch_, slider_left + slider_width + kMargin, y, swatch_size, swatch_size);
     y += kSliders * (line - 2) + kMargin;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kGeneticsChoices; ++i) {
         place(genetics_[i], kMargin, y, width - 2 * kMargin, line - 4);
         y += line - 4;
     }
@@ -625,7 +630,7 @@ CSize DesignerPage::smallest_size(CWnd& shown) const {
     const int text = measure_text_height(shown);
     const int line = button_height(text);
     const int controls = kMargin + kFaceRows + kMargin + line + 2 + kSliders * (line - 2) +
-                         kMargin + 4 * (line - 4);
+                         kMargin + kGeneticsChoices * (line - 4);
     const int below = kMargin + 2 * text + 8 + line + kMargin;
 
     const c1kit::ParentSet parents = sheet_.available_parents();
@@ -660,7 +665,7 @@ void DesignerPage::load_settings() {
     for (int i = 0; i < kSliders; ++i) {
         sliders_[i].SetPos(static_cast<int>((std::min)(read(kSliderSettings[i], 0x80), 255u)));
     }
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kGeneticsChoices; ++i) {
         genetics_[i].SetCheck(read(kGeneticsSettings[i], 0) != 0 ? BST_CHECKED : BST_UNCHECKED);
     }
     static_cast<void>(value);
@@ -678,7 +683,7 @@ void DesignerPage::save_settings() {
     for (int i = 0; i < kSliders; ++i) {
         registry->write_dword(kSliderSettings[i], static_cast<std::uint32_t>(sliders_[i].GetPos()));
     }
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < kGeneticsChoices; ++i) {
         registry->write_dword(kGeneticsSettings[i], genetics_[i].GetCheck() == BST_CHECKED ? 1 : 0);
     }
 }
@@ -699,6 +704,8 @@ c1kit::DesignerChoices DesignerPage::choices() const {
     choices.no_old_age_death = genetics_[1].GetCheck() == BST_CHECKED;
     choices.lock_learning = genetics_[2].GetCheck() == BST_CHECKED;
     choices.hardier_babies = genetics_[3].GetCheck() == BST_CHECKED;
+    choices.repair_medicine = genetics_[4].GetCheck() == BST_CHECKED;
+    choices.infertile_old_females = genetics_[5].GetCheck() == BST_CHECKED;
     return choices;
 }
 

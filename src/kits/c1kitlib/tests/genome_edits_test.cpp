@@ -70,6 +70,74 @@ int main(int argc, char** argv) {
     assert(edited[7].payload[1] == 160 && edited[8].payload[1] == 200);
     assert(edited.size() == parsed.size() + 7 && edited.back().id == 17);
 
+    // The stock norns' medicine reaction and their females' two emitters on
+    // the fertility locus; and genes beside them that must stay.
+    Gene youth = gene(1, 1, 1, {1, 2, 0, kChemicalOestrogen, 0, 17, 6, 6}, 23);
+    youth.switch_on_stage = 2;
+    Gene old_age = gene(1, 1, 2, {1, 2, 0, 0, 0, 82, 5, 6}, 23);
+    old_age.switch_on_stage = 5;
+    Gene old_male = old_age;
+    old_male.flags = 15;
+    Gene other_locus = old_age;
+    other_locus.payload[2] = 1;
+    Gene young = old_age;
+    young.switch_on_stage = 2;
+    const Gene medicine =
+        gene(1, 2, 3, {1, kChemicalCoughMedicine, 2, kChemicalHistamineA, 2, 23, 1, 0, 32}, 0);
+    const Gene swapped =
+        gene(1, 2, 4, {2, kChemicalHistamineA, 1, kChemicalCoughMedicine, 2, 23, 1, 0, 32}, 0);
+    const Gene other_medicine =
+        gene(1, 2, 5, {1, 102, 2, kChemicalHistamineA, 2, 23, 1, 0, 32}, 0);
+    const std::vector<Gene> stock = {youth, old_age, old_male, other_locus, young,
+                                     medicine, swapped, other_medicine};
+    edited = stock;
+    assert(repair_old_age_oestrogen(edited) == 1 && edited[1].payload[3] == kChemicalOestrogen);
+    for (const std::size_t kept : {0, 2, 3, 4}) {
+        assert(edited[kept].payload == stock[kept].payload);
+    }
+    // The stock reaction stays and its copy for Histamine B follows it, once.
+    assert(repair_cough_medicine(edited) == 1 && edited.size() == stock.size() + 1);
+    assert(edited[5].payload == medicine.payload && edited[5].id == medicine.id);
+    std::vector<std::uint8_t> cough = medicine.payload;
+    cough[3] = kChemicalHistamineB;
+    assert(edited[6].payload == cough && edited[6].id == 64 && edited[6].flags == medicine.flags &&
+           edited[6].family == 1 && edited[6].subtype == 2);
+    assert(edited[7].payload == swapped.payload && edited[8].payload == other_medicine.payload);
+    assert(repair_cough_medicine(edited) == 0 && repair_old_age_oestrogen(edited) == 0);
+
+    // The medicine as the second reactant; and the number 64 in use, which
+    // only another reaction's number makes unfit.
+    Gene receptor_65 = gene(1, 0, 65, {1, 0, 2, kChemicalAgeing, 155, 110, 255, 3});
+    Gene reaction_64 = other_medicine;
+    reaction_64.id = 64;
+    std::vector<Gene> numbered = {swapped, reaction_64, receptor_65};
+    assert(repair_cough_medicine(numbered) == 1 && numbered.size() == 4);
+    assert(numbered[1].payload[1] == kChemicalHistamineB && numbered[1].id == 65);
+    numbered = {other_medicine, receptor_65};
+    assert(repair_cough_medicine(numbered) == 0 && numbered.size() == 2);
+
+    // Each is a switch of its own.
+    for (const int which : {1, 2, 3}) {
+        DesignerChoices repair;
+        repair.repair_medicine = (which & 1) != 0;
+        repair.infertile_old_females = (which & 2) != 0;
+        std::vector<std::uint8_t> repaired = write_genome(stock);
+        std::vector<Gene> expected = stock;
+        std::string expected_summary;
+        if (repair.repair_medicine) {
+            repair_cough_medicine(expected);
+            expected_summary = "cough medicine genes added: 1";
+        }
+        if (repair.infertile_old_females) {
+            repair_old_age_oestrogen(expected);
+            expected_summary += std::string(expected_summary.empty() ? "" : "; ") +
+                                "old age genes repaired: 1";
+        }
+        std::string repair_summary;
+        assert(apply_designer_choices(repaired, repair, &repair_summary));
+        assert(repaired == write_genome(expected) && repair_summary == expected_summary);
+    }
+
     std::vector<std::uint8_t> bytes = file;
     DesignerChoices all;
     all.eat_better = all.no_old_age_death = all.lock_learning = all.hardier_babies = true;
