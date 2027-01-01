@@ -30,6 +30,7 @@ constexpr std::uint8_t kChemicalAgeing = 56;
 constexpr std::uint8_t kChemicalGlucose = 58;
 constexpr std::uint8_t kChemicalGlycogen = 59;
 constexpr std::uint8_t kChemicalOestrogen = 63;
+constexpr std::uint8_t kChemicalAdrenaline = 69;
 constexpr std::uint8_t kChemicalCoughMedicine = 103;
 constexpr std::uint8_t kChemicalHistamineA = 232;  // sneezing
 constexpr std::uint8_t kChemicalHistamineB = 233;  // coughing
@@ -263,6 +264,27 @@ inline int repair_old_age_oestrogen(std::vector<Gene>& genes) {
     return changed;
 }
 
+// An emitter with this flag gives its whole amount; one without it gives
+// amount * (source - threshold) / 256, rounded down.
+constexpr std::uint8_t kEmitterFixedAmount = 2;
+
+// "Boredom raises adrenaline".  In the stock norns the drive emitters of
+// pain, hunger, loneliness, crowdedness and fear give a fixed amount of
+// Adrenaline.  Boredom's (creature tissue 5, locus 10) lacks the flag, and
+// with its threshold of 232 and amount of 7 it always rounds to 0.
+inline int repair_boredom_adrenaline(std::vector<Gene>& genes) {
+    int changed = 0;
+    for (Gene& gene : genes) {
+        if (is_emitter(gene) && gene.payload[0] == 1 && gene.payload[1] == 5 &&
+            gene.payload[2] == 10 && gene.payload[3] == kChemicalAdrenaline &&
+            (gene.payload[7] & kEmitterFixedAmount) == 0) {
+            gene.payload[7] |= kEmitterFixedAmount;
+            ++changed;
+        }
+    }
+    return changed;
+}
+
 // What the Designer applies, as switches.
 struct DesignerChoices {
     bool eat_better = false;
@@ -271,6 +293,7 @@ struct DesignerChoices {
     bool hardier_babies = false;
     bool repair_medicine = false;
     bool infertile_old_females = false;
+    bool boredom_adrenaline = false;
 };
 
 // Applies the chosen edits to a genome file; false, and the bytes
@@ -302,6 +325,9 @@ inline bool apply_designer_choices(std::vector<std::uint8_t>& genome,
     }
     if (choices.infertile_old_females) {
         note("old age genes repaired:", repair_old_age_oestrogen(genes));
+    }
+    if (choices.boredom_adrenaline) {
+        note("boredom genes repaired:", repair_boredom_adrenaline(genes));
     }
     genome = write_genome(genes);
     if (summary != nullptr) {

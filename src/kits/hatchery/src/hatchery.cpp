@@ -528,10 +528,12 @@ constexpr const TCHAR* kGeneticsNames[] = {
     _T("Hardier babies: more birth reserves and immunity to every antigen"),
     _T("Fix: cough medicine works on coughs, not just sneezes"),
     _T("Fix: old females become infertile"),
+    _T("Fix: boredom raises adrenaline, 7 every 25 updates"),
 };
 constexpr const char* kGeneticsSettings[] = {"Designer Eat Better", "Designer No Old Age",
                                              "Designer Lock Learning", "Designer Hardier",
-                                             "Designer Cough Medicine", "Designer Infertile Old"};
+                                             "Designer Cough Medicine", "Designer Infertile Old",
+                                             "Designer Boredom Adrenaline"};
 
 } // namespace
 
@@ -545,6 +547,7 @@ BEGIN_MESSAGE_MAP(DesignerPage, c1kitshell::LayoutPage)
     ON_BN_CLICKED(kControlDesignHardier, &DesignerPage::OnChoiceChanged)
     ON_BN_CLICKED(kControlDesignCoughMedicine, &DesignerPage::OnChoiceChanged)
     ON_BN_CLICKED(kControlDesignInfertileOld, &DesignerPage::OnChoiceChanged)
+    ON_BN_CLICKED(kControlDesignBoredom, &DesignerPage::OnChoiceChanged)
     ON_CBN_SELCHANGE(kControlDesignSex, &DesignerPage::OnChoiceChanged)
     ON_WM_HSCROLL()
     ON_WM_CTLCOLOR()
@@ -706,6 +709,7 @@ c1kit::DesignerChoices DesignerPage::choices() const {
     choices.hardier_babies = genetics_[3].GetCheck() == BST_CHECKED;
     choices.repair_medicine = genetics_[4].GetCheck() == BST_CHECKED;
     choices.infertile_old_females = genetics_[5].GetCheck() == BST_CHECKED;
+    choices.boredom_adrenaline = genetics_[6].GetCheck() == BST_CHECKED;
     return choices;
 }
 
