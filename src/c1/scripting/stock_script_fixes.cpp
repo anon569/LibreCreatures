@@ -221,7 +221,70 @@ constexpr StockScriptFix kStockScriptFixes[] = {
     {136, 2, 15, 7, 17, kEatPlantStock, kEatPlantFixed},
 };
 
+// Scripts of the COBs in the game's folder.  Each has two texts: the one the
+// COB was published with, and the one of the GOG release's fix pack.
+//
+// Coconut piece (2 6 10 4) and Albian Carrot Beetle (2 10 12 4): the pick-up
+// script sets actv 1, and a creature picks its food up before the bite
+// (Activate 1), which is refused while the object is already in that state
+// (SimpleObject::handle_queued_event).  So the bite fails and disappoints.
+// The script now sets actv 1 only when the hand picks the object up, and
+// clears it when a creature does, also one that takes it out of the hand.  An
+// object in the hand has no carrier: `carr` is 0 there, never `pntr`
+// (SimpleObject::handle_queued_event_4).
+//
+// Bouncy carrot (2 6 8 1): a copy of the stock carrot's Activate 1, with the
+// same fault and the same repair (row 135).
+constexpr StockScriptFix kCobScriptFixes[] = {
+    {137, 2, 6, 10, 4,
+     "setv actv 1,tick 0,endm",
+     "setv actv 0,doif carr eq 0,setv actv 1,endi,tick 0,endm"},
+    {137, 2, 10, 12, 4,
+     "setv actv 1,base 12 anim [0123443210R],endm",
+     "setv actv 0,doif carr eq 0,setv actv 1,endi,"
+     "base 12 anim [0123443210R],endm"},
+    {137, 2, 10, 12, 4,
+     "setv actv 1 base 12 anim [0123443210R] endm",
+     "setv actv 0 doif carr eq 0 setv actv 1 endi "
+     "base 12 anim [0123443210R] endm"},
+    {138, 2, 6, 8, 1,
+     "doif pose gt 4 stim writ from 10 255 0 0 35 100 34 70 57 100 0 0 "
+     "snde chwp pose 0 setv attr 64 endi,endm",
+     "doif pose gt 4 stim writ from 10 255 0 0 35 100 34 70 57 100 0 0 "
+     "snde chwp pose 0 setv attr 64 endi,setv actv 0,endm"},
+    {138, 2, 6, 8, 1,
+     "doif pose gt 4 stim writ from 10 255 0 0 35 100 34 70 57 100 0 0 "
+     "snde chwp pose 0 setv attr 64 endi endm",
+     "doif pose gt 4 stim writ from 10 255 0 0 35 100 34 70 57 100 0 0 "
+     "snde chwp pose 0 setv attr 64 endi setv actv 0 endm"},
+};
+
+bool matches(const StockScriptFix& fix, const ScriptClassifier& classifier,
+             std::string_view text) {
+    return classifier.family == fix.family && classifier.genus == fix.genus &&
+           classifier.species == fix.species &&
+           static_cast<std::uint8_t>(classifier.event) == fix.event &&
+           text == fix.stock;
+}
+
 } // namespace
+
+const std::vector<StockScriptFix>& cob_script_fixes() {
+    static const std::vector<StockScriptFix> fixes(
+        std::begin(kCobScriptFixes), std::end(kCobScriptFixes));
+    return fixes;
+}
+
+std::string_view repaired_cob_script(ScriptClassifier classifier,
+                                     std::string_view text,
+                                     bool (*row_fixed)(int row)) {
+    for (const StockScriptFix& fix : cob_script_fixes()) {
+        if (matches(fix, classifier, text) && row_fixed(fix.row)) {
+            return fix.fixed;
+        }
+    }
+    return text;
+}
 
 const std::vector<StockScriptFix>& stock_script_fixes() {
     static const std::vector<StockScriptFix> fixes(
@@ -249,6 +312,10 @@ bool stock_script_row_fixed(int row) {
         return LC_FIX(135);
     case 136:
         return LC_FIX(136);
+    case 137:
+        return LC_FIX(137);
+    case 138:
+        return LC_FIX(138);
     default:
         return false;
     }
@@ -259,20 +326,18 @@ std::vector<const StockScriptFix*> repair_stock_scripts(
     std::vector<const StockScriptFix*> applied;
     const std::size_t script_count =
         (std::min)(g_script_definition_count, kScriptDefinitionCapacity);
-    for (const StockScriptFix& fix : stock_script_fixes()) {
-        if (!row_fixed(fix.row)) {
-            continue;
-        }
-        for (std::size_t index = 0; index < script_count; ++index) {
-            ScriptDefinitionEntry& entry = g_script_definition_entries[index];
-            const ScriptClassifier& classifier = entry.classifier_event;
-            if (classifier.family == fix.family &&
-                classifier.genus == fix.genus &&
-                classifier.species == fix.species &&
-                static_cast<std::uint8_t>(classifier.event) == fix.event &&
-                entry.script_text == fix.stock) {
-                entry.script_text.assign(fix.fixed);
-                applied.push_back(&fix);
+    for (const auto* fixes : {&stock_script_fixes(), &cob_script_fixes()}) {
+        for (const StockScriptFix& fix : *fixes) {
+            if (!row_fixed(fix.row)) {
+                continue;
+            }
+            for (std::size_t index = 0; index < script_count; ++index) {
+                ScriptDefinitionEntry& entry =
+                    g_script_definition_entries[index];
+                if (matches(fix, entry.classifier_event, entry.script_text)) {
+                    entry.script_text.assign(fix.fixed);
+                    applied.push_back(&fix);
+                }
             }
         }
     }
