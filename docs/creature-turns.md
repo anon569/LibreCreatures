@@ -391,6 +391,23 @@ Seeds 1 to 8; four norns and a grendel in each world.
 - The reach is pose 6 for 0.9% of all creature time, about 600 times a
   world.
 
+The table was measured before the shipped creatures' joints were corrected
+(rows 116 to 118 and 121), which moves the standing foot of some creatures
+by a few pixels. The same eight worlds were run again with those rows in:
+
+| | Rows off | Rows on |
+| --- | --- | --- |
+| Flinches, sneezes and coughs | 2,177 | 1,885 |
+| of them longer than 30 ticks | 21, 24,688 ticks together | 0 |
+| the longest, ticks | 21,966 | 19 |
+| Stays of 3 ticks or more in the front or back view | 1,211, 18,406 ticks together | 0 |
+| Spontaneous turns with the link in the creature's own hand | 9,940 | 0 |
+
+The longest is a cough of the grendel with a carried object, 6,275 turns
+long, which lasted until the run ended. In four of the worlds
+the native build and the original were run again, too, and wrote the same
+event file, byte for byte.
+
 ### 5.3 The creatures' life
 
 From the first turn that a row changes, two runs of one seed are two
