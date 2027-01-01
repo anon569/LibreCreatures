@@ -31,6 +31,14 @@ constexpr std::uint32_t kSoundChannelCount = 32;
 constexpr std::uint32_t kSoundCacheCapacityBytes = 32 * 1024 * 1024;
 constexpr std::uint32_t kNativeSoundCacheCapacityBytes = 0x80000;  // row 36
 
+// The norn voices' syllable "boh": the female file, the female "beh" that
+// it is a copy of in the shipped game, and the male file
+// (docs/original-bugs.md row 130).  A sound's id is the four characters of
+// its file name, the first in the low byte.
+constexpr SoundId kFemaleBohSound = 0x31686f62;  // "boh1"
+constexpr SoundId kFemaleBehSound = 0x31686562;  // "beh1"
+constexpr SoundId kMaleBohSound = 0x30686f62;    // "boh0"
+
 struct SoundFormat {
     std::uint16_t format_tag = 0;
     std::uint16_t channel_count = 0;
@@ -169,6 +177,11 @@ public:
     }
     void destroy_cached_sound(CachedSound* cached_sound);
     void clear_sound_cache();
+    // Takes one sound out of the cache, stopping it where it plays, so
+    // that its next use loads the file again.  Not in the original: for a
+    // sound whose loading a LibreFixes row changes (row 130), when the row
+    // is switched while the game runs.
+    void forget_cached_sound(SoundId sound_id);
     int stop_continuous_sound(std::uint32_t channel_handle, bool fade_out);
     bool mixer_suspended() const { return mixer_suspended_flag_; }
     bool continuous_channel_is_playing(SoundChannelHandle channel_handle);
@@ -208,6 +221,8 @@ public:
     int target_master_attenuation() const { return target_master_attenuation_; }
 
 private:
+    bool make_female_boh(std::vector<std::uint8_t>& file_bytes);
+
     SoundSystemHost& host_;
     void* direct_sound_ = nullptr;
     void* primary_sound_buffer_ = nullptr;

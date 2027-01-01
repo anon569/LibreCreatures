@@ -167,6 +167,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   computer is pushed.  CE emptied the typed text on every push, by a
   creature too, while the hand's bubble still showed it, so Enter said
   nothing or only what was typed after the push.  (row 96)
+- A creature that says what it is doing ("push toy") is voiced once.  CE
+  played every syllable of such a phrase twice at the same moment, so it
+  was twice as loud as any other speech and its loud syllables clipped.
+  The speech bubbles are as in CE.  (row 129)
 
 ### Scripts (CAOS)
 
@@ -261,6 +265,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The hand lets go of an object or creature that a script moves with
   `mcrt` while it is carried, instead of freezing.  What `mcrt` takes from
   the hand or off a vehicle is drawn on its own plane again.  (row 111)
+- The game window no longer takes files dropped on it.  The original opened
+  any dropped file as a world: anything else crashed it, and a world was
+  saved over the one being played.  (row 115)
 - A held object hangs in the hand's grip, centred between the fingers
   and the thumb, not off to one side; it drops where it is drawn.  From
   LibreC2e, by Jeff Dehut.  (row 91)
@@ -272,6 +279,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   so the player's norn stays selected and its kits stay open.  (row 30)
 - Clicking an object on the event bar scrolls to it even with Smooth
   Scrolling on.  (row 68)
+- The status bar shows a change of the life force, the score or the world
+  clock at the next world step.  CE updates the three every hundredth step.
 - A middle-button drag of the view ends when the middle button is no
   longer held, even if its release went to another window (a menu opened
   from the keyboard during the drag); it no longer follows the mouse with
@@ -289,6 +298,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   sounds without an error.  (row 36)
 - Looping sounds come back after Mute is turned off and after the game
   window gets focus again.  (row 62)
+- A female norn says "boh" where a male does.  The game's female "boh"
+  file is a copy of the female "beh", so females began "come", "cold" and
+  many other words with another syllable than males.  The missing syllable
+  is made in memory from the male one, half an octave higher like every
+  other female syllable.  No file is changed, and a `boh1.wav` that is not
+  that copy is played as it is.  (row 130)
 
 ### World data
 
@@ -345,10 +360,23 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - Above 100% display scaling, the toolbar's pictures and buttons are
   enlarged by the whole multiple nearest the display scale (doubled from
   150%, tripled from 250%), with every pixel kept sharp, and the speech
-  box (the combo where words are typed for the hand to say) and its text
-  grow with them.  CE left the toolbar at its 96 DPI size
+  box (the combo where words are typed for the hand to say), its arrow and
+  its text grow with them.  CE left the toolbar at its 96 DPI size
   while the menus and status bar grew.  View > Toolbar size (automatic,
-  normal, double) chooses the size instead; it applies from the next start.
+  normal, double) chooses the size instead.
+- A toolbar at twice its size shows more detailed icons, 32 pixels wide and
+  high.  Six kits have one from 1996 in their program (Owner's, Science,
+  Breeder's, Observation, Score and Funeral); the other buttons have new
+  drawings of what their picture shows.  On a disabled button they keep
+  their light and dark, in shades of grey.  View > Toolbar size > Detailed
+  icons turns them off, and the enlarged pictures come back.
+- In a window too narrow for the toolbar, the speech box gets shorter and
+  the buttons move closer together; CE cut the last buttons off, as a still
+  narrower window does here.  With the ten standard kits the bar fits from
+  486 pixels inside the window's frame instead of 636, and at double size
+  from 888 instead of 1260.
+- The speech box takes all of the 24 characters that the hand can say: a
+  text wider than the box scrolls in it.  CE took only what fitted.
 
 ### Kit protocol (in the game)
 
@@ -368,6 +396,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   nothing.  CE crashed on a lobe past the ninth and summed other memory
   for the rest.  (row 103)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
+- The Tools menu lists each kit once, also after a kit has registered
+  itself while the game runs.  (row 119)
 - The toolbar and the Tools menu show the kits in the order of the 1996
   kits, with the Biochemistry Kit after the Observation Kit.  CE showed them
   in slot order, which put it second.  A slot without a kit leaves no gap
@@ -446,7 +476,8 @@ are fixed.
   kept.  (12 fixes)
 - **Ecology Kit (new, Tools slot 10):** a map of the world, with rooms
   coloured by temperature, crowding, food, toys or disease, every creature
-  and every egg.  A click on a creature selects it and tracks it.
+  and every egg.  A click on a creature selects it and tracks it.  Its
+  toolbar button shows a flower.
 
 ## neorender build only
 
@@ -460,10 +491,13 @@ are fixed.
   drawing.
 - **View menu:** Zoom (1x, 2x, scale world height to window), Maximum
   detail (SPR, S32, @2x S32) and Creature's view size (automatic, normal,
-  double; automatic is double from 150% display scaling).
+  double; automatic is the whole multiple nearest the display scale, as
+  the toolbar's is).
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.
+- **View > Keep display awake** (off by default): the display stays on and
+  the screen saver does not start while the game is open.
 - **World speed:** 1x, 2x, 5x and 10x.  The world clock, ages and timers
   run that much faster.
 - **Developer view > Show rooms:** room outlines, with room numbers on
@@ -479,12 +513,14 @@ In `HKCU\Software\Gameware Development\Creatures 1\1.0`.  CE ignores them.
 | `Maximised` | both | The game window was maximised when it closed. |
 | `ExtendedBrainGrid` | both | 1: lobes may use the 208 x 208 grid.  Off by default. |
 | `ToolbarSize` | both | View > Toolbar size: 0 automatic, 1 normal, 2 double. |
+| `DetailedToolbar` | both | View > Toolbar size > Detailed icons: 1 on (the default), 0 off. |
 | `Zoom` | neorender | View > Zoom. |
 | `EyeViewZoom` | neorender | View > Creature's view size: 0 automatic, 1 normal, 2 double. |
 | `MaxImageDetail` | neorender | View > Maximum detail. |
 | `SmoothMotion` | neorender | View > Smooth motion. |
 | `WorldSpeed` | neorender | View > World speed. |
 | `ShowRooms` | neorender | View > Developer view > Show rooms. |
+| `KeepDisplayAwake` | neorender | View > Keep display awake. |
 | `Renderer` | neorender | `gdi` for the 8-bit GDI drawing. |
 
 ## For developers

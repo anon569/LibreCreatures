@@ -284,6 +284,7 @@ public:
 class SpeechHost final : public creatures::Creature::CreatureSpeechHost {
 public:
     void speak(creatures::Creature&, std::string_view) override { g_lc_trace.spoke = true; }
+    void show_speech_bubble(creatures::Creature&, std::string_view) override { g_lc_trace.spoke = true; }
 };
 class NoRenderables final : public objects::ObjectRenderableSetHost {
 public:

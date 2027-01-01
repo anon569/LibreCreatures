@@ -14,7 +14,7 @@ struct WorldStatisticsRect {
 };
 
 // This is the small, platform-neutral message projection consumed by the
-// Ctrl+period close shortcut. USER32's MSG and GetKeyState remain in the
+// Ctrl+Delete close shortcut. USER32's MSG and GetKeyState remain in the
 // native window adapter.
 struct WorldStatisticsKeyMessage {
     std::uint32_t message = 0;

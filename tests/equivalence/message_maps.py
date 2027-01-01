@@ -63,6 +63,8 @@ EXPLAINED = {
     ("only original", "C1MainFrame", ("WM_INITMENU",)): "forwards to CFrameWnd::OnInitMenu only",
     ("only LC", "C1MainFrame", ("ON_NOTIFY_EX_RANGE", "TTN_NEEDTEXTA")): "toolbar tooltips (row 67)",
     ("only LC", "C1MainFrame", ("ON_NOTIFY_EX_RANGE", "TTN_NEEDTEXTW")): "toolbar tooltips (row 67)",
+    ("only LC", "C1MainFrame", ("WM_SYSCOMMAND",)):
+        "View > Keep display awake turns the screen saver down",
     ("only LC", "C1WindowsView", ("WM_DESTROY",)): "LC releases its renderer on destroy",
     ("only LC", "C1WindowsView", ("MSG", "kSdlFrameMessage")): "neorender: SDL frame",
     ("only LC", "C1EyeViewWindow", ("MSG", "kSdlFrameMessage")): "neorender: SDL frame",
@@ -76,8 +78,6 @@ EXPLAINED = {
     ("only LC", "C1DebugConsoleDialog", ("CMD", 1026)): "Close button (the original's 1026 too)",
     ("only original", "C1NativeVolumeDialog", ("WM_CLOSE",)):
         "the original hides the dialog; LC's default close (Cancel) hides it too",
-    ("only original", "C1WorldStatisticsFrame", ("WM_CLOSE",)):
-        "CFrameWnd's own close destroys the window, as the original's handler does",
     # The event bar: an open question (single click in LC, double click in
     # the original), left as it is until decided.
     ("only original", "C1EventBar", ("WM_LBUTTONDBLCLK",)): "open question: double-click",
