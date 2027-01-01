@@ -18,6 +18,12 @@
 // 5) and QueueEventForCreaturesInSpeechRange (00422f90) are recorders;
 // LC's speech hosts record the same.
 //
+// Row 129: at the end of an action phrase LC raises Speak's bubble and does
+// not voice the phrase a second time.  Where native's Speak has the same
+// text at the same place in what was said, that is the row's whole
+// difference: it is counted and then taken as equal, so the rest of the
+// case is still compared and anything else the row changed would show.
+//
 // Each case: random records (words of 1 to 12 letters, real and made up,
 // any reinforcement), a random classifier (either sex partition), then 24
 // random operations: initialize the records, initialize the default
@@ -173,7 +179,22 @@ public:
 class SpeechHost final : public creatures::Creature::CreatureSpeechHost {
 public:
     void speak(creatures::Creature&, std::string_view phrase) override { g_lc_said.emplace_back(phrase); }
+    void show_speech_bubble(creatures::Creature&, std::string_view phrase) override {
+        g_lc_said.push_back("bubble:" + std::string(phrase));
+    }
 };
+// Row 129: LC's bubbles without a voice that stand where native's Speak has
+// the same text; each is counted and replaced by native's entry.
+long take_bubbles_as_native_speech() {
+    long taken = 0;
+    for (std::size_t i = 0; i < g_lc_said.size() && i < g_native_said.size(); ++i) {
+        if (g_lc_said[i] == "bubble:" + g_native_said[i]) {
+            g_lc_said[i] = g_native_said[i];
+            ++taken;
+        }
+    }
+    return taken;
+}
 class SourceHost final : public creatures::Creature::StimulusSourceHost {
 public:
     creatures::AttentionClassifier classify(const objects::Object& o) const override {
@@ -274,6 +295,7 @@ int main(int argc, char** argv) {
     SourceHost sources;
     PhraseHost phrases;
     long differing = 0, operations = 0, spoken = 0, relearned = 0;
+    long voiced_once = 0, voiced_once_alone = 0;
     const char* names[] = {"initialize records", "default vocabulary", "hear a word", "hear a word", "hear a word",
                            "regenerate", "normalize", "drive phrase", "action phrase"};
     for (long index = 0; index < cases; ++index) {
@@ -300,6 +322,7 @@ int main(int argc, char** argv) {
 
         std::string first;
         char text_buffer[256];
+        long voiced_once_here = 0;
         for (int op = 0; op < 24 && first.empty(); ++op, ++operations) {
             g_native_said.clear();
             g_lc_said.clear();
@@ -376,6 +399,7 @@ int main(int argc, char** argv) {
                 break;
             }
             spoken += static_cast<long>(g_native_said.size());
+            voiced_once_here += take_bubbles_as_native_speech();
             auto note = [&](const std::string& what) {
                 if (first.empty()) {
                     std::snprintf(text_buffer, sizeof text_buffer, "op %d %s (record %u): ", op, names[which],
@@ -411,11 +435,19 @@ int main(int argc, char** argv) {
             if (g_native_rand != g_lc_rand) note("rand state");
             if (which >= 2 && which <= 4 && creature->learned_word_record(r).reinforcement == 0x3c) ++relearned;
         }
-        if (!first.empty() || index == verbose_case) {
-            std::printf("case %ld: %s\n", index, first.empty() ? "same" : first.c_str());
+        voiced_once += voiced_once_here;
+        if (!first.empty()) {
+            std::printf("case %ld: %s\n", index, first.c_str());
+        } else if (voiced_once_here != 0) {
+            std::printf("case %ld: only the second voicing of an action phrase (row 129)\n", index);
+            ++voiced_once_alone;
+        } else if (index == verbose_case) {
+            std::printf("case %ld: same\n", index);
         }
-        if (!first.empty()) ++differing;
+        if (!first.empty() || voiced_once_here != 0) ++differing;
     }
+    std::printf("row 129: %ld action phrases voiced once, %ld cases differ by that alone\n", voiced_once,
+                voiced_once_alone);
     std::printf("covered: %ld operations, %ld words spoken, %ld relearned\n", operations, spoken, relearned);
     std::printf("%ld cases: %ld differ%s\n", cases, differing, all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;
