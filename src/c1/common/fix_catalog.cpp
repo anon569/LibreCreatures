@@ -114,6 +114,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {129, "action phrases are voiced once", "Creatures", FixTier::default_on},
     {130, "female norns say \"boh\", not \"beh\"", "Kit protocol and sound", FixTier::default_on},
     {134, "a world opened by a script is saved to its own file", "World, objects and vehicles", FixTier::locked},
+    {135, "a pushed carrot does not stay active", "World data (repaired on load)", FixTier::default_on},
+    {136, "eating a harmless herb does not disappoint", "World data (repaired on load)", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

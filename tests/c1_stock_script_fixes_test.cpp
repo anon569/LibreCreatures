@@ -1,6 +1,6 @@
 // The repairs of the shipped world's scripts
 // (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to
-// 72, 92, 98 and 108.
+// 72, 92, 98, 108, 135 and 136.
 // Build: c++ -std=c++20 -I src/c1 -I include
 //            tests/c1_stock_script_fixes_test.cpp
 //            src/c1/scripting/stock_script_fixes.cpp
@@ -200,7 +200,7 @@ void test_changed_scripts_kept() {
                             : static_cast<char>(number[digit] + 1);
 
         ScriptClassifier other_species = classifier_of(fix);
-        other_species.species = static_cast<std::uint8_t>(fix.species + 1);
+        other_species.species = 200;  // no fix is for it
         ScriptClassifier other_event = classifier_of(fix);
         other_event.event = static_cast<ScriptEvent>(fix.event == 0 ? 1 : 0);
         assert(fix_for(other_species) == nullptr);
@@ -326,6 +326,44 @@ void test_laid_egg_without_timer() {
         assert(!laid_egg_without_timer(egg, 0, 0, timer, false));
     }
     assert(!laid_egg_without_timer(egg, 0, 0, 0, true));
+}
+
+// Row 135 adds one command to the carrot's Activate 1: "setv actv 0", after
+// the branch that feeds, so an unripe carrot's push clears the state too.
+void test_carrot_clears_active() {
+    const StockScriptFix* fix = fix_for(classifier_of(2, 6, 3, 1));
+    assert(fix != nullptr && fix->row == 135);
+    auto stock = commands_of(fix->stock);
+    const auto fixed = commands_of(fix->fixed);
+    assert(std::count(stock.begin(), stock.end(), "setv actv 0") == 0);
+    assert(stock.size() >= 2 && stock[stock.size() - 2] == "endi");
+    stock.insert(stock.end() - 1, "setv actv 0");
+    assert(stock == fixed);
+}
+
+// Row 136 takes one command out of the creature's script for eating each
+// harmless herb: the pick-up (event 4).  The bite (event 0) and the waits
+// stay.  The poisonous herbs (2 4 12 and 14) and the weeds (2 15) keep
+// their script, and so do the plants a creature can carry and the food.
+void test_plants_not_picked_up() {
+    std::set<std::pair<int, int>> plants;
+    for (const StockScriptFix& fix : fixes()) {
+        if (fix.row != 136) continue;
+        assert(fix.family == 2 && fix.event == 17);
+        plants.emplace(fix.genus, fix.species);
+        auto stock = commands_of(fix.stock);
+        const auto fixed = commands_of(fix.fixed);
+        const auto pick_up =
+            std::find(stock.begin(), stock.end(), "mesg writ _it_ 4");
+        assert(pick_up != stock.end());
+        stock.erase(pick_up);
+        assert(stock == fixed);
+        assert(std::count(fixed.begin(), fixed.end(), "mesg writ _it_ 4") == 0);
+        assert(std::count(fixed.begin(), fixed.end(), "mesg writ _it_ 0") == 1);
+    }
+    const std::set<std::pair<int, int>> expected = {
+        {4, 9}, {4, 10}, {4, 11}, {4, 13}};
+    assert(plants == expected);
 }
 
 const StockScriptFix& shower() {
@@ -610,6 +648,8 @@ int main(int argc, char** argv) {
     test_shower_dose();
     test_lay_egg_order();
     test_laid_egg_without_timer();
+    test_carrot_clears_active();
+    test_plants_not_picked_up();
     if (argc > 1) {
         test_world_files(argv[1]);
         test_genomes(argv[1]);
