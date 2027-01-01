@@ -71,6 +71,7 @@
 #include "windows_gdi_host.hpp"
 #include "windows_registry_host.hpp"
 #include "windows_main_frame_host.hpp"
+#include "windows_main_toolbar.hpp"
 #include "windows_menus_host.hpp"
 #include "mfc_document_archives.hpp"
 #include "mfc_creature_archives.hpp"
@@ -139,8 +140,8 @@ enum class WorldZoom : std::uint32_t { one = 0, two = 1, fit_height = 2 };
 constexpr UINT kViewZoomFirst = 32944;
 constexpr UINT kViewDetailFirst = 32947;
 constexpr UINT kViewEyeZoomFirst = 32950;
-// Creature's view size > Automatic: double when the display is scaled to
-// 150% or more, normal below.
+// Creature's view size > Automatic: enlarged by the whole multiple nearest
+// the display scale, as an automatic toolbar is.
 constexpr UINT kViewEyeZoomAuto = 32962;
 // Not native (neorender): View > World speed, 1x 2x 5x 10x.  The world
 // steps that many times as often; everything in it counts steps, so the
@@ -150,9 +151,17 @@ constexpr UINT kWorldSpeedFirst = 32953;
 constexpr UINT kShowRooms = 32957;
 constexpr UINT kRoomTipFormat = 32958;
 // Not native: View > Toolbar size, automatic, normal, double.  Stored as
-// the ToolbarSize setting (0, 1, 2); the toolbar is built at start, so a
-// change shows from the next start.
+// the ToolbarSize setting (0, 1, 2).
 constexpr UINT kToolbarSizeFirst = 32959;
+// View > Toolbar size > Detailed icons, on a toolbar of twice or four times
+// its size: the DetailedToolbar setting, on unless it is 0.
+constexpr UINT kDetailedToolbar = 32964;
+// The whole multiple nearest the display scale, by which an automatic
+// toolbar and an automatic Creature's view are enlarged.
+int automatic_toolbar_scale();
+// Not native: View > Keep display awake, off unless chosen.  Setting
+// KeepDisplayAwake.
+constexpr UINT kKeepDisplayAwake = 32963;
 constexpr int kWorldSpeeds[] = {1, 2, 5, 10};
 class C1WindowsView;
 void set_world_view_safe_frame(C1WindowsView* view,
@@ -175,14 +184,6 @@ class C1TipDialogWindow;
 // in AfxWinMain before any C1 policy can run.
 
 
-// The main toolbar: CToolBar with the button-face erase the system class
-// provides on Windows.
-class C1MainToolBar final : public CToolBar {
-protected:
-    afx_msg BOOL OnEraseBkgnd(CDC* dc);
-    DECLARE_MESSAGE_MAP()
-};
-
 class C1EventBar final : public CStatusBar,
                          public creatures1::ui::EventBarWindowApi {
 public:
@@ -191,6 +192,8 @@ public:
     void update_status_panes(creatures1::ui::EventBarStatusApi& status);
 
     void refresh_object_display_panes(creatures1::ui::EventBarStatusApi& status, const creatures1::ui::EventBarObjectPolicyApi& policy);
+
+    void update_object_display_panes(creatures1::ui::EventBarStatusApi& status, const creatures1::ui::EventBarObjectPolicyApi& policy);
 
     void add_object(creatures1::objects::Object* object, creatures1::ui::EventBarObjectPolicyApi& policy);
 
@@ -274,6 +277,7 @@ public:
     bool create();
 
     void refresh_event_bar_status(C1WindowsDocument& document);
+    void update_event_bar_status(C1WindowsDocument& document);
     void bind_event_bar_document(C1WindowsDocument* document);
     void remove_event_bar_object(C1WindowsDocument& document,
                                  creatures1::objects::Object& object,
@@ -298,6 +302,8 @@ public:
     // if the kit has no COM registration or no matching .bmp -- the caller
     // falls back to the shared toolbar bitmap's type-code slot in that case.
     int add_kit_toolbar_bitmap(std::string_view prog_id);
+    // Not native: EmbeddedKitMenuApi::add_program_icon.
+    int add_kit_program_icon(std::string_view prog_id, int image_index);
     void GetMessageString(UINT command_id, CString& message) const override;
     // The native frame carries one COleDispatchDriver per embedded-kit slot;
     // a slot is connected when its driver holds an IDispatch.  Population is
@@ -356,6 +362,11 @@ public:
     afx_msg void OnUpdateWorldSpeed(CCmdUI* command_ui);
     afx_msg void OnToolbarSize(UINT command_id);
     afx_msg void OnUpdateToolbarSize(CCmdUI* command_ui);
+    afx_msg void OnKeepDisplayAwake();
+    afx_msg void OnUpdateKeepDisplayAwake(CCmdUI* command_ui);
+    afx_msg void OnSysCommand(UINT command, LPARAM parameter);
+    afx_msg void OnDetailedToolbar();
+    afx_msg void OnUpdateDetailedToolbar(CCmdUI* command_ui);
     afx_msg void OnCreateMaleNorn();
     afx_msg void OnCreateFemaleNorn();
     afx_msg void OnMuteCreatureVoices();
@@ -379,6 +390,7 @@ public:
 
     void activate_frame_native(int show_command);
     void ActivateFrame(int show_command) override;
+    void RecalcLayout(BOOL notify = TRUE) override;
     // Not native: the "Maximised" value saved beside WindowPosn.
     bool saved_window_maximised() const;
 
@@ -596,8 +608,12 @@ private:
 
     std::unique_ptr<creatures1::application::CMainFrame> frame_policy_;
     C1MainToolBar main_toolbar_;
+    UINT toolbar_size_ = 0;  // the ToolbarSize setting
+    bool detailed_toolbar_ = true;  // the DetailedToolbar setting
+    // How many times its size the toolbar is shown at.
+    int toolbar_multiple() const;
     C1EventBar event_bar_;
-    CComboBox creature_selector_;
+    C1SpeechBox creature_selector_;
     CFont selector_font_;
     std::unique_ptr<C1NativeVolumeDialogHost> volume_dialog_host_;
     bool min_max_update_in_progress_ = false;
@@ -636,9 +652,14 @@ public:
 
     int add_toolbar_bitmap(std::string_view /*prog_id*/) override;
 
+    int add_program_icon(std::string_view prog_id, int image_index) override;
+
     void set_toolbar_button(std::size_t position, std::uint32_t command_id, int image_index) override;
 
     void append_tool_menu_item(std::uint32_t command_id, std::string_view display_name) override;
+
+    // For a kit that registers itself while the game runs (row 119).
+    void remove_tool_menu_item(std::uint32_t command_id);
 
     void invalidate_toolbar_and_menu() override;
 
@@ -923,8 +944,15 @@ public:
 
     creatures1::creatures::CreatureSelectionEntry* selection_at(std::size_t index) const override;
 
+private:
+    // The raw store, one step of SetSelectedCreature @ 0x00433850.  Private so
+    // that a selection goes through application::apply_selected_creature
+    // (which reaches it as CreatureSelectionCycleHost): a caller that only
+    // stores the pointer leaves the title, the kits, the eye view, the
+    // camera and the status bar with the creature selected before.
     void set_selected_creature(creatures1::creatures::CreatureSelectionEntry* creature) override;
 
+public:
     void broadcast_selection_state(std::uint32_t /*state_code*/) override;
 
     void persist_informative_menu_setting(bool enabled) override;
@@ -1645,6 +1673,7 @@ public:
     void move_renderable_objects(int /*delta_x*/, int /*delta_y*/) override;
 
     void update_view_anchored_objects() override;
+    void anchor_pointer_tool_to_view();
 
     bool selected_creature_is_edit_object() const override;
 
@@ -2208,6 +2237,8 @@ public:
         std::int32_t initial_viewport_top);
 
     void redraw_full_view();
+    // Resizes the open view to the document's eye_view_zoom().
+    void resize_to_zoom();
 
     // EyeViewHost.
     std::string localized_eye_view_title() const override;
@@ -2279,6 +2310,9 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
+    // Hands the window to SDL, or draws with GDI at 1x if that fails.
+    void start_sdl();
+
     C1WindowsDocument& document_;
     std::unique_ptr<creatures1::display::WorldRenderer> renderer_;
     std::unique_ptr<creatures1::platform::WindowsWorldRendererGdiHost>
@@ -2299,12 +2333,6 @@ private:
 };
 
 
-// CSystemInfoWnd: the developer System Information window, opened with
-// Ctrl+period per SFCView::OnKeyDown @ 00437b30 and released through
-// ReleaseSystemInfoWindowSingleton @ 00449f10, which clears the global then
-// destroys the window.  Ghidra recovered no methods for the native class, so
-// its visual layout is not evidenced; the fourteen values it reports are, and
-// are the same set DDEServiceItem::CreateSystemInfoData @ 00410270 formats.
 // Dialog 142 "Add Favourite Place": a single edit control for the name.
 class C1AddFavouritePlaceDialog final : public CDialog {
 public:
@@ -2349,33 +2377,15 @@ private:
 };
 
 
-class C1SystemInfoWindow final : public CFrameWnd {
-public:
-    bool create_for(CWnd& parent);
-    void set_snapshot(const creatures1::scripting::DdeSystemInfoSnapshot& info);
-
-protected:
-    afx_msg void OnPaint();
-    void PostNcDestroy() override;
-    DECLARE_MESSAGE_MAP()
-
-private:
-    creatures1::scripting::DdeSystemInfoSnapshot info_{};
-};
-
-// CWorldStatisticsFrame @ 0x00449b90-0x00449ef0.  Native's own creation
-// call site could not be found (no menu entry, no OnKeyDown case, no
-// direct or vtable-only xref to its constructor/OnCreate/CloseAndDestroy)
-// despite a real search -- this mirrors the earlier, already-documented
-// OnAgeSelectedCreatureAndSeedWords case: real, working logic with an
-// unconfirmed trigger, possibly an internal QA-only path never wired to
-// a shipped menu or key. The window itself and every value it displays
-// are verified against the decompile; only the "how does a player open
-// it" question is open.  Exposed here via Ctrl+Shift+W, a port-only
-// binding consistent with the existing Ctrl+Shift+M/T/X debug shortcuts,
-// pending a real trigger being found.
+// CSystemInfoWnd (vtable @ 0x0045d228), the developer System Information
+// window: SFCView::OnKeyDown @ 0x00437b30 opens it on Ctrl+Delete (virtual
+// key 0x2e) and closes it on the next one.  Its handlers are the functions
+// the mapping names CWorldStatisticsFrame, @ 0x00449b90-0x00449ef0: the
+// vtable holds their GetMessageMap (slot 12) and PreTranslateMessage (slot
+// 69), the message map @ 0x0045d3f8 the others.
 class C1WorldStatisticsFrame final : public CFrameWnd {
 public:
+    // Deletes itself in PostNcDestroy, also when the window cannot be made.
     bool create_for(CWnd& parent);
 
     creatures1::ui::WorldStatisticsHost& host() { return host_; }
@@ -2394,6 +2404,7 @@ public:
 protected:
     int OnCreate(LPCREATESTRUCT create_struct);
     afx_msg void OnTimer(UINT_PTR timer_id);
+    afx_msg void OnClose();
     BOOL PreTranslateMessage(MSG* message) override;
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
@@ -2434,10 +2445,7 @@ public:
     // This frame has no doc/view relationship of its own -- it is a plain
     // top-level CFrameWnd, not attached to any document template, so
     // CFrameWnd::GetActiveDocument() on itself always returns null.  The
-    // view that opened it (create_for's parent) is captured here instead,
-    // the same way open_or_activate_system_information() hands its
-    // document snapshot down rather than expecting the info window to
-    // reach back into the doc/view hierarchy itself.
+    // view that opened it (create_for's parent) is captured here instead.
     C1WindowsView* owning_view = nullptr;
 };
 
@@ -2622,10 +2630,7 @@ public:
 
     void invalidate_main_toolbar() override;
 
-    void open_or_activate_system_information() override;
-
-    // Port-only addition; see C1WorldStatisticsFrame's own class comment.
-    void open_or_activate_world_statistics();
+    void toggle_system_information() override;
 
     void configure_world_update_timer(std::uint32_t) override;
 
@@ -2708,6 +2713,8 @@ public:
 private:
     creatures1::ui::WorldViewSettings view_settings_{};
     creatures1::ui::SfcViewState view_state_{};
+    bool view_initialized_ = false;
+    void initialize_view_once();
     HWND room_tip_ = nullptr;
     bool room_tip_shown_ = false;
 

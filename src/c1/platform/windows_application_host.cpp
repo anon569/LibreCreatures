@@ -553,9 +553,8 @@ void C1StartupHost::load_fix_config() {
         exists.close();
         // A row the file has: whatever it says.  A row the file lacks (an
         // older file, before this row existed): its own recommended
-        // default.  Indices 0 and >=128 are never used (see compat.cpp's
-        // kRowLimit).
-        std::vector<bool> seen(128, false);
+        // default.  Index 0 is never used.
+        std::vector<bool> seen(creatures1::common::kRowLimit, false);
         read_fix_config(path, seen);
         for (std::size_t i = 0; i < creatures1::common::kFixCatalogSize; ++i) {
             const creatures1::common::FixCatalogEntry& entry =
@@ -715,6 +714,13 @@ bool C1StartupHost::prepare_embedded_main_window(std::string_view world_path) {
 }
 
 void C1StartupHost::accept_file_drops() {
+    // LibreCreatures deviation: InitInstance (DragAcceptFiles at 0043f0aa)
+    // lets the main window take dropped files, and MFC opens each one as a
+    // world.  A file that is no world crashes the game, and a world replaces
+    // the one being played and is saved over it on closing.
+    if (LC_FIX(115)) {  // original-bugs.md row 115
+        return;
+    }
     if (main_frame_ != nullptr) {
         main_frame_->DragAcceptFiles(TRUE);
     }

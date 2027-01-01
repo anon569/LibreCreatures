@@ -122,6 +122,13 @@ public:
         const EmbeddedKitToolDefinition& definition,
         std::uint8_t adjusted_type_code) = 0;
     virtual int add_toolbar_bitmap(std::string_view prog_id) = 0;
+    // Not native: for a kit without a bitmap of its own, which shows picture
+    // `image_index` of the shared one, adds that picture together with the
+    // larger icon of the kit's program, for an enlarged toolbar.  Returns
+    // the new index, or `image_index` if there is a detailed drawing of that
+    // picture already or the program has no such icon.
+    virtual int add_program_icon(std::string_view prog_id,
+                                 int image_index) = 0;
     // `position` is the kit's place among the kit buttons (display order),
     // not its slot; the command carries the slot.
     virtual void set_toolbar_button(std::size_t position,
@@ -148,6 +155,8 @@ public:
         std::size_t tool_index,
         const EmbeddedKitToolRegistration& registration) = 0;
     virtual void write_tool_count(std::size_t count) = 0;
+    // Not native: takes the command's item out of the Tools menu, if there.
+    virtual void remove_tool_menu_item(std::uint32_t command_id) = 0;
     virtual void rebuild_tool_menu_and_toolbar() = 0;
     virtual void set_tool_available(std::string_view registry_name,
                                     bool is_available) = 0;

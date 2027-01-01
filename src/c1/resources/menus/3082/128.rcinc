@@ -81,6 +81,8 @@ BEGIN
             MENUITEM "&Automático", 32959
             MENUITEM "&Normal", 32960
             MENUITEM "&Doble", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "&Iconos detallados", 32964
         END
         MENUITEM "&Movimiento suave", 32952
         POPUP "Ve&locidad del mundo"
@@ -90,6 +92,7 @@ BEGIN
             MENUITEM "&5x", 32955
             MENUITEM "1&0x", 32956
         END
+        MENUITEM "Mantener la &pantalla encendida", 32963
         POPUP "Vista de &desarrollador"
         BEGIN
             MENUITEM "Mostrar &habitaciones", 32957

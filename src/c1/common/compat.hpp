@@ -155,6 +155,9 @@
 #ifndef LC_FIX_122
 #define LC_FIX_122 LC_FIX_DEFAULT  // cut-off edges of some creatures' pictures put back
 #endif
+#ifndef LC_FIX_129
+#define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
+#endif
 
 // Scripts.
 #ifndef LC_FIX_18
@@ -274,6 +277,12 @@
 #ifndef LC_FIX_111
 #define LC_FIX_111 LC_FIX_DEFAULT  // hand lets go of what a script takes
 #endif
+#ifndef LC_FIX_115
+#define LC_FIX_115 LC_FIX_DEFAULT  // a file dropped on the window is not opened
+#endif
+#ifndef LC_FIX_119
+#define LC_FIX_119 LC_FIX_DEFAULT  // the Tools menu lists each kit once
+#endif
 #ifndef LC_FIX_96
 #define LC_FIX_96 LC_FIX_DEFAULT  // typing survives a push of the learning computer
 #endif
@@ -318,8 +327,15 @@
 #ifndef LC_FIX_113
 #define LC_FIX_113 LC_FIX_DEFAULT  // kit command waits for the player's answer
 #endif
+#ifndef LC_FIX_130
+#define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
+#endif
 
 namespace creatures1::common {
+
+// Rows run from 1 to kRowLimit - 1.  A fix with a higher number could not be
+// switched off.
+constexpr int kRowLimit = 256;
 
 // Runtime build: whether `row` runs its fix. The other builds never call
 // this; LC_FIX(row) is LC_FIX_##row's compile-time value there instead.

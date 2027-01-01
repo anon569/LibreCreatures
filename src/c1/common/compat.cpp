@@ -10,8 +10,6 @@ namespace creatures1::common {
 
 namespace {
 
-constexpr int kRowLimit = 128;
-
 struct NativeRows {
     std::bitset<kRowLimit> rows;
     std::bitset<kRowLimit> keep;  // "-<row>": kept fixed
