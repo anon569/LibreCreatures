@@ -115,6 +115,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {130, "female norns say \"boh\", not \"beh\"", "Kit protocol and sound", FixTier::default_on},
     {135, "a pushed carrot does not stay active", "World data (repaired on load)", FixTier::default_on},
     {136, "eating a herb or weed does not disappoint", "World data (repaired on load)", FixTier::default_on},
+    {137, "coconuts and Albian carrot beetles can be eaten", "World data (repaired on load)", FixTier::default_on},
+    {138, "a pushed bouncy carrot does not stay active", "World data (repaired on load)", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

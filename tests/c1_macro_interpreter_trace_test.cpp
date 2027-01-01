@@ -845,9 +845,11 @@ public:
     bool confirm_script_replacement(c1::scripting::ScriptClassifier,
                                     std::string_view,
                                     std::string_view) override {
+        ++questions;
         return true;
     }
     void report_script_table_full() override {}
+    int questions = 0;
 };
 
 // Records the classifier `scrx` asks the registry to remove.
@@ -1039,6 +1041,39 @@ void run_script_classifier_key_probe() {
     std::printf("trace_probe case=script_classifier_key ok\n");
 }
 
+// A COB whose script is one of original-bugs.md rows 137 and 138 is repaired
+// when `scrp` stores it, so injecting it a second time finds the same script
+// and asks no question.  Another text under that classifier is stored as it
+// is, and replacing the repaired one with it asks.
+void run_cob_script_repair_probe() {
+    NullRuntime runtime;
+    NullDiagnostics diagnostics;
+    RecordingScriptInstall scripts;
+    c1::scripting::MacroInterpreterBindings bindings;
+    bindings.runtime = &runtime;
+    bindings.diagnostics = &diagnostics;
+    bindings.scripts = &scripts;
+    const auto inject = [&](const char* text) {
+        Macro macro;
+        macro.load_script_text(text);
+        assert(macro.execute_interpreter(bindings) ==
+               MacroControlFlowResult::interpreter_returned);
+        assert(c1::scripting::g_script_definition_count == 1);
+        return c1::scripting::g_script_definition_entries[0].script_text;
+    };
+    c1::scripting::g_script_definition_count = 0;
+    const char* coconut = "scrp 2 6 10 4,setv actv 1,tick 0,endm";
+    const std::string repaired =
+        "setv actv 0,doif carr eq 0,setv actv 1,endi,tick 0,endm";
+    assert(inject(coconut) == repaired && scripts.questions == 0);
+    assert(inject(coconut) == repaired && scripts.questions == 0);
+    assert(inject("scrp 2 6 10 4,setv actv 1,tick 9,endm") ==
+           "setv actv 1,tick 9,endm");
+    assert(scripts.questions == 1);
+    c1::scripting::g_script_definition_count = 0;
+    std::printf("trace_probe case=cob_script_repair ok\n");
+}
+
 // `scrx` (ExecuteInterpreter 00420a1d) returns from the interpreter in the
 // original, so a remover with several of them, sent as one macro, took out
 // only the first script.  With row 112 the script goes on.  Either way `scrx`
@@ -1080,6 +1115,7 @@ void run_script_removal_probe() {
 int main() {
     run_dde_output_position_probe();
     run_script_classifier_key_probe();
+    run_cob_script_repair_probe();
     run_script_removal_probe();
     run_drop_disappointment_save_load_probe();
     run_mate_synonym_dispatch_probe("mate,endm");
