@@ -116,6 +116,36 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   stock world only the hootch on top of the pianola is out of reach for
   babies and children.  Options > LibreFixes can make the margin none
   (strict) or 36 pixels (generous) instead.  (row 93)
+- The shipped norns and grendels are joined where their pictures need it.
+  In three of five pictures the game's joint tables (`Body Data/*.att`) do
+  not fit, mostly by 1 or 2 pixels, in places by more than 20.  The male
+  Banana Norn's head no longer sinks into its chest from youth on, the
+  Purple Mountain Norns' trunks no longer stand too high on the legs seen
+  from behind, where the grown male even fell apart, and 20 heads no longer
+  hang by the mouth when they look up.  The walk changes with it: those that
+  limped, such as the child Horse Norns and the grown Pixie female, now take
+  two equal steps, and the children and the grown norns of all breeds get
+  about equally far with each.
+  The tables are corrected in memory when a body is built, at birth and at
+  each new life stage; the files are not changed, and other breeds and
+  edited tables or pictures are left as they are.  See
+  [creature-joints.md](creature-joints.md).  (row 116)
+- Three creatures show the picture that belongs to the view.  To the left
+  the old male Banana Norn looked up when it should look down, and down when
+  it should look up; seen from behind the baby's left arm stuck out beside
+  its shoulder, and the male grendel's right hand was turned back to front.
+  (row 117)
+- A creature's head stays in place when it blinks, sleeps or changes its
+  face.  In 45 of the 52 shipped heads some of those pictures are cut
+  differently from the others they share their joints with: the old female
+  Banana Norn's head jumped by up to 10 pixels at every blink.  (row 118)
+- The child male Pixie Norn no longer has purple lines beside its hand and
+  under its heel.  They were remains of the frame the pictures were cut out
+  with; ten pictures of three norns had such marks.  (row 120)
+- A face that is wider than the head is drawn whole.  CE cut the ears of a
+  sad Ron Norn off at the side, because it draws anew only the area of the
+  norn's usual pictures.  The SDL view draws whole frames and never showed
+  this; the GDI renderer did.  (row 121)
 - A birth or a new life stage no longer hangs the game once about 223
   creatures fill every drawing plane: after 1000 draws the creature keeps
   the last plane drawn.  From LibreC2e, by Jeff Dehut.  (row 89)
@@ -132,6 +162,10 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   computer is pushed.  CE emptied the typed text on every push, by a
   creature too, while the hand's bubble still showed it, so Enter said
   nothing or only what was typed after the push.  (row 96)
+- A creature that says what it is doing ("push toy") is voiced once.  CE
+  played every syllable of such a phrase twice at the same moment, so it
+  was twice as loud as any other speech and its loud syllables clipped.
+  The speech bubbles are as in CE.  (row 129)
 
 ### Scripts (CAOS)
 
@@ -226,6 +260,9 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - The hand lets go of an object or creature that a script moves with
   `mcrt` while it is carried, instead of freezing.  What `mcrt` takes from
   the hand or off a vehicle is drawn on its own plane again.  (row 111)
+- The game window no longer takes files dropped on it.  The original opened
+  any dropped file as a world: anything else crashed it, and a world was
+  saved over the one being played.  (row 115)
 - A held object hangs in the hand's grip, centred between the fingers
   and the thumb, not off to one side; it drops where it is drawn.  From
   LibreC2e, by Jeff Dehut.  (row 91)
@@ -237,6 +274,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   so the player's norn stays selected and its kits stay open.  (row 30)
 - Clicking an object on the event bar scrolls to it even with Smooth
   Scrolling on.  (row 68)
+- The status bar shows a change of the life force, the score or the world
+  clock at the next world step.  CE updates the three every hundredth step.
 - A middle-button drag of the view ends when the middle button is no
   longer held, even if its release went to another window (a menu opened
   from the keyboard during the drag); it no longer follows the mouse with
@@ -254,6 +293,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   sounds without an error.  (row 36)
 - Looping sounds come back after Mute is turned off and after the game
   window gets focus again.  (row 62)
+- A female norn says "boh" where a male does.  The game's female "boh"
+  file is a copy of the female "beh", so females began "come", "cold" and
+  many other words with another syllable than males.  The missing syllable
+  is made in memory from the male one, half an octave higher like every
+  other female syllable.  No file is changed, and a `boh1.wav` that is not
+  that copy is played as it is.  (row 130)
 
 ### World data
 
@@ -314,6 +359,12 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   its text grow with them.  CE left the toolbar at its 96 DPI size
   while the menus and status bar grew.  View > Toolbar size (automatic,
   normal, double) chooses the size instead.
+- A toolbar at twice its size shows more detailed icons, 32 pixels wide and
+  high.  Six kits have one from 1996 in their program (Owner's, Science,
+  Breeder's, Observation, Score and Funeral); the other buttons have new
+  drawings of what their picture shows.  On a disabled button they keep
+  their light and dark, in shades of grey.  View > Toolbar size > Detailed
+  icons turns them off, and the enlarged pictures come back.
 - In a window too narrow for the toolbar, the speech box gets shorter and
   the buttons move closer together; CE cut the last buttons off, as a still
   narrower window does here.  With the ten standard kits the bar fits from
@@ -340,6 +391,8 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   nothing.  CE crashed on a lobe past the ninth and summed other memory
   for the rest.  (row 103)
 - Kit toolbar buttons show the kit's name as their tooltip.  (row 67)
+- The Tools menu lists each kit once, also after a kit has registered
+  itself while the game runs.  (row 119)
 - The toolbar and the Tools menu show the kits in the order of the 1996
   kits, with the Biochemistry Kit after the Observation Kit.  CE showed them
   in slot order, which put it second.  A slot without a kit leaves no gap
@@ -418,7 +471,8 @@ are fixed.
   kept.  (12 fixes)
 - **Ecology Kit (new, Tools slot 10):** a map of the world, with rooms
   coloured by temperature, crowding, food, toys or disease, every creature
-  and every egg.  A click on a creature selects it and tracks it.
+  and every egg.  A click on a creature selects it and tracks it.  Its
+  toolbar button shows a flower.
 
 ## neorender build only
 
@@ -437,6 +491,8 @@ are fixed.
 - **Smooth motion:** the world is drawn every frame and the hand moves
   with the mouse; the world tick stays at 90 ms and is drawn one tick
   behind.  The camera's moves are eased on real time.
+- **View > Keep display awake** (off by default): the display stays on and
+  the screen saver does not start while the game is open.
 - **World speed:** 1x, 2x, 5x and 10x.  The world clock, ages and timers
   run that much faster.
 - **Developer view > Show rooms:** room outlines, with room numbers on
@@ -452,12 +508,14 @@ In `HKCU\Software\Gameware Development\Creatures 1\1.0`.  CE ignores them.
 | `Maximised` | both | The game window was maximised when it closed. |
 | `ExtendedBrainGrid` | both | 1: lobes may use the 208 x 208 grid.  Off by default. |
 | `ToolbarSize` | both | View > Toolbar size: 0 automatic, 1 normal, 2 double. |
+| `DetailedToolbar` | both | View > Toolbar size > Detailed icons: 1 on (the default), 0 off. |
 | `Zoom` | neorender | View > Zoom. |
 | `EyeViewZoom` | neorender | View > Creature's view size: 0 automatic, 1 normal, 2 double. |
 | `MaxImageDetail` | neorender | View > Maximum detail. |
 | `SmoothMotion` | neorender | View > Smooth motion. |
 | `WorldSpeed` | neorender | View > World speed. |
 | `ShowRooms` | neorender | View > Developer view > Show rooms. |
+| `KeepDisplayAwake` | neorender | View > Keep display awake. |
 | `Renderer` | neorender | `gdi` for the 8-bit GDI drawing. |
 
 ## For developers

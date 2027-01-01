@@ -17,6 +17,12 @@
 // recorders on both sides.  LC's hosts are the game's
 // (WindowsCreatureWordsHost and friends).
 //
+// Row 129: at the end of an action phrase (the answer to "what") LC raises
+// Speak's bubble and does not voice the phrase a second time.  Where
+// native's Speak has the same text at the same place in what was said, that
+// is the row's whole difference: it is counted and then taken as equal, so
+// the rest of the case is still compared.
+//
 // Each case: a creature with a brain grown from a stock genome and random
 // state, then 8 sentences of 1 to 4 words: the creature's name, nouns,
 // verbs, yes/no/look/what, words it does not know, in either case, with
@@ -246,6 +252,9 @@ public:
         g_lc_said.push_back(t);
     }
     void speak(creatures::Creature&, std::string_view phrase) override { g_lc_said.emplace_back(phrase); }
+    void show_speech_bubble(creatures::Creature&, std::string_view phrase) override {
+        g_lc_said.push_back("bubble:" + std::string(phrase));
+    }
     // CreatureGoalDirectionHost (only attention_record_index is reached)
     std::int32_t room_index_at(int, int) const override { return -1; }
     std::int32_t room_class_at(int, int) const override { return 1; }
@@ -358,6 +367,7 @@ int main(int argc, char** argv) {
     Random random{seed};
     const TextApi text;
     long differing = 0, sentences = 0, looks = 0, learned = 0;
+    long voiced_once = 0, voiced_once_alone = 0;
     for (long index = 0; index < cases; ++index) {
         // ---- the creature, both sides ----
         OneGenomeFile file(genomes[random.below(static_cast<std::uint32_t>(genomes.size()))]);
@@ -524,6 +534,7 @@ int main(int argc, char** argv) {
 
         std::string first;
         char buffer[256];
+        long voiced_once_here = 0;
         for (int s = 0; s < 8 && first.empty(); ++s, ++sentences) {
             g_native_said.clear();
             g_lc_said.clear();
@@ -632,6 +643,14 @@ int main(int argc, char** argv) {
                               goal.commitment);
                 note(buffer);
             }
+            // Row 129: a bubble without a voice where native's Speak has
+            // the same text.
+            for (std::size_t k = 0; k < g_lc_said.size() && k < g_native_said.size(); ++k) {
+                if (g_lc_said[k] == "bubble:" + g_native_said[k]) {
+                    g_lc_said[k] = g_native_said[k];
+                    ++voiced_once_here;
+                }
+            }
             if (g_native_said != g_lc_said) {
                 std::snprintf(buffer, sizeof buffer, "said: native %u [%s] lc %u [%s]",
                               static_cast<unsigned>(g_native_said.size()),
@@ -648,12 +667,20 @@ int main(int argc, char** argv) {
         skeleton.set_bounds_reference_object(nullptr);
         for (auto& r : records) r.target = nullptr;
         for (auto& c : contexts) c.target = nullptr;
-        if (!first.empty() || index == verbose_case) {
-            std::printf("case %ld: %s\n", index, first.empty() ? "same" : first.c_str());
+        voiced_once += voiced_once_here;
+        if (!first.empty()) {
+            std::printf("case %ld: %s\n", index, first.c_str());
+        } else if (voiced_once_here != 0) {
+            std::printf("case %ld: only the second voicing of an action phrase (row 129)\n", index);
+            ++voiced_once_alone;
+        } else if (index == verbose_case) {
+            std::printf("case %ld: same\n", index);
         }
-        if (!first.empty()) ++differing;
+        if (!first.empty() || voiced_once_here != 0) ++differing;
         creature.reset();
     }
+    std::printf("row 129: %ld action phrases voiced once, %ld cases differ by that alone\n", voiced_once,
+                voiced_once_alone);
     std::printf("covered: %ld sentences, %ld with look\n", sentences, looks);
     std::printf("%ld cases: %ld differ%s\n", cases, differing, all_native ? " (native build: must be 0)" : "");
     return all_native && differing != 0 ? 1 : 0;

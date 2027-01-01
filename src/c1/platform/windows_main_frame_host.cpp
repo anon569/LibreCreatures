@@ -1,5 +1,6 @@
 #include "windows_embedded_kit_host.hpp"
 #include "../common/compat.hpp"
+#include "display_awake.hpp"
 #include "windows_creature_transfer_host.hpp"
 #include "windows_egg_transfer.hpp"
 #include "../common/lab_trace.hpp"
@@ -145,7 +146,8 @@ void C1MainFrame::update_document_world() {
         document->recover_world_update_after_boundary_failure(
             std::runtime_error("unknown world-update exception"));
     }
-    refresh_event_bar_status(*document);
+    // Not native: the panes follow every world update.
+    update_event_bar_status(*document);
 }
 
 // --- MainFrameActivationPlatform, folded onto the frame -------------------
@@ -279,6 +281,7 @@ BOOL C1MainFrame::PreCreateWindow(CREATESTRUCT& create_struct) {
 }
 
 void C1MainFrame::OnDestroy() {
+    keep_display_awake(false);
     CFrameWnd::OnDestroy();
 }
 
@@ -448,11 +451,19 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     // View > Developer view > Show rooms.
     ON_COMMAND(kShowRooms, &C1MainFrame::OnShowRooms)
     ON_UPDATE_COMMAND_UI(kShowRooms, &C1MainFrame::OnUpdateShowRooms)
-    // Not native: View > Toolbar size, 32959-32961.
+    // Not native: View > Toolbar size, 32959-32961 and 32964.
     ON_COMMAND_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
                      &C1MainFrame::OnToolbarSize)
     ON_UPDATE_COMMAND_UI_RANGE(kToolbarSizeFirst, kToolbarSizeFirst + 2,
                                &C1MainFrame::OnUpdateToolbarSize)
+    // Not native: View > Keep display awake.
+    ON_COMMAND(kKeepDisplayAwake, &C1MainFrame::OnKeepDisplayAwake)
+    ON_UPDATE_COMMAND_UI(kKeepDisplayAwake,
+                         &C1MainFrame::OnUpdateKeepDisplayAwake)
+    ON_WM_SYSCOMMAND()
+    ON_COMMAND(kDetailedToolbar, &C1MainFrame::OnDetailedToolbar)
+    ON_UPDATE_COMMAND_UI(kDetailedToolbar,
+                         &C1MainFrame::OnUpdateDetailedToolbar)
     ON_COMMAND(32804, &C1MainFrame::OnCreateMaleNorn)
     ON_COMMAND(32805, &C1MainFrame::OnCreateFemaleNorn)
     ON_COMMAND(32897, &C1MainFrame::OnMuteCreatureVoices)
@@ -514,10 +525,30 @@ BEGIN_MESSAGE_MAP(C1MainFrame, CFrameWnd)
     ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xffff, &C1MainFrame::OnKitToolTipText)
 END_MESSAGE_MAP()
 
+namespace {
+
+// The KeepDisplayAwake setting, off unless chosen.
+bool keep_display_awake_setting() {
+    std::uint32_t value = 0;
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_READ)) {
+        if (!read_registry_dword(key, "KeepDisplayAwake", value)) {
+            value = 0;
+        }
+        RegCloseKey(key);
+    }
+    return value != 0;
+}
+
+} // namespace
+
 int C1MainFrame::OnCreate(LPCREATESTRUCT create_struct) {
     pending_create_struct_ = create_struct;
     const int result = creatures1::application::initialize_main_frame(*this);
     pending_create_struct_ = nullptr;
+    if (result == 0) {
+        keep_display_awake(keep_display_awake_setting());
+    }
     return result;
 }
 
@@ -680,17 +711,25 @@ int toolbar_dpi() {
     return dpi > 96 ? dpi : 96;
 }
 
-// The ToolbarSize setting: 0 automatic, 1 normal, 2 double.
-std::uint32_t toolbar_size_setting() {
-    std::uint32_t value = 0;
+// A setting of the toolbar, or `fallback` where it is not stored.
+std::uint32_t toolbar_setting(const char* name, std::uint32_t fallback) {
+    std::uint32_t value = fallback;
     HKEY key = nullptr;
     if (open_c1_secondary_registry(key, KEY_READ)) {
-        if (!read_registry_dword(key, "ToolbarSize", value)) {
-            value = 0;
+        if (!read_registry_dword(key, name, value)) {
+            value = fallback;
         }
         RegCloseKey(key);
     }
-    return value <= 2 ? value : 0;
+    return value;
+}
+
+void store_toolbar_setting(const char* name, std::uint32_t value) {
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
+        write_registry_dword(key, name, value);
+        RegCloseKey(key);
+    }
 }
 
 } // namespace
@@ -848,7 +887,11 @@ bool C1MainFrame::create_main_toolbar() {
     // creatures1::ui::MainToolbar (ui/toolbars.cpp), exercised through the
     // WindowsToolbarPlatform adapter above; this function only supplies the
     // parent handle the policy needs to create the real CToolBar.
-    toolbar_size_ = toolbar_size_setting();
+    toolbar_size_ = toolbar_setting("ToolbarSize", 0);
+    if (toolbar_size_ > 2) {
+        toolbar_size_ = 0;
+    }
+    detailed_toolbar_ = toolbar_setting("DetailedToolbar", 1) != 0;
     WindowsToolbarPlatform platform(*this);
     return creatures1::ui::MainToolbar(platform).create(
         reinterpret_cast<std::uintptr_t>(static_cast<CWnd*>(this)));
@@ -927,6 +970,16 @@ void C1MainFrame::set_embedded_kit_toolbar_button(
         return;
     }
     const int button_index = 0x0f + static_cast<int>(tool_index);
+    CToolBarCtrl& control = main_toolbar_.GetToolBarCtrl();
+    if (button_index == control.GetButtonCount()) {
+        // The start removed the spare buttons, so a kit that registers
+        // itself while the game runs has none yet.  SetButtonInfo would add
+        // one with whatever the stack holds for its text.
+        TBBUTTON button{};
+        button.fsState = TBSTATE_ENABLED;
+        button.iString = -1;
+        control.AddButtons(1, &button);
+    }
     main_toolbar_.SetButtonInfo(button_index, static_cast<UINT>(command_id),
                                  TBBS_BUTTON, image_index);
 }
@@ -946,6 +999,15 @@ int C1MainFrame::add_kit_toolbar_bitmap(std::string_view prog_id) {
                                                   prog_id);
 }
 
+int C1MainFrame::add_kit_program_icon(std::string_view prog_id,
+                                      int image_index) {
+    std::string program;
+    if (!WindowsComLocalServer().resolve_local_server_path(prog_id, program)) {
+        return image_index;
+    }
+    return main_toolbar_.add_kit_icon(image_index, program);
+}
+
 void C1MainFrame::GetMessageString(UINT command_id, CString& message) const {
     if (frame_policy_ == nullptr) {
         CFrameWnd::GetMessageString(command_id, message);
@@ -960,6 +1022,13 @@ void C1MainFrame::refresh_event_bar_status(C1WindowsDocument& document) {
     C1EventBarStatusAdapter status(event_bar_, document);
     C1EventBarObjectAdapter objects(event_bar_, document);
     event_bar_.refresh_object_display_panes(status, objects);
+}
+
+// The same panes without the redraw: hardly any world update changes one.
+void C1MainFrame::update_event_bar_status(C1WindowsDocument& document) {
+    C1EventBarStatusAdapter status(event_bar_, document);
+    C1EventBarObjectAdapter objects(event_bar_, document);
+    event_bar_.update_object_display_panes(status, objects);
 }
 
 void C1MainFrame::add_event_bar_object(
@@ -1242,12 +1311,18 @@ void C1MainFrame::OnLibreFixes() {
     creatures1::common::lab_trace(creatures1::common::LabTrace::timing,
                                   "OnLibreFixes: command handler entered");
     const bool spinning_top_repaired = LC_FIX(107);
+    const bool female_boh_made = LC_FIX(130);
     creatures1::platform::show_fixes_dialog(this);
     if (LC_FIX(107) != spinning_top_repaired) {
         if (auto* document =
                 DYNAMIC_DOWNCAST(C1WindowsDocument, GetActiveDocument())) {
             document->reload_spinning_top();
         }
+    }
+    // The cached female "boh" is the one the row's old setting loaded.
+    if (LC_FIX(130) != female_boh_made && g_active_sound_manager != nullptr) {
+        g_active_sound_manager->forget_cached_sound(
+            creatures1::sound::kFemaleBohSound);
     }
 #else
     AfxMessageBox(
@@ -1731,13 +1806,8 @@ void C1MainFrame::OnWorldSpeed(UINT command_id) {
 }
 
 void C1MainFrame::OnToolbarSize(UINT command_id) {
-    const UINT choice = command_id - kToolbarSizeFirst;
-    HKEY key = nullptr;
-    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
-        write_registry_dword(key, "ToolbarSize", choice);
-        RegCloseKey(key);
-    }
-    toolbar_size_ = choice;
+    toolbar_size_ = command_id - kToolbarSizeFirst;
+    store_toolbar_setting("ToolbarSize", toolbar_size_);
     RecalcLayout();
 }
 
@@ -1746,17 +1816,54 @@ void C1MainFrame::OnUpdateToolbarSize(CCmdUI* command_ui) {
         command_ui->m_nID - kToolbarSizeFirst == toolbar_size_ ? TRUE : FALSE);
 }
 
+void C1MainFrame::OnDetailedToolbar() {
+    detailed_toolbar_ = !detailed_toolbar_;
+    store_toolbar_setting("DetailedToolbar", detailed_toolbar_ ? 1 : 0);
+    RecalcLayout();
+}
+
+void C1MainFrame::OnUpdateDetailedToolbar(CCmdUI* command_ui) {
+    command_ui->Enable(toolbar_multiple() % 2 == 0 ? TRUE : FALSE);
+    command_ui->SetCheck(detailed_toolbar_ ? 1 : 0);
+}
+
+int C1MainFrame::toolbar_multiple() const {
+    return toolbar_size_ == 0 ? automatic_toolbar_scale()
+                              : static_cast<int>(toolbar_size_);
+}
+
 void C1MainFrame::RecalcLayout(BOOL notify) {
     // Not native: the toolbar's spacing follows the window's width.
     CRect client;
     GetClientRect(&client);
     if (!client.IsRectEmpty()) {
-        main_toolbar_.fit(client.Size(),
-                          toolbar_size_ == 0 ? automatic_toolbar_scale()
-                                             : static_cast<int>(toolbar_size_),
+        main_toolbar_.fit(client.Size(), toolbar_multiple(), detailed_toolbar_,
                           creature_selector_);
     }
     CFrameWnd::RecalcLayout(notify);
+}
+
+void C1MainFrame::OnKeepDisplayAwake() {
+    const bool on = !keep_display_awake_setting();
+    HKEY key = nullptr;
+    if (open_c1_secondary_registry(key, KEY_SET_VALUE)) {
+        write_registry_dword(key, "KeepDisplayAwake", on ? 1 : 0);
+        RegCloseKey(key);
+    }
+    keep_display_awake(on);
+}
+
+void C1MainFrame::OnUpdateKeepDisplayAwake(CCmdUI* command_ui) {
+    command_ui->SetCheck(keep_display_awake_setting() ? 1 : 0);
+}
+
+void C1MainFrame::OnSysCommand(UINT command, LPARAM parameter) {
+    // Windows asks the active window before it starts the screen saver, and
+    // documents that SetThreadExecutionState does not stop it.
+    if ((command & 0xfff0) == SC_SCREENSAVE && keep_display_awake_setting()) {
+        return;
+    }
+    CFrameWnd::OnSysCommand(command, parameter);
 }
 
 void C1MainFrame::OnUpdateWorldSpeed(CCmdUI* command_ui) {

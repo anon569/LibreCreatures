@@ -164,6 +164,10 @@ public:
 
     void refresh_object_display_panes(EventBarStatusApi& status,
                                       const EventBarObjectPolicyApi& policy) const;
+    // The same panes without the redraw, for after a world update.  The
+    // control repaints a pane whose text, style or width has changed.
+    void update_object_display_panes(EventBarStatusApi& status,
+                                     const EventBarObjectPolicyApi& policy) const;
     void update_status_panes(EventBarStatusApi& status) const;
     void on_left_button_down(std::uint32_t mouse_flags,
                              long mouse_x,

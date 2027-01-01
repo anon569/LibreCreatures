@@ -46,6 +46,48 @@ std::uint32_t system_colour(std::uint32_t pixel, const ToolbarColours& colours) 
     }
 }
 
+// The same for a detailed picture, which has the face marked and keeps its
+// grey and silver.
+std::uint32_t detailed_colour(std::uint32_t pixel,
+                              const ToolbarColours& colours) {
+    switch (pixel) {
+    case kBlack: return colours.text;
+    case kWhite: return colours.highlight;
+    case kFacePixel: return colours.face;
+    default: return pixel;
+    }
+}
+
+// A pixel of a detailed picture on a disabled button.  Black is the shadow
+// colour, and white the highlight.  The others lie between the shadow colour
+// and the face by their brightness, the darkest a fifth of the way, so that
+// outlines stay visible beside dark colours.
+std::uint32_t disabled_colour(std::uint32_t pixel,
+                              const ToolbarColours& colours) {
+    if (pixel == kBlack) {
+        return colours.shadow;
+    }
+    if (pixel == kWhite) {
+        return colours.highlight;
+    }
+    const auto channel = [](std::uint32_t colour, int shift) {
+        return static_cast<int>((colour >> shift) & 0xff);
+    };
+    const int brightness = (299 * channel(pixel, 16) + 587 * channel(pixel, 8) +
+                            114 * channel(pixel, 0)) /
+                           1000;
+    const int lightness = 51 + brightness * 4 / 5;
+    std::uint32_t result = 0;
+    for (const int shift : {16, 8, 0}) {
+        const int shadow = channel(colours.shadow, shift);
+        const int face = channel(colours.face, shift);
+        result |= static_cast<std::uint32_t>(
+                      shadow + (face - shadow) * lightness / 255)
+                  << shift;
+    }
+    return result;
+}
+
 } // namespace
 
 bool operator==(const ToolbarLayout& a, const ToolbarLayout& b) {
@@ -81,6 +123,17 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                                       const ToolbarLayout& layout,
                                       int padding, bool disabled) {
     const int multiple = layout.multiple;
+    // The picture's rows and columns that are shown, and the size its pixels
+    // have on the screen.
+    const bool detailed = picture.width == kDetailedPictureSize &&
+                          picture.height == kDetailedPictureSize;
+    const int width =
+        detailed ? picture.width
+                 : (std::min)(picture.width, kToolbarPictureWidth);
+    const int height =
+        detailed ? picture.height
+                 : (std::min)(picture.height, kToolbarPictureHeight);
+    const int size = detailed ? multiple / 2 : multiple;
     // The free picture pixels left of the picture and above it, less what
     // lies outside the rectangle.
     const int left = (layout.button_width / multiple - kToolbarPictureWidth) /
@@ -89,7 +142,7 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
     const int top =
         (layout.button_height / multiple - kToolbarPictureHeight) / 2 *
             multiple -
-        padding / 2;
+        padding / 2 - (detailed ? size : 0);
     ToolbarPicture result;
     result.width =
         layout.button_width - 2 * kButtonEdge - (disabled ? 0 : 1);
@@ -99,27 +152,26 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
                          colours.face);
 
     const auto draw = [&](int x, int y, std::uint32_t colour) {
-        for (int row = 0; row < multiple; ++row) {
+        for (int row = 0; row < size; ++row) {
             const auto first =
                 result.pixels.begin() +
-                static_cast<std::ptrdiff_t>(top + y * multiple + row) *
+                static_cast<std::ptrdiff_t>(top + y * size + row) *
                     result.width +
-                left + x * multiple;
-            std::fill(first, first + multiple, colour);
+                left + x * size;
+            std::fill(first, first + size, colour);
         }
     };
 
-    const int width = (std::min)(picture.width, kToolbarPictureWidth);
-    const int height = (std::min)(picture.height, kToolbarPictureHeight);
     const auto pixel = [&](int x, int y) {
         return picture.pixels[static_cast<std::size_t>(y) *
                                   static_cast<std::size_t>(picture.width) +
                               static_cast<std::size_t>(x)];
     };
     if (!disabled) {
+        const auto colour = detailed ? detailed_colour : system_colour;
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
-                draw(x, y, system_colour(pixel(x, y), colours));
+                draw(x, y, colour(pixel(x, y), colours));
             }
         }
         return result;
@@ -127,14 +179,24 @@ ToolbarPicture toolbar_button_picture(const ToolbarPicture& picture,
     // The common controls' own look for a disabled button: everything but
     // the picture's silver and white in the shadow colour, with a highlight
     // one pixel further right and down.  Theirs is one screen pixel at any
-    // size; this one grows with the picture.
+    // size; this one grows with the picture.  In one colour a detailed
+    // picture would be little more than its outline filled in, so it keeps
+    // its light and dark.
+    const auto shows_face = [&](std::uint32_t colour) {
+        return detailed ? colour == kFacePixel
+                        : colour == kSilver || colour == kWhite;
+    };
     for (const int offset : {1, 0}) {
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
-                if (pixel(x, y) != kSilver && pixel(x, y) != kWhite) {
-                    draw(x + offset, y + offset,
-                         offset != 0 ? colours.highlight : colours.shadow);
+                const std::uint32_t colour = pixel(x, y);
+                if (shows_face(colour)) {
+                    continue;
                 }
+                draw(x + offset, y + offset,
+                     offset != 0 ? colours.highlight
+                     : detailed  ? disabled_colour(colour, colours)
+                                 : colours.shadow);
             }
         }
     }

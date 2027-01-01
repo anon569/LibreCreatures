@@ -1017,7 +1017,13 @@ void C1WindowsDocument::refresh_event_bar_object_display_panes() {
 }
 
 void C1WindowsDocument::update_event_bar_status_panes() {
-    refresh_event_bar_object_display_panes();
+    // Native sets only the life force, score and clock panes here
+    // (UpdateStatusPanes @004168b0).  This sets the event panes first, as
+    // after every world update, so the control gets the changes in one order.
+    C1MainFrame* frame = active_main_frame();
+    if (frame != nullptr) {
+        frame->update_event_bar_status(*this);
+    }
 }
 
 void C1WindowsDocument::update_main_window_title_for_selected_creature() {
@@ -1474,7 +1480,20 @@ void C1WindowsDocument::delete_framework_contents( creatures1::application::Docu
     if (frame != nullptr) {
         frame->bind_event_bar_document(nullptr);
     }
-    destroy_world_renderer();
+    // Native's renderer belongs to the view (SFCView's constructor
+    // @ 0x00436440) and SFCDoc::DeleteContents @ 0x00430cd0 leaves it alone:
+    // a view that stays for the next world keeps drawing with it, and
+    // Serialize places the saved origin in it.  C1WindowsView::OnDestroy
+    // destroys it with the view.
+    if (renderer_view_ == nullptr || !::IsWindow(renderer_view_->GetSafeHwnd())) {
+        destroy_world_renderer();
+    }
+    // What the last tick and frame noted about sprites that are gone now.
+    motion_snapshot_valid_ = false;
+    previous_entity_positions_.clear();
+    previous_body_frames_.clear();
+    sdl_scene_.clear();
+    hovered_rooms_.clear();
     // The registry drain in delete_contents has already destroyed it.
     pointer_tool_ = nullptr;
     if (world_runtime_ != nullptr) {
@@ -3360,9 +3379,12 @@ std::string C1WindowsDocument::capture_main_window_title() const {
 }
 
 void C1WindowsDocument::set_temporary_main_window_title() {
+    // SFCDoc::UpdateWorld (00432c17): string 0xef23, "Saving...".
     CWnd* main_window = AfxGetMainWnd();
     if (main_window != nullptr && main_window->GetSafeHwnd() != nullptr) {
-        main_window->SetWindowTextA("Creatures");
+        CStringA title;
+        title.LoadStringA(0xef23);
+        main_window->SetWindowTextA(title);
     }
 }
 
@@ -6153,6 +6175,22 @@ void C1WindowsDocument::update_view_anchored_objects() {
 }
 
 
+void C1WindowsDocument::anchor_pointer_tool_to_view() {
+    creatures1::objects::Object* pointer =
+        world_runtime_ == nullptr ? nullptr : pointer_tool();
+    if (pointer == nullptr) {
+        return;
+    }
+    // UpdateViewAnchoredObjects @ 00413950 with an empty renderable set.
+    const creatures1::objects::ViewAnchorInput view{
+        mouse_client_x(), mouse_client_y(), renderer_viewport_left(),
+        renderer_viewport_top()};
+    ObjectViewAnchor anchor(*pointer, *this);
+    creatures1::objects::update_view_anchored_objects(&view, {}, &anchor,
+                                                      nullptr);
+}
+
+
 bool C1WindowsDocument::selected_creature_is_edit_object() const {
     const creatures1::creatures::Creature* creature = selected_creature();
     if (creature == nullptr || edit_object_ == nullptr) {
@@ -6293,8 +6331,14 @@ void C1WindowsDocument::ensure_renderer(CWnd& view, bool smooth_scrolling_enable
         creatures1::common::lab_trace(creatures1::common::LabTrace::camera,
                                       "place pending origin to=%d,%d",
                                       origin_x, origin_y);
-        // Placed, not scrolled to (see place_renderer_origin).
-        renderer_->set_viewport_origin(origin_x, origin_y);
+        // Placed, not scrolled to (see place_renderer_origin).  Native calls
+        // SetViewportOrigin @ 00413810 in the middle of SFCDoc::Serialize
+        // (call @ 0043186e), before the load puts the view-relative objects back
+        // into the renderable set, so only the pointer tool moves.  Here the
+        // whole world is loaded by now and the set is complete: shifting it
+        // moved whatever was not yet put down by the saved origin.
+        renderer_->place_loaded_viewport_origin(origin_x, origin_y);
+        anchor_pointer_tool_to_view();
     }
 }
 

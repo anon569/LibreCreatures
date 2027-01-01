@@ -81,6 +81,8 @@ BEGIN
             MENUITEM "自動", 32959
             MENUITEM "標準", 32960
             MENUITEM "2倍", 32961
+            MENUITEM SEPARATOR
+            MENUITEM "高精細アイコン", 32964
         END
         MENUITEM "なめらかな動き", 32952
         POPUP "世界の速さ"
@@ -90,6 +92,7 @@ BEGIN
             MENUITEM "5倍", 32955
             MENUITEM "10倍", 32956
         END
+        MENUITEM "画面をスリープさせない", 32963
         POPUP "開発者ビュー"
         BEGIN
             MENUITEM "部屋を表示", 32957
