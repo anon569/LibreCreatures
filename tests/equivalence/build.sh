@@ -351,7 +351,7 @@ for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
-        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_83=1 -DLC_FIX_88=1 -DLC_FIX_116=1 -DLC_FIX_117=1 -DLC_FIX_118=1 -DLC_FIX_120=1" ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_83=1 -DLC_FIX_84=1 -DLC_FIX_88=1 -DLC_FIX_116=1 -DLC_FIX_117=1 -DLC_FIX_118=1 -DLC_FIX_120=1" ;;
     esac
     exe="$out/skelgenes_equivalence_$mode.exe"
     $cxx $flags -msse2 -mfpmath=sse $define -Wl,--wrap=rand -Wl,--wrap=srand -Wl,--no-demangle \

@@ -1398,6 +1398,11 @@ public:
 
     virtual void append_to_creature_registry(Creature& creature) = 0;
     virtual void rebuild_creature_selection_menu() = 0;
+
+    // The genome was loaded, but the creature has no body: no file of one of
+    // its parts could be opened.  The game's host throws, as native does, so
+    // no creature is made; a host without image files may let it go on.
+    virtual void body_load_failed() {}
 };
 
 } // namespace creatures1::creatures

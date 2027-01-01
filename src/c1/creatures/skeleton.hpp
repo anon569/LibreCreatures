@@ -177,6 +177,9 @@ public:
     // Reads and stores the C1 appearance-gene selections. Sprite extraction
     // and gallery ownership remain separate stages of LoadGenome.
     void load_appearance_genes(Genome& genome);
+    // Whether both parts of a tail have a picture file (row 84).
+    bool tail_has_pictures(const Genome& genome,
+                           const BodyResourceHost& resources) const;
     // Constructs the recovered Body plus six linked limb chains. The caller
     // supplies the already-built creature gallery and per-part image bases;
     // Skeleton owns the resulting graph and its ATT data.
