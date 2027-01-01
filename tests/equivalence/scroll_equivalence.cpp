@@ -207,7 +207,7 @@ public:
     void resize_renderer_for_viewport(int, int) override { unexpected("resize"); }
     void request_renderer_origin_for_selected_creature() override { unexpected("request origin"); }
     void invalidate_main_toolbar() override { calls.push_back("toolbar"); }
-    void open_or_activate_system_information() override { unexpected("system information"); }
+    void toggle_system_information() override { unexpected("system information"); }
     void configure_world_update_timer(std::uint32_t) override { unexpected("timer"); }
     bool has_favourite_place(std::size_t) const override { return false; }
     void request_renderer_origin_for_favourite_place(std::size_t) override { unexpected("favourite"); }

@@ -772,7 +772,21 @@ void Creature::speak_action_phrase(
     speech_host.queue_speech_event(
         creature_object, static_cast<std::uint32_t>(verb_word_slot),
         voice_delay_ticks);
-    speak(std::string_view(phrase_buffer), speech_output);
+
+    // LibreCreatures deviation (docs/original-bugs.md row 129): native
+    // voices an action phrase twice.  SpeakTextWithVoice @0040b560 above has
+    // queued every syllable of the phrase, and the closing Speak @0040b5f0
+    // (called at 0040b13a) queues the same syllables for the same ticks
+    // again, so the phrase plays on two channels at once, twice as loud as
+    // any other speech.  The fix keeps Speak's bubble and leaves out its
+    // voice.  Nothing else changes: both calls prepare and drain the same
+    // text, so the Voice ends in the same state either way.
+    if (LC_FIX(129)) {
+        speech_output.show_speech_bubble(*this,
+                                         std::string_view(phrase_buffer));
+    } else {
+        speak(std::string_view(phrase_buffer), speech_output);
+    }
 }
 
 void Creature::speak_dominant_drive_phrase(
@@ -2214,7 +2228,7 @@ void Creature::advance_pose_animation(
                 kPoseStringLength);
     pose_buffer[kPoseStringLength] = '\0';
 
-    skeleton_.previous_sprite_bounds = skeleton_.sprite_bounds;
+    skeleton_.previous_sprite_bounds = skeleton_.drawn_bounds();
 
     char pose_head = pose_buffer[0];
     const bool has_motion_link = skeleton_.motion_link != nullptr;
@@ -2482,7 +2496,7 @@ void Creature::advance_pose_animation(
         std::string_view(applied.data(), kPoseStringLength), sound_host);
 
     world::WorldRect dirty_bounds{};
-    world::union_wrapped_world_rects(dirty_bounds, skeleton_.sprite_bounds,
+    world::union_wrapped_world_rects(dirty_bounds, skeleton_.drawn_bounds(),
                                     skeleton_.previous_sprite_bounds);
     world.queue_dirty_world_rect(dirty_bounds);
 }
@@ -2626,7 +2640,7 @@ void Creature::handle_pickup_event(
                 objects::ObjectEventId::event_4, 0);
         }
 
-        skeleton_.previous_sprite_bounds = skeleton_.sprite_bounds;
+        skeleton_.previous_sprite_bounds = skeleton_.drawn_bounds();
         // A creature whose body rebuild failed has no body; a vehicle
         // pickup used to write through the null pointer here.
         if (skeleton_.body != nullptr) {
@@ -2649,7 +2663,7 @@ void Creature::handle_pickup_event(
 
         world::WorldRect dirty_bounds{};
         world::union_wrapped_world_rects(
-            dirty_bounds, skeleton_.sprite_bounds,
+            dirty_bounds, skeleton_.drawn_bounds(),
             skeleton_.previous_sprite_bounds);
         host.queue_dirty_world_rect(dirty_bounds);
         skeleton_.boundary_correction_pending = false;
@@ -2703,7 +2717,7 @@ void Creature::handle_drop_event(
                 return;
             }
         }
-        skeleton_.previous_sprite_bounds = skeleton_.sprite_bounds;
+        skeleton_.previous_sprite_bounds = skeleton_.drawn_bounds();
         if (skeleton_.body != nullptr) {
             if (skeleton_.body != nullptr) {
                 skeleton_.body->set_render_plane(skeleton_.normal_render_plane);
@@ -2721,7 +2735,7 @@ void Creature::handle_drop_event(
 
         world::WorldRect dirty_bounds{};
         world::union_wrapped_world_rects(
-            dirty_bounds, skeleton_.sprite_bounds,
+            dirty_bounds, skeleton_.drawn_bounds(),
             skeleton_.previous_sprite_bounds);
         host.queue_dirty_world_rect(dirty_bounds);
         return;
@@ -2766,14 +2780,14 @@ void Creature::handle_drop_event(
                 skeleton_.set_movement_bounds(floor_room);
             }
         }
-        skeleton_.previous_sprite_bounds = skeleton_.sprite_bounds;
+        skeleton_.previous_sprite_bounds = skeleton_.drawn_bounds();
         skeleton_.down_foot_y = skeleton_.movement_bounds().max_y;
         skeleton_.update_anchor_and_bounds(host.sound_host());
         skeleton_.update_limb_frames_for_pose();
 
         world::WorldRect dirty_bounds{};
         world::union_wrapped_world_rects(
-            dirty_bounds, skeleton_.sprite_bounds,
+            dirty_bounds, skeleton_.drawn_bounds(),
             skeleton_.previous_sprite_bounds);
         host.queue_dirty_world_rect(dirty_bounds);
     } else {

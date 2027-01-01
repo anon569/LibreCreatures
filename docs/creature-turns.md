@@ -278,7 +278,7 @@ and LibreCreatures' side by side on random cases
 and movement"). For these rows its cases
 also have another creature as the motion link, riders, sequences of poses
 in play, pose tables that name only east and west, and the shipped pose 6.
-Run of 2026-12-30: 20,000 cases, 320,000 operations, 25,115 pose steps.
+Run of 2027-01-01: 20,000 cases, 320,000 operations, 25,115 pose steps.
 
 | Build | Cases that differ from the original |
 | --- | --- |
@@ -286,7 +286,7 @@ Run of 2026-12-30: 20,000 cases, 320,000 operations, 25,115 pose steps.
 | only row 131 fixed | 396, each first in AdvancePoseAnimation |
 | only row 132 fixed | 2,252, each first in AdvancePoseAnimation |
 | only row 133 fixed | 414, each at its first reading of the shipped pose 6 |
-| LC as shipped | 11,247, the same cases as a build with only rows 22, 88, 93, 109 and 131 to 133 fixed |
+| LC as shipped | 12,032, the same cases as a build with only rows 22, 88, 93, 109, 117, 118, 121 and 131 to 133 fixed |
 
 The cases held 845 poses facing a link at the creature's own place (219 of
 them aboard a vehicle), 2,510 keeping a front or back view that no pose of

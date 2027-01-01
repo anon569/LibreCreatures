@@ -1,9 +1,9 @@
 #!/bin/sh
-# Runs the status bar test (CEventBar::UpdateStatusPanes and CEventBar's
-# DefWindowProc, the pane layout) against an original Creatures.exe (only
-# read), with the install's MFC for its CStrings.  The code under test has
-# no LC_FIX switch, so LC as shipped and LC built native must both match the
-# original on every case.
+# Runs the status bar test (CEventBar::UpdateStatusPanes, CEventBar's
+# DefWindowProc, the pane layout, and CEventBar::RefreshObjectDisplayPanes)
+# against an original Creatures.exe (only read), with the install's MFC for
+# its CStrings.  The code under test has no LC_FIX switch, so LC as shipped
+# and LC built native must both match the original on every case.
 #
 #   tests/equivalence/run_status_bar.sh <Creatures.exe> <cases> <build-dir> <install-dir>
 # WINEPREFIX is used as set; a throwaway prefix is best.
@@ -21,7 +21,8 @@ for build in native fixed; do
     tail -1 "$out/status-bar-$build.txt" | sed "s/^/$build: /"
 done
 grep '^covered' "$out/status-bar-native.txt" || true
-switches=$(awk '/^void EventBar::(update_status_panes|window_proc)\(/,/^}/' "$src/ui/event_bar.cpp" |
+tested='update_status_panes|window_proc|refresh_object_display_panes|update_object_display_panes'
+switches=$(awk "/^void EventBar::($tested)\\(/,/^}/" "$src/ui/event_bar.cpp" |
            grep -o 'LC_FIX([0-9]*)' | sort -u | tr '\n' ' ')
 [ -z "$switches" ] || { echo "unexpected switches: $switches"; status=1; }
 exit $status

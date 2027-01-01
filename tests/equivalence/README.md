@@ -609,7 +609,17 @@ cases, 320,000 operations, 22,459 steps.
   only rows 22, 88 and 93 fixed. A build with only row 93 fixed differs
   in 217 cases (native 1, LC -1); without row 93, 1,671 cases differ.
 
-Run of 2026-12-30 (rows 131 to 133 added: another creature as the motion
+Run of 2026-12-25 (rows 109, 117, 118 and 121 added): 20,000 cases, 320,000
+operations, 24,961 steps.
+- LC native: 0 differing cases.
+- LC as shipped: 10,458 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109, 117, 118 and 121 fixed. A build with only row
+  121 fixed differs in 1,573 cases, all in the previous bounds or the dirty
+  rectangles. Rows 117 and 118 are in the code under test but do not act
+  here: they know the shipped pictures by their sizes, and the sizes are
+  random.
+
+Run of 2027-01-01 (rows 131 to 133 added: another creature as the motion
 link, riders, pose tables that name only east and west, sequences of
 poses in play, the shipped pose 6): 20,000 cases, 320,000 operations,
 25,115 steps, 845 poses facing a link at the creature's own place (219 of
@@ -618,8 +628,8 @@ the creature names, 547 keeping a side with the head to the camera or away
 (293 of them with a sequence of poses in play), 550 readings of the shipped
 pose 6.
 - LC native: 0 differing cases.
-- LC as shipped: 11,247 differing cases, the same cases as the build with
-  only rows 22, 88, 93, 109 and 131 to 133 fixed.
+- LC as shipped: 12,032 differing cases, the same cases as the build with
+  only rows 22, 88, 93, 109, 117, 118, 121 and 131 to 133 fixed.
 - A build with only row 131 fixed differs in 396 cases and one with only
   row 132 in 2,252, each first in AdvancePoseAnimation. One with only row
   133 differs in 414 cases, each at its first reading of the shipped
@@ -1091,6 +1101,37 @@ places, 7,515 by the Home key's command), 36,328 removals.
   a removal, 5,197 at a command past the number of places, 1,830 at the Home
   key's command.
 
+## What shows the selected creature (CE 10.3)
+
+| Function | Address | LC |
+| --- | --- | --- |
+| `SetSelectedCreature` | 00433850 | `apply_selected_creature` |
+| `Macro::ExecuteDDECommand`, `putb data` | 0041bcb0 | `write_creature_history` |
+| `UpdateMainWindowTitleForSelectedCreature` | 00422720 | `update_main_window_title_for_selected_creature` |
+| `CEyeView::UpdateWindowTitleForSelectedCreature` | 004172f0 | `update_eye_view_title` |
+| `ReturnViewportNavigationToSelectedCreature` | 00437910 | `return_viewport_navigation_to_selected_creature` |
+
+    WINEPREFIX=<throwaway prefix> tests/equivalence/run_selection.sh \
+        <CE 10.3 Creatures.exe> <cases> <build-dir>
+
+The kits' broadcast (004449e0), the renderer's origin request (004132a0), the
+status bar (004166c0), the Creatures menu (00422250), the deletion of the
+Creature's view and the imports for window titles, scroll bars and redraws are
+recorders. Each case has two creatures, alive or dead, one of them or nobody
+selected, the Creature's view open or not, and one of the three navigation
+modes. It selects one of the creatures or nobody, with or without the camera,
+then names a creature with a random history text, as the Owner's Kit does.
+After both steps the calls and their order, the selection, the navigation
+mode, the Creature's view, the ten history fields, the learned word and the
+number of `rand` calls must match.
+
+First run (2026-12-24): 20,000 cases, 6,661 namings of the selected creature
+and 13,339 of the other.
+- LC native and LC as shipped: 0 differing cases. No row switches these
+  functions.
+- Without the title's update, as before L92, 317 of 1,000 cases differ; without
+  the `rand` call every case does.
+
 ## Genome loci: `Creature::ResolveGenomeLocus` @00408d30 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_locus.sh \
@@ -1203,7 +1244,7 @@ First run (2026-11-09):
 - Controls: the display name and genome moniker swapped make every case
   differ; the age at 0x83c makes 1,560 of 2,000 differ.
 
-## The status bar: `CEventBar::UpdateStatusPanes` @004168b0, `DefWindowProc` @00416b80 (CE 10.3)
+## The status bar: `CEventBar::UpdateStatusPanes` @004168b0, `DefWindowProc` @00416b80, `RefreshObjectDisplayPanes` @004166c0 (CE 10.3)
 
     WINEPREFIX=<throwaway prefix> tests/equivalence/run_status_bar.sh \
         <CE 10.3 Creatures.exe> <cases> <build-dir> <install-dir>
@@ -1250,6 +1291,30 @@ longer than the window; 2,677 messages passed on unchanged).
 - LC native and LC as shipped: 0 differing cases.
 - Before L86: 1,092 cases differ, all with a pane of negative width, which
   the original leaves alone and LC took into the shrinking. The game never sets one.
+
+The whole refresh runs last, again with the same number of cases:
+`CEventBar::RefreshObjectDisplayPanes`. It gives each object of the event
+list a pane, from pane 10 to the left, with the text for a dead creature, a
+living one or an egg; hides the event panes that are left; shows the life
+force pane only with a creature selected; fills the three right-hand panes
+and redraws the bar with an erase. Here the pane recorders keep what they
+are given. LC sets a pane's width and its style in two calls where the
+original uses one, so changes of one pane in a row count as one, with the
+values of the last. The changes, the texts, the redraw and their order must
+match, and so must all the panes at the end. `update_object_display_panes`,
+which LC runs after a world update (L90), must do the same from the same
+panes, without the redraw. The objects are blocks with the original's
+classifier and death state; how LC reads those two from its own objects is
+not under test, and neither is what MFC and the control paint.
+
+First run (2026-12-24): 20,000 refreshes (1,865 with an empty event list,
+1,791 with a full one; 6,649 without a creature selected; 25,114 births,
+24,783 deaths, 49,836 eggs).
+- LC native and LC as shipped: 0 differing cases.
+- Five wrong versions of LC, 2,000 cases each: birth and death swapped,
+  1,639 differ; an event pane keeps its old style, 1,825; pane 1 not
+  hidden, 1,805; the life force pane hidden the other way, 2,000; no redraw
+  at the end, 2,000.
 
 ## The runtime reset: `Creature::InitializeRuntimeState` @00408520 (CE 10.3)
 
@@ -1353,6 +1418,25 @@ things said, 88,981 words relearned.
 - LC as shipped: 12,663 differing cases, the same cases as the build with
   only row 14 fixed (the space in "come Norn").
 
+Row 129 leaves out the second voicing of an action phrase: where native
+ends the phrase with Speak, LC raises Speak's bubble alone. Where native's
+Speak has the same text at the same place in what was said, the test
+counts it and takes the two as equal, so the rest of the case is still
+compared and anything else the row changed would show. A row129 build
+(native with only row 129 fixed) may differ in no other way.
+
+Run of 2026-12-26 (row 129 added): 50,000 cases, 1,200,000 operations.
+- LC native: 0 differing cases.
+- LC with only row 129 fixed: 42,006 differing cases, 87,236 action
+  phrases voiced once. The second voicing is the only difference in every
+  one of them.
+- LC as shipped: 44,041 differing cases, the same cases as the build with
+  only rows 14 and 129 fixed: 12,663 with row 14's space, as in the first
+  run, and 31,378 with the second voicing alone.
+- Control, 5,000 cases: with a fix that left out the closing bubble as
+  well, 4,211 cases differed in another way. With the second voicing
+  left out of the native path, the native build differed in 4,215.
+
 ## Heard words: `Creature::ProcessHeardWords` @0040a630 (CE 10.3)
 
 What a creature does with a sentence it hears:
@@ -1409,6 +1493,14 @@ First run (2026-10-18): 50,000 cases, 400,000 sentences, 27,416 with
 - LC native: 0 differing cases.
 - LC as shipped: 28,016 differing cases, the same cases as the build with
   only rows 9, 37 and 39 fixed.
+
+Run of 2026-12-26 (row 129 added, counted as in the learned-word test):
+50,000 cases, 400,000 sentences.
+- LC native: 0 differing cases.
+- LC as shipped: 34,608 differing cases, the same cases as the build with
+  only rows 9, 37, 39 and 129 fixed: 28,016 as in the first run, and 6,592
+  in which the second voicing of an action phrase (the answer to "what")
+  is the only difference. 12,453 action phrases were voiced once.
 
 ## Environment and life stage: `Creature::UpdateEnvironmentAndLifeStage` @0040c8d0 (CE 10.3)
 
@@ -1704,6 +1796,15 @@ control sets.
 - LC native: 0 differing cases.
 - LC as shipped: 492 differing cases, the same cases as the build with
   only row 83 fixed. (The 8 refused cases stop before row 83 shows.)
+
+Run of 2026-12-25 (rows 88, 116 to 118 and 120 added): 14 genomes, 500
+cases, 2,095 loads (9 refused by both sides), 25,032 body parts, 301 MB of
+sprite file.
+- LC native: 0 differing cases.
+- LC as shipped: 491 differing cases, the same cases as the build with only
+  rows 83, 88, 116 to 118 and 120 fixed. (The 9 refused cases stop before
+  row 83 shows.) A build with only rows 116 to 118 and 120 fixed differs in
+  the same 491 cases.
 
 ## Breeding: `CGenome::RecombineGenomeStreams` @00418a20 (CE 10.3)
 

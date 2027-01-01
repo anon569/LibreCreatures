@@ -230,7 +230,8 @@ Checked in the lab:
 The world view is drawn with SDL3 (`third_party/SDL3`, `SDL3.dll` beside the
 exe) inside the MFC view window: SDL wraps the view's existing window and
 only draws. MFC keeps the message loop, the mouse, menus, dialogs and the
-kit protocol.
+kit protocol: a window procedure in front of SDL's gives SDL the messages it
+needs to draw (shown, size, display, paint) and all others straight to MFC.
 
 `WorldRenderer::collect_scene` walks the world exactly as the 8-bit
 renderer always has (background tiles, sprites in plane order, the overlay)
@@ -355,6 +356,22 @@ shows world time, not time on the wall.
   2x, 5x and 10x, against 11.1 at 1x.
 - Neorender only: main still steps on `WM_TIMER`, which cannot run much
   faster than 5x.
+
+### Keep display awake
+
+View > Keep display awake (off by default; setting `KeepDisplayAwake`,
+command 32963, all seven languages) keeps the display on, the screen saver
+off and the computer from going to sleep on its own while the game is open.
+It is for watching a world for a long time without touching the mouse. It
+does not depend on SDL.
+
+- On Windows it is `SetThreadExecutionState`, and the main frame turns down
+  `SC_SCREENSAVE`. The user's own power settings are not changed.
+- Wine does not implement that call. There the game sets
+  `SPI_SETSCREENSAVEACTIVE`, which Wine's Mac driver turns into a request to
+  keep the display on and its X11 driver into the X server's screen saver
+  setting. It is put back when the game closes. A Linux desktop that has its
+  own idle timer may not follow it.
 
 ### Smooth motion
 

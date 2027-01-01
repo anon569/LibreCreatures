@@ -137,6 +137,24 @@
 #ifndef LC_FIX_93
 #define LC_FIX_93 LC_FIX_DEFAULT  // creatures reach only what is within reach
 #endif
+#ifndef LC_FIX_116
+#define LC_FIX_116 LC_FIX_DEFAULT  // creatures' heads and limbs joined where they belong
+#endif
+#ifndef LC_FIX_117
+#define LC_FIX_117 LC_FIX_DEFAULT  // misplaced pictures of three creatures shown in the right view
+#endif
+#ifndef LC_FIX_118
+#define LC_FIX_118 LC_FIX_DEFAULT  // a head stays in place when the eyes shut or the face changes
+#endif
+#ifndef LC_FIX_120
+#define LC_FIX_120 LC_FIX_DEFAULT  // stray marks beside some creatures' pictures taken out
+#endif
+#ifndef LC_FIX_121
+#define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
+#endif
+#ifndef LC_FIX_129
+#define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
+#endif
 #ifndef LC_FIX_131
 #define LC_FIX_131 LC_FIX_DEFAULT  // a creature does not keep turning round at a thing at its own place
 #endif
@@ -265,6 +283,12 @@
 #ifndef LC_FIX_111
 #define LC_FIX_111 LC_FIX_DEFAULT  // hand lets go of what a script takes
 #endif
+#ifndef LC_FIX_115
+#define LC_FIX_115 LC_FIX_DEFAULT  // a file dropped on the window is not opened
+#endif
+#ifndef LC_FIX_119
+#define LC_FIX_119 LC_FIX_DEFAULT  // the Tools menu lists each kit once
+#endif
 #ifndef LC_FIX_96
 #define LC_FIX_96 LC_FIX_DEFAULT  // typing survives a push of the learning computer
 #endif
@@ -308,6 +332,9 @@
 #endif
 #ifndef LC_FIX_113
 #define LC_FIX_113 LC_FIX_DEFAULT  // kit command waits for the player's answer
+#endif
+#ifndef LC_FIX_130
+#define LC_FIX_130 LC_FIX_DEFAULT  // female norns say "boh", not "beh"
 #endif
 
 namespace creatures1::common {
