@@ -249,11 +249,12 @@ for mode in fixed native rows; do
         "$out/simple_object_traps_$mode.cpp" $simple
 done
 # Learned words and phrases: the creature closure, rand shared.
-for mode in fixed native rows; do
+for mode in fixed native rows row129; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
-        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_14=1" ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_14=1 -DLC_FIX_129=1" ;;
+        row129) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_129=1" ;;
     esac
     exe="$out/words_equivalence_$mode.exe"
     wrap="-Wl,--wrap=rand -Wl,--wrap=srand"
@@ -268,7 +269,8 @@ for mode in fixed native rows; do
     case $mode in
         fixed) define= ;;
         native) define=-DLC_NATIVE_MODE ;;
-        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_9=1 -DLC_FIX_37=1 -DLC_FIX_39=1" ;;
+        rows) define="-DLC_NATIVE_MODE -DEQUIVALENCE_EXPECT=1 -DLC_FIX_9=1 -DLC_FIX_37=1 -DLC_FIX_39=1 \
+                      -DLC_FIX_129=1" ;;
     esac
     exe="$out/heard_equivalence_$mode.exe"
     wrap="-Wl,--wrap=rand -Wl,--wrap=srand"
@@ -417,6 +419,23 @@ for mode in fixed native; do
     python3 "$here/trap_stubs.py" "$out/pointer_tool_$mode.link" "$out/pointer_tool_traps_$mode.cpp"
     $cxx $flags $define -o "$exe" "$here/pointer_tool_equivalence.cpp" "$here/native_image.cpp" \
         "$out/pointer_tool_traps_$mode.cpp" $tool
+done
+# What shows the selected creature: application.cpp and the three displays'
+# functions, rand counted.  No row in the code under test.
+selection="$src/application/application.cpp $src/ui/main_window.cpp $src/ui/eye_view.cpp \
+           $src/ui/views.cpp $creature"
+for mode in fixed native; do
+    case $mode in
+        fixed) define= ;;
+        native) define=-DLC_NATIVE_MODE ;;
+    esac
+    exe="$out/selection_equivalence_$mode.exe"
+    wrap="-Wl,--wrap=rand -Wl,--wrap=srand"
+    $cxx $flags $define $wrap -Wl,--no-demangle -o "$exe" "$here/selection_equivalence.cpp" \
+        "$here/native_image.cpp" $selection > "$out/selection_$mode.link" 2>&1 || true
+    python3 "$here/trap_stubs.py" "$out/selection_$mode.link" "$out/selection_traps_$mode.cpp"
+    $cxx $flags $define $wrap -o "$exe" "$here/selection_equivalence.cpp" "$here/native_image.cpp" \
+        "$out/selection_traps_$mode.cpp" $selection
 done
 # A creature's genome loci: the creature closure.
 for mode in fixed native; do
