@@ -104,6 +104,20 @@ the creature's own hand, in 6 another creature. The longest was a sneeze
 with honey in the hand: 12,145 ticks, 20 minutes on the game's clock, and
 3,035 turns, while the norn's hunger rose to its limit.
 
+Creatures 2 has the same two poses, and there the turn is gone from them.
+They are poses 71 and 72, `?332222221100XX` and `?122222121112XX`; the
+norn of Creatures 2 has `X33222222110010` and `X12222212111201`. Every
+digit from the head to the arms is kept, the last two places now drive
+the tail, and the facing is `X`, keep, instead of `?`. The poses that
+Creatures 2 adds for the cough (98 to 101) and for the end of the sneeze
+(106) begin with `X` as well, while its flinch (pose 75) still begins with
+`?`. Of the 86 poses that a newborn norn of the original has, the norn of
+Creatures 2 keeps 44 as they are and only adds the tail to 7; 33 differ
+in other digits; these two are the only ones whose facing was changed
+and whose other digits, the tail aside, were not. A norn of Creatures 2
+sneezes and coughs the way it stands. Its grendel and its ettin still
+carry the two poses with the `?`.
+
 ### 2.2 A turn that the pose stops asking for (row 132)
 
 By the second and third rules a walk or a script goes on to its next pose
@@ -612,7 +626,8 @@ comes with the acts the norns carry out, as section 5.3 tells.
 
 - **How pose 6 lost its character.** The fourteen shipped genomes all
   hold the same text, so the loss is older than they are; nothing shows
-  how it happened.
+  how it happened. Creatures 2 did not mend it: its norns, its grendel and
+  its ettin carry the pose unchanged.
 - **Other genomes and other worlds.** The game runs use the stock world
   and the first generation of Hatchery norns, with the mutations a
   hatching brings. Creatures of other breeds, and worlds with other lifts
@@ -663,6 +678,9 @@ comes with the acts the norns carry out, as section 5.3 tells.
 - The game's files: the pose and gait genes of the 14 genomes in
   `Genetics`, and the creature scripts in `Eden.sfc` (41 rest, 66 sneeze,
   67 cough).
+- Creatures 2 (the GOG release), for the end of section 2.1 and the first
+  point of section 7: the pose tables of its norns, its grendel and its
+  ettin in a saved world, and its creature scripts 64 (flinch), 66 and 67.
 - Code: `Creature::advance_pose_animation` in
   `src/c1/creatures/creature.cpp` (rows 131 and 132),
   `Skeleton::pose_from_table` in `src/c1/creatures/skeleton.cpp` (row 133),
