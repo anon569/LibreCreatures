@@ -430,6 +430,11 @@ Creature::Creature(GenomeFilenameId genome_source_filename,
     biochemistry_ = std::make_unique<biochemistry::Biochemistry>();
     biochemistry_->set_owner(this);
     initialize_from_genome(host.genome_initialization_host());
+    if (skeleton_.body == nullptr) {
+        // Native Skeleton::LoadGenome @0043c800 throws when it cannot open a
+        // body part's file, so its constructor never returns.
+        host.body_load_failed();
+    }
 
     // The native constructor refreshes these three monikers after genome
     // loading, because Skeleton may have supplied parental IDs from the file.

@@ -1916,6 +1916,10 @@ void WindowsCreatureConstructionHost::rebuild_creature_selection_menu() {
     document_.rebuild_creature_selection_menu();
 }
 
+void WindowsCreatureConstructionHost::body_load_failed() {
+    throw std::runtime_error("no sprite file for a creature's body part");
+}
+
 creatures1::creatures::GenomeFileStore&
 WindowsCreatureConstructionHost::genome_files() {
     return document_.genome_files();

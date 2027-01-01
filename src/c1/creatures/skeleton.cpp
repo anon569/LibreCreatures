@@ -462,6 +462,22 @@ void Skeleton::load_appearance_genes(Genome& genome) {
     tail_variant_count = selection.tail_variant_count;
 }
 
+bool Skeleton::tail_has_pictures(const Genome& genome,
+                                 const BodyResourceHost& resources) const {
+    for (const BodyPartIndex part :
+         {BodyPartIndex::tail_root, BodyPartIndex::tail_tip}) {
+        if (resolve_sprite_source(
+                part, creature_genus_selector, genome.sex(),
+                genome.life_stage(),
+                body_part_variant_by_index[body_part_number(part)],
+                genome_source_filename, resources)
+                .resource.stem == 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool Skeleton::construct_body_parts(
     const SkeletonBodyBuildServices& services) {
     if (services.gallery == nullptr || body != nullptr) {
@@ -726,9 +742,8 @@ bool Skeleton::build_creature_sprite_gallery(
             body_part_variant_by_index[part_number], genome_source_filename,
             services.body_resources);
         // LibreCreatures deviation: when no file of the part exists for any
-        // variant, stage or sex (genus 2 or 3 from a mutated genus gene; a
-        // tail part from a mutated appearance gene, as the CE data has no
-        // tail art), native LoadGenome @0043c800 goes on with file id 0,
+        // variant, stage or sex (genus 2 or 3 from a mutated genus gene, or
+        // with row 84 off a tail, as in load_genome), native LoadGenome @0043c800 goes on with file id 0,
         // takes the image folder itself as the sprite file, and its CFile
         // throws.  Here the load stops and fails (row 84).
         if (source.resource.stem == 0) {
@@ -833,6 +848,15 @@ bool Skeleton::load_genome(
 
     load_genus_identity(genome);
     load_appearance_genes(genome);
+    // LibreCreatures deviation (row 84): an appearance gene whose part number
+    // mutated can ask for a tail (numbers above 4 are taken modulo 5), and the
+    // shipped game has no tail pictures.  Native LoadGenome @0043c800 throws
+    // there, so the egg never hatched.  A tail that has no picture is left
+    // out; the gene stays as it is.
+    if (LC_FIX(84) && tail_variant_count != 0 &&
+        !tail_has_pictures(genome, services.body_resources)) {
+        tail_variant_count = 0;
+    }
     if (!build_creature_sprite_gallery(genome, services)) {
         return false;
     }

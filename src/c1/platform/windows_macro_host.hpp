@@ -829,6 +829,7 @@ public:
     void append_to_creature_registry(
         creatures1::creatures::Creature& creature) override;
     void rebuild_creature_selection_menu() override;
+    void body_load_failed() override;
 
     // Creature::GenomeInitializationHost.
     creatures1::creatures::GenomeFileStore& genome_files() override;
