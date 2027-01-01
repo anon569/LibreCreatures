@@ -251,6 +251,12 @@
 #ifndef LC_FIX_136
 #define LC_FIX_136 LC_FIX_DEFAULT  // eating a harmless herb does not disappoint
 #endif
+#ifndef LC_FIX_137
+#define LC_FIX_137 LC_FIX_DEFAULT  // coconuts and Albian carrot beetles can be eaten
+#endif
+#ifndef LC_FIX_138
+#define LC_FIX_138 LC_FIX_DEFAULT  // a pushed bouncy carrot does not stay active
+#endif
 
 // The hand and the interface.
 #ifndef LC_FIX_28

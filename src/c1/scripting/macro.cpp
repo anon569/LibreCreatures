@@ -13,6 +13,7 @@
 #include "../common/lab_trace.hpp"
 #include "classifier_scripts.hpp"
 #include "macro_holder.hpp"
+#include "stock_script_fixes.hpp"
 #include "tables.hpp"
 
 namespace creatures1::scripting {
@@ -2494,9 +2495,14 @@ MacroControlFlowResult Macro::execute_script_command(
         script_capacity_bytes, script_buffer.size());
     const std::size_t cursor = std::min(script_cursor_offset,
                                         readable_capacity);
+    // LibreCreatures deviation: native stores the text as it is.  Scripts of
+    // the game's own COBs that keep creatures from eating are repaired
+    // (original-bugs.md rows 137 and 138): scripting/stock_script_fixes.cpp.
     install_script_text_for_classifier(
-        classifier, std::string_view(script_buffer).substr(cursor), true,
-        scripts);
+        classifier,
+        repaired_cob_script(classifier,
+                            std::string_view(script_buffer).substr(cursor)),
+        true, scripts);
 
     // Native `scrp` removes this macro from the running scheduler and returns
     // from ExecuteInterpreter immediately.  The eventual dispatcher owns

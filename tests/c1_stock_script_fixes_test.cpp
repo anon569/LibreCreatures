@@ -1,6 +1,6 @@
 // The repairs of the shipped world's scripts
 // (scripting/stock_script_fixes.hpp), docs/original-bugs.md rows 69 to
-// 72, 92, 98, 108, 135 and 136.
+// 72, 92, 98, 108 and 135 to 138.
 // Build: c++ -std=c++20 -I src/c1 -I include
 //            tests/c1_stock_script_fixes_test.cpp
 //            src/c1/scripting/stock_script_fixes.cpp
@@ -366,6 +366,44 @@ void test_plants_not_picked_up() {
     assert(plants == expected);
 }
 
+// The fixes of the COBs' scripts (rows 137 and 138): repaired when `scrp`
+// stores the script and when a world that holds it loads, with the row on
+// and only the exact text under its own classifier and event.
+void test_cob_scripts() {
+    namespace scripting = c1::scripting;
+    std::set<int> rows;
+    for (const StockScriptFix& fix : scripting::cob_script_fixes()) {
+        rows.insert(fix.row);
+        const auto own = classifier_of(fix);
+        const std::string stock(fix.stock);
+        assert(fix.stock != fix.fixed);
+
+        g_rows = {fix.row};
+        assert(scripting::repaired_cob_script(own, stock, row_on) == fix.fixed);
+        assert(scripting::repaired_cob_script(own, fix.fixed, row_on) ==
+               fix.fixed);
+        auto other = own;
+        other.species = 200;
+        assert(scripting::repaired_cob_script(other, stock, row_on) == stock);
+        other = own;
+        other.event = static_cast<ScriptEvent>(50);
+        assert(scripting::repaired_cob_script(other, stock, row_on) == stock);
+        const std::string changed = stock + " ";
+        assert(scripting::repaired_cob_script(own, changed, row_on) == changed);
+
+        load({{own, stock}});
+        assert(repair().size() == 1 && script(own) == fix.fixed);
+        load({{own, changed}});
+        assert(repair().empty() && script(own) == changed);
+
+        g_rows.clear();
+        assert(scripting::repaired_cob_script(own, stock, row_on) == stock);
+        load({{own, stock}});
+        assert(repair().empty() && script(own) == stock);
+    }
+    assert((rows == std::set<int>{137, 138}));
+}
+
 const StockScriptFix& shower() {
     const StockScriptFix* fix = fix_for(classifier_of(2, 12, 1, 9));
     assert(fix != nullptr && fix->row == 92);
@@ -650,6 +688,7 @@ int main(int argc, char** argv) {
     test_laid_egg_without_timer();
     test_carrot_clears_active();
     test_plants_not_picked_up();
+    test_cob_scripts();
     if (argc > 1) {
         test_world_files(argv[1]);
         test_genomes(argv[1]);

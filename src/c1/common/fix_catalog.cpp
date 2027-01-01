@@ -116,6 +116,8 @@ const FixCatalogEntry kFixCatalog[] = {
     {134, "a world opened by a script is saved to its own file", "World, objects and vehicles", FixTier::locked},
     {135, "a pushed carrot does not stay active", "World data (repaired on load)", FixTier::default_on},
     {136, "eating a harmless herb does not disappoint", "World data (repaired on load)", FixTier::default_on},
+    {137, "coconuts and Albian carrot beetles can be eaten", "World data (repaired on load)", FixTier::default_on},
+    {138, "a pushed bouncy carrot does not stay active", "World data (repaired on load)", FixTier::default_on},
 };
 
 const std::size_t kFixCatalogSize = sizeof(kFixCatalog) / sizeof(kFixCatalog[0]);

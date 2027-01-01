@@ -321,6 +321,13 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
   these plants does not try to pick them up first, which they always
   refuse, if it is still the shipped text.  The poisonous herbs and the
   weeds keep their script, so eating one still disappoints.  (row 136)
+- Creatures can eat the coconut pieces of Coconuts.COB and the Albian
+  Carrot Beetle: picking one up no longer marks it active, which refused
+  the bite that follows.  Held by the hand it is still marked.  (row 137)
+- The bouncy carrots of Carrot variation.COB no longer stay active when
+  pushed unripe, like the stock ones.  (row 138)  The scripts of rows 137
+  and 138 are repaired when the COB is injected and when a world loads,
+  each only if it is exactly the COB's own text.
 - The island boat runs on a working timer, as the rafts and the cart do:
   the timer docks it at each end and sends it back.  (row 72)
 - With LibreFixes row 92 on (it is off by default), the shower can cool a
