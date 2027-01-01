@@ -71,6 +71,33 @@ namespace {
 // creature's push until something else spins it to the end.  Event 4 now
 // clears actv too, and a top whose script is patched has actv cleared
 // (C1WindowsDocument::repair_world_data).
+//
+// Carrot (2 6 3 1): Activate 1 feeds a ripe carrot's eater and never clears
+// actv; only the drop script (event 5) does.  An unripe carrot takes a push
+// too and gives nothing, but it cannot be picked up, so no drop follows: it
+// stays active while it grows, and the ripe carrot refuses its first bite.
+// A ripe one is left active as well when the eater's script ends between
+// the bite and the drop.  Activate 1 now ends with "setv actv 0", and a
+// carrot whose script is patched has actv cleared
+// (C1WindowsDocument::repair_world_data).
+//
+// Herbs and weeds (2 4 9 to 14, 2 15 1 to 7, event 17): the creature's
+// script for eating one is the script of the food it can carry.  It sends
+// the plant a pick-up (event 4) before the bite, but these plants grow where
+// they stand (attr 4): a creature's pick-up of an object that cannot be
+// picked up answers with Disappointment
+// (SimpleObject::handle_queued_event_4), so every plant eaten disappoints
+// its eater.  The fix leaves the pick-up out; the waits are unchanged.  The
+// drop after the bite stays: an object that is not carried ignores it.
+constexpr std::string_view kEatPlantStock =
+    "drop,impt 3,aim: 0,appr,touc,wait 4,mesg writ _it_ 4,wait 10,pose 73,"
+    "wait 5,snde chwl,mesg writ _it_ 0,pose 74,wait 7,pose 12,wait 4,"
+    "mesg writ _it_ 5,impt 0,wait 20,done,endm";
+constexpr std::string_view kEatPlantFixed =
+    "drop,impt 3,aim: 0,appr,touc,wait 4,wait 10,pose 73,"
+    "wait 5,snde chwl,mesg writ _it_ 0,pose 74,wait 7,pose 12,wait 4,"
+    "mesg writ _it_ 5,impt 0,wait 20,done,endm";
+
 constexpr StockScriptFix kStockScriptFixes[] = {
     {69, 4, 0, 0, 21,
      "doif driv 9 gt 40,impt 4,pose 39,wait 7,anim [53545556R],wait 40,"
@@ -174,6 +201,24 @@ constexpr StockScriptFix kStockScriptFixes[] = {
     {108, 2, 13, 1, 4,
      "setv obv0 1,fade,pose 0,endm",
      "setv obv0 1,setv actv 0,fade,pose 0,endm"},
+    {135, 2, 6, 3, 1,
+     "doif pose gt 4,stim writ from 10 255 0 0 35 100 34 70 57 100 0 0,"
+     "snde chwp,pose 0,endi,endm",
+     "doif pose gt 4,stim writ from 10 255 0 0 35 100 34 70 57 100 0 0,"
+     "snde chwp,pose 0,endi,setv actv 0,endm"},
+    {136, 2, 4, 9, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 4, 10, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 4, 11, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 4, 12, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 4, 13, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 4, 14, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 1, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 2, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 3, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 4, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 5, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 6, 17, kEatPlantStock, kEatPlantFixed},
+    {136, 2, 15, 7, 17, kEatPlantStock, kEatPlantFixed},
 };
 
 } // namespace
@@ -200,6 +245,10 @@ bool stock_script_row_fixed(int row) {
         return LC_FIX(98);
     case 108:
         return LC_FIX(108);
+    case 135:
+        return LC_FIX(135);
+    case 136:
+        return LC_FIX(136);
     default:
         return false;
     }

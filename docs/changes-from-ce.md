@@ -313,6 +313,13 @@ added), or `Fix (bug N)` in the kits (that kit's `ORIGINAL.md`).
 - A spinning top picked up while it spins can be played with again: the
   pick-up script now clears the active state of the spin it stops, if it is
   still the shipped text.  (row 108)
+- A carrot pushed before it is ripe no longer stays active, so the ripe
+  carrot does not refuse its first bite.  Its Activate 1 script now clears
+  the active state, if it is still the shipped text, and a carrot saved
+  stuck is freed when the world loads.  (row 135)
+- Eating a herb or a weed no longer disappoints the creature: its script
+  for these plants does not try to pick them up first, which they always
+  refuse, if it is still the shipped text.  (row 136)
 - The island boat runs on a working timer, as the rafts and the cart do:
   the timer docks it at each end and sends it back.  (row 72)
 - With LibreFixes row 92 on (it is off by default), the shower can cool a

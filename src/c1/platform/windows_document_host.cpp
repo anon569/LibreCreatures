@@ -872,14 +872,15 @@ void C1WindowsDocument::repair_world_data() {
     }
 
     // LibreCreatures deviation: scripts of the stock world with CAOS mistakes
-    // (original-bugs.md rows 69 to 72, 92 and 108), replaced only while their
-    // text is exactly the shipped one: scripting/stock_script_fixes.cpp.
+    // (original-bugs.md rows 69 to 72, 92, 108, 135 and 136), replaced only
+    // while their text is exactly the shipped one:
+    // scripting/stock_script_fixes.cpp.
     // The drum (row 71) is saved active, and its script never cleared that;
-    // a spinning top (row 108) may have been saved stuck.  Once the script is
+    // a spinning top (row 108) or a carrot (row 135) may have been saved stuck.  Once the script is
     // patched, the object's active state is cleared too.
     for (const creatures1::scripting::StockScriptFix* fix :
          creatures1::scripting::repair_stock_scripts()) {
-        if (fix->row != 71 && fix->row != 108) {
+        if (fix->row != 71 && fix->row != 108 && fix->row != 135) {
             continue;
         }
         const std::uint32_t classifier =
