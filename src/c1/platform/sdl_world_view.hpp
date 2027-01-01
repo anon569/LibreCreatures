@@ -130,6 +130,7 @@ private:
     std::size_t texture_bytes_ = 0;
     std::uint64_t frame_number_ = 0;
     std::vector<std::uint8_t> scratch_rgba_;
+    std::vector<std::uint8_t> scratch_indexed_;
     SDL_Texture* composed_ = nullptr;
     int composed_width_ = 0;
     int composed_height_ = 0;

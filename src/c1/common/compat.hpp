@@ -152,6 +152,12 @@
 #ifndef LC_FIX_121
 #define LC_FIX_121 LC_FIX_DEFAULT  // a face wider than the head is drawn whole
 #endif
+#ifndef LC_FIX_122
+#define LC_FIX_122 LC_FIX_DEFAULT  // cut-off edges of some creatures' pictures put back
+#endif
+#ifndef LC_FIX_123
+#define LC_FIX_123 LC_FIX_DEFAULT  // holes in a Santa Norn's eyes filled in
+#endif
 #ifndef LC_FIX_129
 #define LC_FIX_129 LC_FIX_DEFAULT  // action phrases are voiced once
 #endif

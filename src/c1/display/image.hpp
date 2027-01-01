@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <list>
 #include <memory>
+#include <vector>
 
 namespace creatures1::world {
 struct WorldRect;
@@ -55,6 +56,17 @@ public:
     virtual void write_byte(std::uint8_t value) = 0;
     virtual void write_int32(std::int32_t value) = 0;
     virtual void write_uint32(std::uint32_t value) = 0;
+};
+
+// Not native: one column or row of pixels that lies beside a picture and is
+// drawn with it (a creature's picture that was cut off, original-bugs.md row
+// 122).
+struct ImageEdge {
+    enum class Side : std::uint8_t { left, right, bottom };
+    Side side = Side::left;
+    // From top to bottom or from left to right, one for each row or column of
+    // the picture; 0 is clear.  Empty: no edge.
+    std::vector<std::uint8_t> pixels;
 };
 
 class Image {
@@ -130,6 +142,28 @@ public:
     // when it ages, and its images can land where the old ones were.
     std::uint64_t content_serial() const { return content_serial_; }
     bool runtime_drawn() const { return runtime_drawn_; }
+    // Not native: puts an edge beside the picture, or takes it away.  It is
+    // only drawn: the picture's size, which the game and the saved world go
+    // by, its pixels and its file stay as they are.
+    void set_edge(ImageEdge edge);
+    const ImageEdge* edge() const { return edge_.get(); }
+    // The picture with its edge: where it begins beside the picture's own left
+    // side (its top is the picture's), and its size.
+    int drawn_left() const {
+        return has_edge_at(ImageEdge::Side::left) ? -1 : 0;
+    }
+    int drawn_width() const {
+        return width_ + (has_edge_at(ImageEdge::Side::left) ||
+                                 has_edge_at(ImageEdge::Side::right)
+                             ? 1
+                             : 0);
+    }
+    int drawn_height() const {
+        return height_ + (has_edge_at(ImageEdge::Side::bottom) ? 1 : 0);
+    }
+    // Both in one piece of that size; `pixels` are the picture's own.
+    void copy_with_edge(const std::uint8_t* pixels,
+                        std::vector<std::uint8_t>& out) const;
 
     std::uint8_t* pixel_data() const { return pixel_data_.get(); }
     int width() const { return width_; }
@@ -145,6 +179,12 @@ private:
 
     static std::uint64_t next_content_serial();
     static std::size_t resident_allocation_size(int width, int height);
+    bool has_edge_at(ImageEdge::Side side) const {
+        return edge_ != nullptr && edge_->side == side;
+    }
+    void blit_edge_to_dib(std::uint8_t* dib_pixels, int world_x, int world_y,
+                          const world::WorldRect& clip_rect,
+                          const world::WorldRect& view_rect) const;
     bool has_flag(ImageCacheFlag flag) const;
     void clear_flag(ImageCacheFlag flag);
     std::uint8_t* load_pixel_data(
@@ -169,6 +209,7 @@ private:
     std::uint64_t content_serial_ = 0;
     bool runtime_drawn_ = false;
     std::unique_ptr<std::uint8_t[]> text_overlay_;
+    std::unique_ptr<ImageEdge> edge_;
 };
 
 // Where an image-sized rectangle at a world position lands in the renderer's
