@@ -127,6 +127,20 @@ int main(int argc, char** argv) {
     assert(drives[1].payload == fear.payload && drives[2].payload == other_chemical.payload);
     assert(repair_boredom_adrenaline(drives) == 0);
 
+    // The stock emitter from effort to Hexokinase, at each setting.
+    const Gene effort = gene(1, 1, 11, {1, 0, 0, kChemicalHexokinase, 0, 17, 1, 0}, 3);
+    std::vector<Gene> exercise = {effort, boredom};
+    assert(set_exercise_cost(exercise, ExerciseCost::original) == 0);
+    assert(exercise[0].payload == effort.payload);
+    assert(set_exercise_cost(exercise, ExerciseCost::mild) == 1);
+    assert((exercise[0].payload ==
+            std::vector<std::uint8_t>{1, 0, 0, kChemicalHexokinase, 0, 34, 2, 2}));
+    exercise = {effort, boredom};
+    assert(set_exercise_cost(exercise, ExerciseCost::normal) == 1);
+    assert((exercise[0].payload ==
+            std::vector<std::uint8_t>{1, 0, 0, kChemicalHexokinase, 0, 17, 2, 2}));
+    assert(exercise[1].payload == boredom.payload);
+
     // Each is a switch of its own.
     for (const int which : {1, 2, 3}) {
         DesignerChoices repair;

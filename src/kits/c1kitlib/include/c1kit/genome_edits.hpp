@@ -29,6 +29,7 @@ constexpr std::uint8_t kChemicalLastReinforcer = 55;  // Reward .. Punishment Ec
 constexpr std::uint8_t kChemicalAgeing = 56;
 constexpr std::uint8_t kChemicalGlucose = 58;
 constexpr std::uint8_t kChemicalGlycogen = 59;
+constexpr std::uint8_t kChemicalHexokinase = 61;  // burns Glucose
 constexpr std::uint8_t kChemicalOestrogen = 63;
 constexpr std::uint8_t kChemicalAdrenaline = 69;
 constexpr std::uint8_t kChemicalCoughMedicine = 103;
@@ -285,6 +286,35 @@ inline int repair_boredom_adrenaline(std::vector<Gene>& genes) {
     return changed;
 }
 
+// "Exercise burns glucose".  The emitter from a creature's effort (creature
+// tissue 0, locus 0, a small count of moving body parts) to Hexokinase gives
+// amount 1 without the fixed flag, which always rounds to 0, so exercise
+// costs nothing.  The reaction that burns Glucose needs 2 of it at once, so
+// 2, fixed, is the smallest amount that works.  `mild` gives it half as
+// often, which is on average the 1 the gene names.
+enum class ExerciseCost : std::uint8_t { original, mild, normal };
+
+inline int set_exercise_cost(std::vector<Gene>& genes, ExerciseCost cost) {
+    if (cost == ExerciseCost::original) {
+        return 0;
+    }
+    int changed = 0;
+    for (Gene& gene : genes) {
+        std::vector<std::uint8_t>& p = gene.payload;
+        if (!is_emitter(gene) || p[0] != 1 || p[1] != 0 || p[2] != 0 ||
+            p[3] != kChemicalHexokinase || (p[7] & kEmitterFixedAmount) != 0) {
+            continue;
+        }
+        if (cost == ExerciseCost::mild) {
+            p[5] = static_cast<std::uint8_t>(p[5] > 127 ? 255 : p[5] * 2);
+        }
+        p[6] = 2;
+        p[7] |= kEmitterFixedAmount;
+        ++changed;
+    }
+    return changed;
+}
+
 // What the Designer applies, as switches.
 struct DesignerChoices {
     bool eat_better = false;
@@ -294,6 +324,7 @@ struct DesignerChoices {
     bool repair_medicine = false;
     bool infertile_old_females = false;
     bool boredom_adrenaline = false;
+    ExerciseCost exercise = ExerciseCost::original;
 };
 
 // Applies the chosen edits to a genome file; false, and the bytes
@@ -328,6 +359,9 @@ inline bool apply_designer_choices(std::vector<std::uint8_t>& genome,
     }
     if (choices.boredom_adrenaline) {
         note("boredom genes repaired:", repair_boredom_adrenaline(genes));
+    }
+    if (choices.exercise != ExerciseCost::original) {
+        note("exercise genes changed:", set_exercise_cost(genes, choices.exercise));
     }
     genome = write_genome(genes);
     if (summary != nullptr) {

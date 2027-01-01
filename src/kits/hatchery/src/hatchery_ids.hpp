@@ -56,6 +56,7 @@ enum : unsigned {
     kControlDesignCoughMedicine,
     kControlDesignInfertileOld,
     kControlDesignBoredom,
+    kControlDesignExercise,
     kControlDesignMakeEgg,
     kControlDesignStatus,
 };
