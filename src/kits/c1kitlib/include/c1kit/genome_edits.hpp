@@ -315,6 +315,38 @@ inline int set_exercise_cost(std::vector<Gene>& genes, ExerciseCost cost) {
     return changed;
 }
 
+// "Stress hastens old age".  From adolescence the stock norns have a
+// reaction that takes 1 Adrenaline and nothing else.  The makers' notes on
+// the genes (NORN.GNO) say that Adrenaline slowly uses up the Ageing chemical
+// too and so hastens old age.  At the gene's own amount and rate that would
+// make a norn old within 10,000 ticks.  It takes 1 Ageing for 16 Adrenaline
+// here, which spares a content norn, and the rate sets how fast: measured
+// over 45,000 ticks, a stressed norn aged about a fifth faster at 120
+// (`mild`) and about half as fast again at 112 (`normal`).
+enum class StressAgeing : std::uint8_t { original, mild, normal };
+
+inline int set_stress_ageing(std::vector<Gene>& genes, StressAgeing ageing) {
+    constexpr std::uint8_t kAdrenalineForOneAgeing = 16;
+    if (ageing == StressAgeing::original) {
+        return 0;
+    }
+    int changed = 0;
+    for (Gene& gene : genes) {
+        if (!is_reaction(gene)) {
+            continue;
+        }
+        std::vector<std::uint8_t>& p = gene.payload;
+        if (p[1] == kChemicalAdrenaline && p[0] != 0 && p[3] == 0 && p[5] == 0 && p[7] == 0) {
+            p[0] = kAdrenalineForOneAgeing;
+            p[2] = 1;
+            p[3] = kChemicalAgeing;
+            p[8] = ageing == StressAgeing::mild ? 120 : 112;  // a higher number is slower
+            ++changed;
+        }
+    }
+    return changed;
+}
+
 // What the Designer applies, as switches.
 struct DesignerChoices {
     bool eat_better = false;
@@ -325,6 +357,7 @@ struct DesignerChoices {
     bool infertile_old_females = false;
     bool boredom_adrenaline = false;
     ExerciseCost exercise = ExerciseCost::original;
+    StressAgeing stress = StressAgeing::original;
 };
 
 // Applies the chosen edits to a genome file; false, and the bytes
@@ -362,6 +395,9 @@ inline bool apply_designer_choices(std::vector<std::uint8_t>& genome,
     }
     if (choices.exercise != ExerciseCost::original) {
         note("exercise genes changed:", set_exercise_cost(genes, choices.exercise));
+    }
+    if (choices.stress != StressAgeing::original) {
+        note("stress genes changed:", set_stress_ageing(genes, choices.stress));
     }
     genome = write_genome(genes);
     if (summary != nullptr) {

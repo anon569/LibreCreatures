@@ -208,6 +208,8 @@ private:
     CButton genetics_[kGeneticsChoices];
     CStatic exercise_label_;
     CComboBox exercise_;
+    CStatic stress_label_;
+    CComboBox stress_;
     CButton make_egg_;
     CStatic status_;
 };

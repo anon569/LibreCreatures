@@ -141,6 +141,21 @@ int main(int argc, char** argv) {
             std::vector<std::uint8_t>{1, 0, 0, kChemicalHexokinase, 0, 17, 2, 2}));
     assert(exercise[1].payload == boredom.payload);
 
+    // The stock reactions of Adrenaline: only the one with nothing beside it.
+    const Gene stress = gene(1, 2, 50, {1, kChemicalAdrenaline, 1, 0, 1, 0, 1, 0, 88}, 7);
+    const Gene burn = gene(1, 2, 47, {4, kChemicalAdrenaline, 1, kChemicalGlucose, 1, 0, 1, 0, 96}, 7);
+    std::vector<Gene> ages = {burn, stress};
+    assert(set_stress_ageing(ages, StressAgeing::original) == 0);
+    assert(ages[1].payload == stress.payload);
+    for (const StressAgeing ageing : {StressAgeing::mild, StressAgeing::normal}) {
+        const std::uint8_t rate = ageing == StressAgeing::mild ? 120 : 112;
+        ages = {burn, stress};
+        assert(set_stress_ageing(ages, ageing) == 1 && ages[0].payload == burn.payload);
+        assert((ages[1].payload == std::vector<std::uint8_t>{16, kChemicalAdrenaline, 1,
+                                                             kChemicalAgeing, 1, 0, 1, 0, rate}));
+        assert(set_stress_ageing(ages, ageing) == 0);
+    }
+
     // Each is a switch of its own.
     for (const int which : {1, 2, 3}) {
         DesignerChoices repair;
