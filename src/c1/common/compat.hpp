@@ -249,7 +249,7 @@
 #define LC_FIX_135 LC_FIX_DEFAULT  // a pushed carrot does not stay active
 #endif
 #ifndef LC_FIX_136
-#define LC_FIX_136 LC_FIX_DEFAULT  // eating a harmless herb does not disappoint
+#define LC_FIX_136 LC_FIX_DEFAULT  // eating a herb or weed does not disappoint
 #endif
 #ifndef LC_FIX_137
 #define LC_FIX_137 LC_FIX_DEFAULT  // coconuts and Albian carrot beetles can be eaten
