@@ -28,8 +28,10 @@ combined=$(comm -23 "$out/brain-fixed.sorted" "$out/brain-rows.sorted" | wc -l)
 # The native build matches on every case, so each difference of LC as
 # shipped comes from a switch in the code under test.  Check that rows 2,
 # 4, 5 and 6 are its only switches; a case no single row explains needs
-# several of them together.
-switches=$(grep -oh 'LC_FIX([0-9]*)' "$here/../../src/c1/brain/"*.cpp | sort -u | tr '\n' ' ')
+# several of them together.  blackboard.cpp (the learning computer) is not
+# part of this test; run_blackboard.sh covers its row.
+switches=$(grep -oh --exclude=blackboard.cpp 'LC_FIX([0-9]*)' "$here/../../src/c1/brain/"*.cpp |
+           sort -u | tr '\n' ' ')
 echo "LC as shipped: $(wc -l < "$out/brain-fixed.sorted") differing cases; a single row" \
      "explains: row 2 $(wc -l < "$out/brain-row2.diffs"), row 4 $(wc -l < "$out/brain-row4.diffs")," \
      "row 5 $(wc -l < "$out/brain-row5.diffs"), row 6 $(wc -l < "$out/brain-row6.diffs");" \

@@ -26,7 +26,8 @@ for build in fixed rows; do
 done
 # The native build matches on every case, and the dreaming code has no
 # switch of its own, so LC as shipped differs exactly where the brain and
-# biochemistry rows (2, 4, 5, 6, 50, 51) together do.
+# biochemistry rows (2, 4, 5, 6, 50, 51) together do.  blackboard.cpp (the
+# learning computer) is not part of this test.
 grep -o '^case [0-9]* step [0-9]*' "$out/dream-fixed.txt" > "$out/dream-fixed.cases"
 grep -o '^case [0-9]* step [0-9]*' "$out/dream-rows.txt" > "$out/dream-rows.cases"
 if cmp -s "$out/dream-fixed.cases" "$out/dream-rows.cases"; then
@@ -36,7 +37,8 @@ else
 fi
 switches=$( (awk '/^void Creature::process_dreaming\(/,/^}/' "$src/creatures/creature.cpp"
              awk '/^void Instinct::run_dream_step\(/,/^}/' "$src/brain/instinct.cpp"
-             cat "$src"/brain/*.cpp "$src"/biochemistry/*.cpp) |
+             find "$src/brain" "$src/biochemistry" -maxdepth 1 -name '*.cpp' \
+                 ! -name blackboard.cpp -exec cat {} +) |
            grep -o 'LC_FIX([0-9]*)' | sort -u | tr '\n' ' ')
 [ "$switches" = "LC_FIX(2) LC_FIX(4) LC_FIX(5) LC_FIX(50) LC_FIX(51) LC_FIX(6) " ] ||
     { echo "unexpected switches: $switches"; status=1; }
