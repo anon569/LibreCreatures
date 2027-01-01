@@ -116,6 +116,17 @@ int main(int argc, char** argv) {
     numbered = {other_medicine, receptor_65};
     assert(repair_cough_medicine(numbered) == 0 && numbered.size() == 2);
 
+    // The stock emitters of boredom (no flag) and fear (with it).
+    const Gene boredom = gene(1, 1, 23, {1, 5, 10, kChemicalAdrenaline, 232, 25, 7, 0}, 7);
+    const Gene fear = gene(1, 1, 22, {1, 5, 9, kChemicalAdrenaline, 180, 9, 26, 3}, 7);
+    const Gene other_chemical = gene(1, 1, 24, {1, 5, 10, 70, 232, 25, 7, 0}, 7);
+    std::vector<Gene> drives = {boredom, fear, other_chemical};
+    assert(repair_boredom_adrenaline(drives) == 1);
+    assert((drives[0].payload ==
+            std::vector<std::uint8_t>{1, 5, 10, kChemicalAdrenaline, 232, 25, 7, 2}));
+    assert(drives[1].payload == fear.payload && drives[2].payload == other_chemical.payload);
+    assert(repair_boredom_adrenaline(drives) == 0);
+
     // Each is a switch of its own.
     for (const int which : {1, 2, 3}) {
         DesignerChoices repair;

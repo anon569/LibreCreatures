@@ -163,7 +163,7 @@ protected:
 
 private:
     static constexpr int kSliders = 5;
-    static constexpr int kGeneticsChoices = 6;
+    static constexpr int kGeneticsChoices = 7;
     // A face tile (the heads are wider than tall), the gap between tiles,
     // and the room for "Mother".
     static constexpr int kFaceTileWidth = 62;
