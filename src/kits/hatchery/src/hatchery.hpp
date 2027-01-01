@@ -164,6 +164,8 @@ protected:
 private:
     static constexpr int kSliders = 5;
     static constexpr int kGeneticsChoices = 7;
+    static constexpr int kListLeft = 350;  // the lists beside their labels
+    static constexpr int kListWidth = 190;
     // A face tile (the heads are wider than tall), the gap between tiles,
     // and the room for "Mother".
     static constexpr int kFaceTileWidth = 62;
@@ -204,6 +206,8 @@ private:
     CStatic swatch_;
     CBrush swatch_brush_;
     CButton genetics_[kGeneticsChoices];
+    CStatic exercise_label_;
+    CComboBox exercise_;
     CButton make_egg_;
     CStatic status_;
 };

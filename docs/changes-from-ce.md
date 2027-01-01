@@ -446,7 +446,8 @@ are fixed.
   of its switches correct slips of the stock norn genomes in the egg: cough
   medicine cures coughing as well as sneezing (the stock gene cures only
   sneezing), old females are no longer fertile, and boredom raises
-  adrenaline.
+  adrenaline.  A list sets whether exercise burns glucose; in the stock
+  genomes it does not.
 - **Owner's Kit:** the register and albums are saved as they change; the
   tabs fit; errors name the file.  (9 fixes)
 - **Health Kit and Breeder's Kit:** shop stock is saved at once; "no
